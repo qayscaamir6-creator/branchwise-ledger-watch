@@ -33,6 +33,7 @@ export function AdminAccountsTab({ ctx }: AdminAccountsTabProps) {
   const [branchId, setBranchId] = useState(ctx.branches[0]?.id ?? "");
   const [creating, setCreating] = useState(false);
   const [editingBranch, setEditingBranch] = useState<Record<string, string>>({});
+  const [editingTarget, setEditingTarget] = useState<Record<string, string>>({});
 
   const { data: users = [], isLoading } = useQuery({
     queryKey: ["admin-users"],
@@ -69,15 +70,21 @@ export function AdminAccountsTab({ ctx }: AdminAccountsTabProps) {
     }
   };
 
-  const handleRename = async (id: string) => {
-    const name = editingBranch[id]?.trim();
+  const handleSaveBranch = async (b: UserContextDto["branches"][number]) => {
+    const name = (editingBranch[b.id] ?? b.name).trim();
+    const rawTarget = editingTarget[b.id] ?? String(b.target_amount);
+    const targetAmount = rawTarget.trim() === "" ? 0 : Number(rawTarget);
     if (!name) return;
+    if (!Number.isFinite(targetAmount) || targetAmount < 0) {
+      toast.error("Xisaabta laga rabo waa inay noqotaa tiro sax ah (0 ama ka badan).");
+      return;
+    }
     try {
-      await renameBranchFn({ data: { branchId: id, name } });
-      toast.success("Magaca meheradda waa la beddelay.");
+      await renameBranchFn({ data: { branchId: b.id, name, targetAmount } });
+      toast.success("Xogta meheradda iyo Xisaabta Laga Rabo waa la kaydiyay.");
       await queryClient.invalidateQueries({ queryKey: ["my-context"] });
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Beddelka magacu wuu fashilmay.");
+      toast.error(err instanceof Error ? err.message : "Kaydinta meheradda way fashilantay.");
     }
   };
 
@@ -154,26 +161,49 @@ export function AdminAccountsTab({ ctx }: AdminAccountsTabProps) {
       </section>
 
       <section className="space-y-3">
-        <h2 className="text-base font-semibold">Magacyada 8-da Meheradood</h2>
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          {ctx.branches.map((b) => (
-            <div key={b.id} className="flex items-center gap-2 rounded-xl border border-border bg-card p-2.5">
-              <Input
-                value={editingBranch[b.id] ?? b.name}
-                onChange={(e) => setEditingBranch((prev) => ({ ...prev, [b.id]: e.target.value }))}
-                aria-label={`Magaca meheradda ${b.branch_number}`}
-              />
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={!editingBranch[b.id] || editingBranch[b.id] === b.name}
-                onClick={() => handleRename(b.id)}
-              >
-                Kaydi
-              </Button>
-            </div>
-          ))}
+        <h2 className="text-base font-semibold">8-da Meheradood &amp; Xisaabta Laga Rabo (Target)</h2>
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+          {ctx.branches.map((b) => {
+            const currentName = editingBranch[b.id] ?? b.name;
+            const currentTarget = editingTarget[b.id] ?? String(b.target_amount);
+            const changed = currentName !== b.name || Number(currentTarget) !== b.target_amount;
+            return (
+              <div key={b.id} className="space-y-2 rounded-xl border border-border bg-card p-3">
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="space-y-1">
+                    <Label className="text-[11px] text-muted-foreground">Magaca</Label>
+                    <Input
+                      value={currentName}
+                      onChange={(e) => setEditingBranch((prev) => ({ ...prev, [b.id]: e.target.value }))}
+                      aria-label={`Magaca meheradda ${b.branch_number}`}
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-[11px] text-muted-foreground">Laga Rabo ({ctx.currencyCode})</Label>
+                    <Input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      inputMode="decimal"
+                      value={currentTarget}
+                      onChange={(e) => setEditingTarget((prev) => ({ ...prev, [b.id]: e.target.value }))}
+                      aria-label={`Xisaabta laga rabo ${b.name}`}
+                    />
+                  </div>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="w-full"
+                  disabled={!changed}
+                  onClick={() => handleSaveBranch(b)}
+                >
+                  Kaydi Isbeddelka
+                </Button>
+              </div>
+            );
+          })}
         </div>
       </section>
     </div>

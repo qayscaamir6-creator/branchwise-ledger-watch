@@ -1,15 +1,22 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { isValidWhatsAppDigits, normalizeE164Digits } from "./format";
+import { checkTargetAmount, formatMoney, isValidWhatsAppDigits, normalizeE164Digits } from "./format";
+
+export type BranchDto = {
+  id: string;
+  branch_number: number;
+  name: string;
+  target_amount: number;
+};
 
 export type UserContextDto = {
   userId: string;
   email: string;
   fullName: string;
   role: "admin" | "branch" | "unassigned";
-  branch: { id: string; branch_number: number; name: string } | null;
-  branches: Array<{ id: string; branch_number: number; name: string }>;
+  branch: BranchDto | null;
+  branches: BranchDto[];
   currencyCode: string;
   adminWhatsAppPhone: string | null;
   whatsappConnected: boolean;
@@ -42,9 +49,17 @@ export const getMyContext = createServerFn({ method: "GET" })
     const { data: branches } =
       role === "unassigned"
         ? { data: [] }
-        : await supabase.from("branches").select("id, branch_number, name").order("branch_number");
+        : await supabase
+            .from("branches")
+            .select("id, branch_number, name, target_amount")
+            .order("branch_number");
 
-    const list = branches ?? [];
+    const list: BranchDto[] = (branches ?? []).map((b) => ({
+      id: b.id,
+      branch_number: b.branch_number,
+      name: b.name,
+      target_amount: Number(b.target_amount) || 0,
+    }));
     const assignedBranch = profile?.branch_id
       ? (list.find((b) => b.id === profile.branch_id) ?? null)
       : null;
@@ -84,12 +99,19 @@ export const createAccountingEntry = createServerFn({ method: "POST" })
 
     const { data: branch } = await supabase
       .from("branches")
-      .select("id, name")
+      .select("id, name, target_amount")
       .eq("id", data.branchId)
       .maybeSingle();
 
     if (!branch) {
       throw new Error("Meheradda lama helin ama ma lihid ogolaansho.");
+    }
+
+    const targetCheck = checkTargetAmount(data.income, Number(branch.target_amount) || 0);
+    if (!targetCheck.ok) {
+      throw new Error(
+        `Dirista waa la joojiyay: Xisaabtu way ka yar tahay intii laga rabay (${formatMoney(targetCheck.targetAmount)}). Waxaa dhiman ${formatMoney(targetCheck.shortfall)}.`,
+      );
     }
 
     const { data: entry, error } = await supabase
@@ -162,6 +184,7 @@ export const adminRenameBranch = createServerFn({ method: "POST" })
       .object({
         branchId: z.string().uuid(),
         name: z.string().trim().min(2).max(60),
+        targetAmount: z.number().finite().min(0).optional(),
       })
       .parse(data),
   )
@@ -172,9 +195,14 @@ export const adminRenameBranch = createServerFn({ method: "POST" })
     });
     if (!isAdmin) throw new Error("Kaliya Admin ayaa magaca meheradda beddeli kara.");
 
+    const patch: { name: string; target_amount?: number } = { name: data.name };
+    if (data.targetAmount !== undefined) {
+      patch.target_amount = data.targetAmount;
+    }
+
     const { error } = await context.supabase
       .from("branches")
-      .update({ name: data.name })
+      .update(patch)
       .eq("id", data.branchId);
 
     if (error) throw new Error(error.message);

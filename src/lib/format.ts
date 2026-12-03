@@ -39,3 +39,16 @@ export function computeTotals(entries: ReadonlyArray<{ income: number; expense: 
   }
   return { income, expense, net: income - expense };
 }
+
+export function checkTargetAmount(submittedAmount: number, targetAmount: number) {
+  const safeTarget = Number.isFinite(targetAmount) && targetAmount > 0 ? targetAmount : 0;
+  const safeSubmitted = Number.isFinite(submittedAmount) && submittedAmount > 0 ? submittedAmount : 0;
+  if (safeTarget <= 0) {
+    return { ok: true, shortfall: 0, targetAmount: 0 };
+  }
+  const diff = Math.round((safeTarget - safeSubmitted) * 100) / 100;
+  if (diff > 0) {
+    return { ok: false, shortfall: diff, targetAmount: safeTarget };
+  }
+  return { ok: true, shortfall: 0, targetAmount: safeTarget };
+}

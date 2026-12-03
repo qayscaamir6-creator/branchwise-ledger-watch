@@ -1,11 +1,12 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { LogOut, Send } from "lucide-react";
+import { AlertTriangle, LogOut, Send, VolumeX } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { createAccountingEntry, type UserContextDto } from "@/lib/accounting.functions";
-import { computeTotals, formatEntryDate, formatMoney } from "@/lib/format";
+import { checkTargetAmount, computeTotals, formatEntryDate, formatMoney } from "@/lib/format";
+import { startSirenAlarm, stopSirenAlarm } from "@/lib/siren";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -31,6 +32,22 @@ export function BranchView({ ctx, onSignOut }: BranchViewProps) {
   const [notes, setNotes] = useState("");
   const [audio, setAudio] = useState<RecordedAudio | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [deficitAlert, setDeficitAlert] = useState<{ shortfall: number; targetAmount: number } | null>(null);
+  const [sirenActive, setSirenActive] = useState(false);
+
+  useEffect(() => {
+    return () => stopSirenAlarm();
+  }, []);
+
+  useEffect(() => {
+    if (!deficitAlert) return;
+    const val = income.trim() === "" ? 0 : Number(income);
+    if (Number.isFinite(val) && checkTargetAmount(val, branch.target_amount).ok) {
+      stopSirenAlarm();
+      setSirenActive(false);
+      setDeficitAlert(null);
+    }
+  }, [income, branch.target_amount, deficitAlert]);
 
   const { data: entries = [], isLoading } = useQuery({
     queryKey: ["branch-entries", branch.id],
@@ -62,6 +79,18 @@ export function BranchView({ ctx, onSignOut }: BranchViewProps) {
       toast.error("Geli lacagta soo gashay, tan baxday, ama duub cod.");
       return;
     }
+
+    const targetCheck = checkTargetAmount(incomeVal, branch.target_amount);
+    if (!targetCheck.ok) {
+      setDeficitAlert({ shortfall: targetCheck.shortfall, targetAmount: targetCheck.targetAmount });
+      setSirenActive(true);
+      startSirenAlarm();
+      return;
+    }
+
+    stopSirenAlarm();
+    setSirenActive(false);
+    setDeficitAlert(null);
 
     setSubmitting(true);
     try {
@@ -146,9 +175,53 @@ export function BranchView({ ctx, onSignOut }: BranchViewProps) {
 
         <Card className="border-border shadow-xs">
           <CardHeader className="pb-3">
-            <CardTitle className="text-base">Soo dir xisaab cusub</CardTitle>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <CardTitle className="text-base">Soo dir xisaab cusub</CardTitle>
+              {branch.target_amount > 0 && (
+                <span className="rounded-md bg-accent px-2.5 py-1 text-xs font-semibold tabular-nums text-accent-foreground">
+                  Laga rabo: {formatMoney(branch.target_amount, ctx.currencyCode)}
+                </span>
+              )}
+            </div>
           </CardHeader>
           <CardContent>
+            {deficitAlert && (
+              <div
+                role="alert"
+                className="mb-4 rounded-xl border-2 border-expense bg-expense-soft p-4 text-expense space-y-2.5"
+              >
+                <div className="flex items-start gap-2.5">
+                  <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 animate-pulse" />
+                  <div className="space-y-1">
+                    <p className="text-sm font-bold">
+                      DIGNIIN! Xisaabtu way ka yar tahay intii laga rabay!
+                    </p>
+                    <p className="text-sm font-semibold tabular-nums">
+                      Cadadka dhiman: {formatMoney(deficitAlert.shortfall, ctx.currencyCode)} (Laga rabo:{" "}
+                      {formatMoney(deficitAlert.targetAmount, ctx.currencyCode)})
+                    </p>
+                    <p className="text-xs">
+                      Dirista iyo fariinta WhatsApp-ka waa la joojiyay. Fadlan sax xisaabta ilaa ay gaarto cadadka laga rabo.
+                    </p>
+                  </div>
+                </div>
+                {sirenActive && (
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    size="sm"
+                    onClick={() => {
+                      stopSirenAlarm();
+                      setSirenActive(false);
+                    }}
+                    className="gap-1.5"
+                  >
+                    <VolumeX className="h-4 w-4" />
+                    Dami codka alarm-ka
+                  </Button>
+                )}
+              </div>
+            )}
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <div className="space-y-1.5">

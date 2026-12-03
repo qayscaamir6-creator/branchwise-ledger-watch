@@ -1,0 +1,79 @@
+let audioCtx: AudioContext | null = null;
+let sweepTimer: number | null = null;
+let oscPrimary: OscillatorNode | null = null;
+let oscHarmonic: OscillatorNode | null = null;
+let masterGain: GainNode | null = null;
+let playing = false;
+
+export function startSirenAlarm(): void {
+  if (typeof window === "undefined") return;
+  stopSirenAlarm();
+
+  const AudioContextCtor =
+    window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!AudioContextCtor) return;
+
+  try {
+    audioCtx = new AudioContextCtor();
+    if (audioCtx.state === "suspended") {
+      void audioCtx.resume();
+    }
+
+    masterGain = audioCtx.createGain();
+    masterGain.gain.setValueAtTime(0.85, audioCtx.currentTime);
+    masterGain.connect(audioCtx.destination);
+
+    oscPrimary = audioCtx.createOscillator();
+    oscPrimary.type = "sawtooth";
+    oscPrimary.frequency.setValueAtTime(680, audioCtx.currentTime);
+    oscPrimary.connect(masterGain);
+
+    oscHarmonic = audioCtx.createOscillator();
+    oscHarmonic.type = "triangle";
+    oscHarmonic.frequency.setValueAtTime(1020, audioCtx.currentTime);
+    oscHarmonic.connect(masterGain);
+
+    oscPrimary.start();
+    oscHarmonic.start();
+    playing = true;
+
+    let high = false;
+    const pulse = () => {
+      if (!audioCtx || !oscPrimary || !oscHarmonic || !playing) return;
+      const now = audioCtx.currentTime;
+      high = !high;
+      oscPrimary.frequency.exponentialRampToValueAtTime(high ? 1240 : 640, now + 0.35);
+      oscHarmonic.frequency.exponentialRampToValueAtTime(high ? 1860 : 960, now + 0.35);
+      if (typeof navigator !== "undefined" && "vibrate" in navigator) {
+        navigator.vibrate?.([280, 120, 280]);
+      }
+    };
+
+    pulse();
+    sweepTimer = window.setInterval(pulse, 420);
+  } catch {
+    playing = false;
+  }
+}
+
+export function stopSirenAlarm(): void {
+  playing = false;
+  if (sweepTimer !== null) {
+    window.clearInterval(sweepTimer);
+    sweepTimer = null;
+  }
+  try {
+    oscPrimary?.stop();
+    oscHarmonic?.stop();
+    oscPrimary?.disconnect();
+    oscHarmonic?.disconnect();
+    masterGain?.disconnect();
+    void audioCtx?.close();
+  } catch {
+    // ignore already-stopped audio nodes
+  }
+  oscPrimary = null;
+  oscHarmonic = null;
+  masterGain = null;
+  audioCtx = null;
+}

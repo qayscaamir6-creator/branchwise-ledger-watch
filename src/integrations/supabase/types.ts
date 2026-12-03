@@ -90,6 +90,7 @@ export type Database = {
           created_at: string
           id: string
           name: string
+          target_amount: number
         }
         ComputedFields: never
         Insert: {
@@ -97,12 +98,14 @@ export type Database = {
           created_at?: string
           id?: string
           name: string
+          target_amount?: number
         }
         Update: {
           branch_number?: number
           created_at?: string
           id?: string
           name?: string
+          target_amount?: number
         }
         Relationships: []
       }

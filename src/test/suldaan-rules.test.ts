@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computeTotals, formatMoney, isValidWhatsAppDigits, normalizeE164Digits } from "@/lib/format";
+import { checkTargetAmount, computeTotals, formatMoney, isValidWhatsAppDigits, normalizeE164Digits } from "@/lib/format";
 
 describe("Suldaan Smart accounting & WhatsApp rules", () => {
   it("computes grand totals across 8 branches accurately", () => {
@@ -23,5 +23,12 @@ describe("Suldaan Smart accounting & WhatsApp rules", () => {
   it("formats USD currency cleanly", () => {
     expect(formatMoney(1250.5, "USD")).toBe("$1,250.50");
     expect(formatMoney(-40, "USD")).toBe("-$40.00");
+  });
+
+  it("blocks submission and reports exact shortfall when below branch target amount", () => {
+    expect(checkTargetAmount(350, 500)).toEqual({ ok: false, shortfall: 150, targetAmount: 500 });
+    expect(checkTargetAmount(500, 500)).toEqual({ ok: true, shortfall: 0, targetAmount: 500 });
+    expect(checkTargetAmount(625.5, 500)).toEqual({ ok: true, shortfall: 0, targetAmount: 500 });
+    expect(checkTargetAmount(0, 0)).toEqual({ ok: true, shortfall: 0, targetAmount: 0 });
   });
 });
