@@ -1,0 +1,20 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1796318842954,
+      "tag": "0000_suldaan_smart_initial_schema",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796318871750,
+      "tag": "0001_voice_notes_rls_and_settings",
+      "breakpoints": true
+    }
+  ]
+}

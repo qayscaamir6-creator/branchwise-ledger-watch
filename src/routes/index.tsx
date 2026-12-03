@@ -1,23 +1,86 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { LogOut, ShieldAlert } from "lucide-react";
+import { useAuth } from "@/hooks/useAuth";
+import { getMyContext } from "@/lib/accounting.functions";
+import { AuthScreen } from "@/components/AuthScreen";
+import { AdminView } from "@/components/AdminView";
+import { BranchView } from "@/components/BranchView";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
-// The home route ships no og:image, so serve-time hosting can inject the
-// project's social preview (explicit og:image or latest screenshot).
 export const Route = createFileRoute("/")({
-  component: Index,
+  head: () => ({
+    meta: [
+      { title: "Suldaan Smart — Xisaabaadka 8-da Meheradood" },
+      { name: "description", content: "Ku midee xisaabaadka 8-da meheradood, codadka la duubo, iyo ogeysiiska WhatsApp-ka." },
+      { property: "og:title", content: "Suldaan Smart — Xisaabaadka 8-da Meheradood" },
+      { property: "og:description", content: "Ku midee xisaabaadka 8-da meheradood, codadka la duubo, iyo ogeysiiska WhatsApp-ka." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
+  component: SuldaanSmartHome,
 });
 
-// IMPORTANT: Replace this placeholder. See ./README.md for routing conventions.
-function Index() {
-  return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
-    </div>
-  );
+function SuldaanSmartHome() {
+  const { user, loading: authLoading, signOut } = useAuth();
+  const getContextFn = useServerFn(getMyContext);
+
+  const { data: ctx, isLoading: ctxLoading, refetch } = useQuery({
+    queryKey: ["my-context", user?.id],
+    queryFn: () => getContextFn(),
+    enabled: Boolean(user),
+  });
+
+  if (authLoading || (user && ctxLoading)) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background">
+        <p className="text-sm text-muted-foreground">Waa la furayaa Suldaan Smart...</p>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <AuthScreen />;
+  }
+
+  if (!ctx || ctx.role === "unassigned") {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-background px-4">
+        <Card className="w-full max-w-md border-border shadow-sm">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-lg">
+              <ShieldAlert className="h-5 w-5 text-primary" />
+              Akoonkaagu wuxuu sugayaa fasax
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4 text-sm text-muted-foreground">
+            <p>
+              Akoonkaaga (<span className="font-medium text-foreground">{user.email}</span>) weli laguma xirin meherad ama doorka Admin.
+            </p>
+            <p>
+              Haddii aad tahay mulkiilaha (Admin), la wadaag iimaylkaaga wada-hadalka si laguugu xiro Admin; haddii aad tahay shaqaale meherad, Admin-ka ayaa kuugu xiraya Meherad 1–8.
+            </p>
+            <div className="flex gap-2 pt-2">
+              <Button type="button" variant="outline" onClick={() => refetch()} className="flex-1">
+                Dib u hubi
+              </Button>
+              <Button type="button" variant="ghost" onClick={signOut} className="gap-1.5">
+                <LogOut className="h-4 w-4" />
+                Ka bax
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      </main>
+    );
+  }
+
+  if (ctx.role === "admin") {
+    return <AdminView ctx={ctx} onSignOut={signOut} />;
+  }
+
+  return <BranchView ctx={ctx} onSignOut={signOut} />;
 }

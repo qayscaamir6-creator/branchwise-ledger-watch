@@ -1,0 +1,294 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { isValidWhatsAppDigits, normalizeE164Digits } from "./format";
+
+export type UserContextDto = {
+  userId: string;
+  email: string;
+  fullName: string;
+  role: "admin" | "branch" | "unassigned";
+  branch: { id: string; branch_number: number; name: string } | null;
+  branches: Array<{ id: string; branch_number: number; name: string }>;
+  currencyCode: string;
+  adminWhatsAppPhone: string | null;
+  whatsappConnected: boolean;
+};
+
+export const getMyContext = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<UserContextDto> => {
+    const { supabase, userId } = context;
+
+    const [{ data: isAdmin }, { data: isBranch }, { data: profile }] = await Promise.all([
+      supabase.rpc("has_role", { _user_id: userId, _role: "admin" }),
+      supabase.rpc("has_role", { _user_id: userId, _role: "branch" }),
+      supabase.from("profiles").select("email, full_name, branch_id").eq("user_id", userId).maybeSingle(),
+    ]);
+
+    const role: "admin" | "branch" | "unassigned" = isAdmin
+      ? "admin"
+      : isBranch && profile?.branch_id
+        ? "branch"
+        : "unassigned";
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: settings } = await supabaseAdmin
+      .from("app_settings")
+      .select("admin_whatsapp_phone, currency_code")
+      .eq("id", 1)
+      .maybeSingle();
+
+    const { data: branches } =
+      role === "unassigned"
+        ? { data: [] }
+        : await supabase.from("branches").select("id, branch_number, name").order("branch_number");
+
+    const list = branches ?? [];
+    const assignedBranch = profile?.branch_id
+      ? (list.find((b) => b.id === profile.branch_id) ?? null)
+      : null;
+
+    return {
+      userId,
+      email: profile?.email ?? "",
+      fullName: profile?.full_name ?? "",
+      role,
+      branch: assignedBranch,
+      branches: list,
+      currencyCode: settings?.currency_code ?? "USD",
+      adminWhatsAppPhone: role === "admin" ? (settings?.admin_whatsapp_phone ?? "") : null,
+      whatsappConnected: Boolean(process.env["WHATSAPP_API_KEY"] && process.env["LOVABLE_API_KEY"]),
+    };
+  });
+
+const createEntrySchema = z
+  .object({
+    branchId: z.string().uuid(),
+    entryDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    income: z.number().finite().min(0),
+    expense: z.number().finite().min(0),
+    notes: z.string().max(1000),
+    voiceNotePath: z.string().max(300).nullable(),
+    voiceNoteDurationSec: z.number().int().min(0).max(3600).nullable(),
+  })
+  .refine((v) => v.income > 0 || v.expense > 0 || Boolean(v.voiceNotePath), {
+    message: "Geli lacagta soo gashay, tan baxday, ama ku lifaaq cod.",
+  });
+
+export const createAccountingEntry = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => createEntrySchema.parse(data))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+
+    const { data: branch } = await supabase
+      .from("branches")
+      .select("id, name")
+      .eq("id", data.branchId)
+      .maybeSingle();
+
+    if (!branch) {
+      throw new Error("Meheradda lama helin ama ma lihid ogolaansho.");
+    }
+
+    const { data: entry, error } = await supabase
+      .from("accounting_entries")
+      .insert({
+        branch_id: data.branchId,
+        submitted_by: userId,
+        entry_date: data.entryDate,
+        income: data.income,
+        expense: data.expense,
+        notes: data.notes.trim(),
+        voice_note_path: data.voiceNotePath,
+        voice_note_duration_sec: data.voiceNoteDurationSec,
+      })
+      .select("id, branch_id, entry_date, income, expense, notes, voice_note_path, voice_note_duration_sec, created_at")
+      .single();
+
+    if (error || !entry) {
+      throw new Error(error?.message ?? "Kaydinta xisaabta way fashilantay.");
+    }
+
+    const { sendAdminWhatsAppAlert } = await import("./whatsapp.server");
+    const whatsapp = await sendAdminWhatsAppAlert({
+      entryId: entry.id,
+      branchName: branch.name,
+      income: Number(entry.income),
+      expense: Number(entry.expense),
+      notes: entry.notes,
+      hasVoiceNote: Boolean(entry.voice_note_path),
+      entryDate: entry.entry_date,
+    });
+
+    return { entry, whatsapp };
+  });
+
+export const adminUpdateSettings = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) =>
+    z
+      .object({
+        adminWhatsAppPhone: z.string().min(8).max(24),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data, context }) => {
+    const { data: isAdmin } = await context.supabase.rpc("has_role", {
+      _user_id: context.userId,
+      _role: "admin",
+    });
+    if (!isAdmin) throw new Error("Kaliya Admin ayaa beddeli kara dejimaha.");
+
+    const digits = normalizeE164Digits(data.adminWhatsAppPhone);
+    if (!isValidWhatsAppDigits(digits)) {
+      throw new Error("Geli lambar WhatsApp sax ah oo wata furaha dalka (tusaale +252672222291).");
+    }
+
+    const { error } = await context.supabase
+      .from("app_settings")
+      .update({ admin_whatsapp_phone: digits, updated_at: new Date().toISOString() })
+      .eq("id", 1);
+
+    if (error) throw new Error(error.message);
+    return { ok: true, adminWhatsAppPhone: digits };
+  });
+
+export const adminRenameBranch = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) =>
+    z
+      .object({
+        branchId: z.string().uuid(),
+        name: z.string().trim().min(2).max(60),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data, context }) => {
+    const { data: isAdmin } = await context.supabase.rpc("has_role", {
+      _user_id: context.userId,
+      _role: "admin",
+    });
+    if (!isAdmin) throw new Error("Kaliya Admin ayaa magaca meheradda beddeli kara.");
+
+    const { error } = await context.supabase
+      .from("branches")
+      .update({ name: data.name })
+      .eq("id", data.branchId);
+
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const adminCreateBranchAccount = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) =>
+    z
+      .object({
+        email: z.string().trim().email(),
+        password: z.string().min(6).max(72),
+        fullName: z.string().trim().min(2).max(80),
+        branchId: z.string().uuid(),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data, context }) => {
+    const { data: isAdmin } = await context.supabase.rpc("has_role", {
+      _user_id: context.userId,
+      _role: "admin",
+    });
+    if (!isAdmin) throw new Error("Kaliya Admin ayaa samayn kara akoon meherad.");
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: created, error: createErr } = await supabaseAdmin.auth.admin.createUser({
+      email: data.email,
+      password: data.password,
+      email_confirm: true,
+      user_metadata: { full_name: data.fullName },
+    });
+
+    if (createErr || !created.user) {
+      throw new Error(createErr?.message ?? "Samaynta akoonka way fashilantay.");
+    }
+
+    const newUserId = created.user.id;
+    await supabaseAdmin.from("profiles").upsert({
+      user_id: newUserId,
+      email: data.email,
+      full_name: data.fullName,
+      branch_id: data.branchId,
+      updated_at: new Date().toISOString(),
+    });
+
+    const { error: roleErr } = await supabaseAdmin
+      .from("user_roles")
+      .upsert({ user_id: newUserId, role: "branch" }, { onConflict: "user_id,role" });
+
+    if (roleErr) throw new Error(roleErr.message);
+    return { ok: true, userId: newUserId };
+  });
+
+export const adminListUsers = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data: isAdmin } = await context.supabase.rpc("has_role", {
+      _user_id: context.userId,
+      _role: "admin",
+    });
+    if (!isAdmin) throw new Error("Ogolaansho la'aan.");
+
+    const [{ data: profiles }, { data: roles }] = await Promise.all([
+      context.supabase.from("profiles").select("user_id, email, full_name, branch_id, created_at").order("created_at", { ascending: false }),
+      context.supabase.from("user_roles").select("user_id, role"),
+    ]);
+
+    const roleMap = new Map<string, string[]>();
+    for (const r of roles ?? []) {
+      const list = roleMap.get(r.user_id) ?? [];
+      list.push(r.role);
+      roleMap.set(r.user_id, list);
+    }
+
+    return (profiles ?? []).map((p) => ({
+      ...p,
+      roles: roleMap.get(p.user_id) ?? [],
+    }));
+  });
+
+export const adminAssignBranch = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) =>
+    z
+      .object({
+        targetUserId: z.string().uuid(),
+        branchId: z.string().uuid().nullable(),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data, context }) => {
+    const { data: isAdmin } = await context.supabase.rpc("has_role", {
+      _user_id: context.userId,
+      _role: "admin",
+    });
+    if (!isAdmin) throw new Error("Kaliya Admin ayaa meherad u xiri kara akoon.");
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    await supabaseAdmin
+      .from("profiles")
+      .update({ branch_id: data.branchId, updated_at: new Date().toISOString() })
+      .eq("user_id", data.targetUserId);
+
+    if (data.branchId) {
+      await supabaseAdmin
+        .from("user_roles")
+        .upsert({ user_id: data.targetUserId, role: "branch" }, { onConflict: "user_id,role" });
+    } else {
+      await supabaseAdmin
+        .from("user_roles")
+        .delete()
+        .eq("user_id", data.targetUserId)
+        .eq("role", "branch");
+    }
+    return { ok: true };
+  });
