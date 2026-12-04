@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { AlertTriangle, LogOut, Send, VolumeX } from "lucide-react";
+import { AlertTriangle, LogOut, Send } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { createAccountingEntry, type UserContextDto } from "@/lib/accounting.functions";
@@ -21,7 +21,11 @@ interface BranchViewProps {
 }
 
 export function BranchView({ ctx, onSignOut }: BranchViewProps) {
-  const branch = ctx.branch!;
+  if (!ctx.branch) return null;
+  return <AssignedBranchView ctx={ctx} branch={ctx.branch} onSignOut={onSignOut} />;
+}
+
+function AssignedBranchView({ ctx, branch, onSignOut }: BranchViewProps & { branch: NonNullable<UserContextDto["branch"]> }) {
   const queryClient = useQueryClient();
   const submitEntryFn = useServerFn(createAccountingEntry);
 
@@ -33,7 +37,6 @@ export function BranchView({ ctx, onSignOut }: BranchViewProps) {
   const [audio, setAudio] = useState<RecordedAudio | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [deficitAlert, setDeficitAlert] = useState<{ shortfall: number; targetAmount: number } | null>(null);
-  const [sirenActive, setSirenActive] = useState(false);
 
   useEffect(() => {
     return () => stopSirenAlarm();
@@ -44,7 +47,6 @@ export function BranchView({ ctx, onSignOut }: BranchViewProps) {
     const val = income.trim() === "" ? 0 : Number(income);
     if (Number.isFinite(val) && checkTargetAmount(val, branch.target_amount).ok) {
       stopSirenAlarm();
-      setSirenActive(false);
       setDeficitAlert(null);
     }
   }, [income, branch.target_amount, deficitAlert]);
@@ -75,21 +77,19 @@ export function BranchView({ ctx, onSignOut }: BranchViewProps) {
       toast.error("Fadlan geli tirooyin sax ah (oo aan ka yarayn eber).");
       return;
     }
+    const targetCheck = checkTargetAmount(incomeVal, branch.target_amount);
+    if (!targetCheck.ok) {
+      setDeficitAlert({ shortfall: targetCheck.shortfall, targetAmount: targetCheck.targetAmount });
+      startSirenAlarm();
+      return;
+    }
+
     if (incomeVal === 0 && expenseVal === 0 && !audio) {
       toast.error("Geli lacagta soo gashay, tan baxday, ama duub cod.");
       return;
     }
 
-    const targetCheck = checkTargetAmount(incomeVal, branch.target_amount);
-    if (!targetCheck.ok) {
-      setDeficitAlert({ shortfall: targetCheck.shortfall, targetAmount: targetCheck.targetAmount });
-      setSirenActive(true);
-      startSirenAlarm();
-      return;
-    }
-
     stopSirenAlarm();
-    setSirenActive(false);
     setDeficitAlert(null);
 
     setSubmitting(true);
@@ -197,7 +197,7 @@ export function BranchView({ ctx, onSignOut }: BranchViewProps) {
                       DIGNIIN! Xisaabtu way ka yar tahay intii laga rabay!
                     </p>
                     <p className="text-sm font-semibold tabular-nums">
-                      Cadadka dhiman: {formatMoney(deficitAlert.shortfall, ctx.currencyCode)} (Laga rabo:{" "}
+                      Cadadka dhiman: {formatMoney(checkTargetAmount(Number(income), branch.target_amount).shortfall, ctx.currencyCode)} (Laga rabo:{" "}
                       {formatMoney(deficitAlert.targetAmount, ctx.currencyCode)})
                     </p>
                     <p className="text-xs">
@@ -205,21 +205,6 @@ export function BranchView({ ctx, onSignOut }: BranchViewProps) {
                     </p>
                   </div>
                 </div>
-                {sirenActive && (
-                  <Button
-                    type="button"
-                    variant="destructive"
-                    size="sm"
-                    onClick={() => {
-                      stopSirenAlarm();
-                      setSirenActive(false);
-                    }}
-                    className="gap-1.5"
-                  >
-                    <VolumeX className="h-4 w-4" />
-                    Dami codka alarm-ka
-                  </Button>
-                )}
               </div>
             )}
             <form onSubmit={handleSubmit} className="space-y-4">

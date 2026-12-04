@@ -22,6 +22,20 @@
       "when": 1796319697333,
       "tag": "0002_add_branch_target_amount",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796377542477,
+      "tag": "0003_enforce_branch_target_on_insert",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796377682600,
+      "tag": "0004_fix_target_lookup_during_branch_insert",
+      "breakpoints": true
     }
   ]
 }

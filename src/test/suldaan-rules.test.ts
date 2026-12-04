@@ -27,8 +27,17 @@ describe("Suldaan Smart accounting & WhatsApp rules", () => {
 
   it("blocks submission and reports exact shortfall when below branch target amount", () => {
     expect(checkTargetAmount(350, 500)).toEqual({ ok: false, shortfall: 150, targetAmount: 500 });
+  });
+
+  it("allows submission when it equals the branch target", () => {
     expect(checkTargetAmount(500, 500)).toEqual({ ok: true, shortfall: 0, targetAmount: 500 });
+  });
+
+  it("allows submission when it exceeds the branch target", () => {
     expect(checkTargetAmount(625.5, 500)).toEqual({ ok: true, shortfall: 0, targetAmount: 500 });
+  });
+
+  it("does not impose a minimum before Admin sets a target", () => {
     expect(checkTargetAmount(0, 0)).toEqual({ ok: true, shortfall: 0, targetAmount: 0 });
   });
 });

@@ -28,3 +28,10 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Application rules
+- Keep account roles in protected user_roles and branch assignments in profiles; database policies are the access boundary.
+- Enforce submission targets in both the server function and an insert trigger; direct database requests must not bypass the rule.
+- Keep currency, totals, and target arithmetic in shared browser-safe helpers so server and UI use identical calculations.
+- Use private branch-scoped voice storage and short-lived signed playback URLs to prevent cross-branch access.
+- Keep siren generation browser-only and stop audio on correction or unmount to avoid orphaned sound.
