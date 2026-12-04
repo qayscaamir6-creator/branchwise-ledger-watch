@@ -2,6 +2,11 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { checkTargetAmount, formatMoney, isValidWhatsAppDigits, normalizeE164Digits } from "./format";
+import {
+  categoryAmountsAsJson,
+  parseCategoryAmounts,
+  sumCategoryAmounts,
+} from "./categories";
 
 export type BranchDto = {
   id: string;
@@ -81,14 +86,22 @@ const createEntrySchema = z
   .object({
     branchId: z.string().uuid(),
     entryDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-    income: z.number().finite().min(0),
+    categoryAmounts: z.object({
+      suldaan: z.number().finite().min(0),
+      buundo: z.number().finite().min(0),
+      "888star": z.number().finite().min(0),
+      betwinner: z.number().finite().min(0),
+      winwin: z.number().finite().min(0),
+      melbet: z.number().finite().min(0),
+      suld_dbbet: z.number().finite().min(0),
+    }),
     expense: z.number().finite().min(0),
     notes: z.string().max(1000),
     voiceNotePath: z.string().max(300).nullable(),
     voiceNoteDurationSec: z.number().int().min(0).max(3600).nullable(),
   })
-  .refine((v) => v.income > 0 || v.expense > 0 || Boolean(v.voiceNotePath), {
-    message: "Geli lacagta soo gashay, tan baxday, ama ku lifaaq cod.",
+  .refine((v) => sumCategoryAmounts(v.categoryAmounts) > 0 || v.expense > 0 || Boolean(v.voiceNotePath), {
+    message: "Geli ugu yaraan hal qaybood oo lacag ah, tan baxday, ama ku lifaaq cod.",
   });
 
 export const createAccountingEntry = createServerFn({ method: "POST" })
@@ -107,7 +120,8 @@ export const createAccountingEntry = createServerFn({ method: "POST" })
       throw new Error("Meheradda lama helin ama ma lihid ogolaansho.");
     }
 
-    const targetCheck = checkTargetAmount(data.income, Number(branch.target_amount) || 0);
+    const income = sumCategoryAmounts(data.categoryAmounts);
+    const targetCheck = checkTargetAmount(income, Number(branch.target_amount) || 0);
     if (!targetCheck.ok) {
       throw new Error(
         `Dirista waa la joojiyay: Xisaabtu way ka yar tahay intii laga rabay (${formatMoney(targetCheck.targetAmount)}). Waxaa dhiman ${formatMoney(targetCheck.shortfall)}.`,
@@ -120,13 +134,14 @@ export const createAccountingEntry = createServerFn({ method: "POST" })
         branch_id: data.branchId,
         submitted_by: userId,
         entry_date: data.entryDate,
-        income: data.income,
+        income,
         expense: data.expense,
         notes: data.notes.trim(),
+        category_amounts: categoryAmountsAsJson(data.categoryAmounts),
         voice_note_path: data.voiceNotePath,
         voice_note_duration_sec: data.voiceNoteDurationSec,
       })
-      .select("id, branch_id, entry_date, income, expense, notes, voice_note_path, voice_note_duration_sec, created_at")
+      .select("id, branch_id, entry_date, income, expense, notes, category_amounts, voice_note_path, voice_note_duration_sec, created_at")
       .single();
 
     if (error || !entry) {
@@ -142,6 +157,7 @@ export const createAccountingEntry = createServerFn({ method: "POST" })
       notes: entry.notes,
       hasVoiceNote: Boolean(entry.voice_note_path),
       entryDate: entry.entry_date,
+      categoryAmounts: parseCategoryAmounts(entry.category_amounts),
     });
 
     return { entry, whatsapp };

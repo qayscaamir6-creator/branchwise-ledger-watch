@@ -5,6 +5,12 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import type { UserContextDto } from "@/lib/accounting.functions";
 import { computeTotals, formatEntryDate, formatMoney } from "@/lib/format";
+import {
+  ACCOUNTING_CATEGORIES,
+  computeCategoryTotals,
+  nonZeroCategories,
+  parseCategoryAmounts,
+} from "@/lib/categories";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { VoiceNotePlayer } from "./VoiceNotePlayer";
@@ -25,7 +31,7 @@ export function AdminView({ ctx, onSignOut }: AdminViewProps) {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("accounting_entries")
-        .select("id, branch_id, entry_date, income, expense, notes, voice_note_path, voice_note_duration_sec, created_at")
+        .select("id, branch_id, entry_date, income, expense, notes, category_amounts, voice_note_path, voice_note_duration_sec, created_at")
         .order("entry_date", { ascending: false })
         .order("created_at", { ascending: false })
         .limit(500);
@@ -53,6 +59,8 @@ export function AdminView({ ctx, onSignOut }: AdminViewProps) {
     () => (selectedBranchId === "all" ? entries : entries.filter((e) => e.branch_id === selectedBranchId)),
     [entries, selectedBranchId],
   );
+
+  const categoryTotals = useMemo(() => computeCategoryTotals(visibleEntries), [visibleEntries]);
 
   const handleDeleteEntry = async (id: string) => {
     const { error } = await supabase.from("accounting_entries").delete().eq("id", id);
@@ -147,6 +155,23 @@ export function AdminView({ ctx, onSignOut }: AdminViewProps) {
               </div>
             </section>
 
+            <section className="space-y-2.5">
+              <h2 className="text-base font-semibold text-foreground">
+                Wadarta Qaybaha
+                {selectedBranchId !== "all" && ` — ${branchMap.get(selectedBranchId)?.name ?? ""}`}
+              </h2>
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                {ACCOUNTING_CATEGORIES.map((category) => (
+                  <div key={category.key} className="rounded-xl border border-border bg-card p-3">
+                    <p className="truncate text-xs font-medium text-muted-foreground">{category.label}</p>
+                    <p className="mt-1 text-base font-bold tabular-nums text-foreground">
+                      {formatMoney(categoryTotals[category.key], ctx.currencyCode)}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </section>
+
             <section className="space-y-3">
               <h2 className="text-base font-semibold text-foreground">
                 {selectedBranchId === "all"
@@ -165,6 +190,7 @@ export function AdminView({ ctx, onSignOut }: AdminViewProps) {
                     const bName = branchMap.get(entry.branch_id)?.name ?? "Meherad";
                     const inc = Number(entry.income);
                     const exp = Number(entry.expense);
+                    const entryCategories = nonZeroCategories(parseCategoryAmounts(entry.category_amounts));
                     return (
                       <div key={entry.id} className="rounded-xl border border-border bg-card p-3.5">
                         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -193,6 +219,18 @@ export function AdminView({ ctx, onSignOut }: AdminViewProps) {
                             </Button>
                           </div>
                         </div>
+                        {entryCategories.length > 0 && (
+                          <div className="mt-2 flex flex-wrap gap-1.5">
+                            {entryCategories.map((category) => (
+                              <span
+                                key={category.key}
+                                className="rounded-md bg-accent px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-accent-foreground"
+                              >
+                                {category.label} {formatMoney(category.amount, ctx.currencyCode)}
+                              </span>
+                            ))}
+                          </div>
+                        )}
                         {entry.notes && <p className="mt-1.5 text-sm text-foreground">{entry.notes}</p>}
                         {entry.voice_note_path && (
                           <VoiceNotePlayer path={entry.voice_note_path} durationSec={entry.voice_note_duration_sec} />

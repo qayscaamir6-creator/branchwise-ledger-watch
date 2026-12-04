@@ -1,6 +1,7 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Database, Json } from "@/integrations/supabase/types";
 import { formatMoney, isValidWhatsAppDigits, normalizeE164Digits } from "./format";
+import { emptyCategoryAmounts, nonZeroCategories, type CategoryAmounts } from "./categories";
 
 const GATEWAY_URL = "https://connector-gateway.lovable.dev/whatsapp";
 
@@ -28,6 +29,7 @@ export async function sendAdminWhatsAppAlert(params: {
   notes: string;
   hasVoiceNote: boolean;
   entryDate: string;
+  categoryAmounts?: CategoryAmounts;
 }): Promise<WhatsAppSendResult> {
   const { data: settings } = await supabaseAdmin
     .from("app_settings")
@@ -42,10 +44,15 @@ export async function sendAdminWhatsAppAlert(params: {
   const lines = [
     `Suldaan Smart — ${params.branchName}`,
     `Taariikh: ${params.entryDate}`,
-    `Soo galay: ${formatMoney(params.income, currency)}`,
+  ];
+  for (const category of nonZeroCategories(params.categoryAmounts ?? emptyCategoryAmounts())) {
+    lines.push(`${category.label}: ${formatMoney(category.amount, currency)}`);
+  }
+  lines.push(
+    `Soo galay (wadarta 7-da qaybood): ${formatMoney(params.income, currency)}`,
     `Baxay: ${formatMoney(params.expense, currency)}`,
     `Haraaga: ${formatMoney(net, currency)}`,
-  ];
+  );
   if (params.notes.trim()) {
     lines.push(`Faahfaahin: ${params.notes.trim().slice(0, 160)}`);
   }

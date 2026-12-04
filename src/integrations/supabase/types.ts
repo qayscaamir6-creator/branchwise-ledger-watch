@@ -17,6 +17,7 @@ export type Database = {
       accounting_entries: {
         Row: {
           branch_id: string
+          category_amounts: NonNullable<Json>
           created_at: string
           entry_date: string
           expense: number
@@ -30,6 +31,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           branch_id: string
+          category_amounts?: NonNullable<Json>
           created_at?: string
           entry_date?: string
           expense?: number
@@ -42,6 +44,7 @@ export type Database = {
         }
         Update: {
           branch_id?: string
+          category_amounts?: NonNullable<Json>
           created_at?: string
           entry_date?: string
           expense?: number

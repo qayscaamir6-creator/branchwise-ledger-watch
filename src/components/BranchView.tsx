@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { AlertTriangle, LogOut, Send } from "lucide-react";
@@ -6,6 +6,15 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { createAccountingEntry, type UserContextDto } from "@/lib/accounting.functions";
 import { checkTargetAmount, computeTotals, formatEntryDate, formatMoney } from "@/lib/format";
+import {
+  ACCOUNTING_CATEGORIES,
+  emptyCategoryAmounts,
+  nonZeroCategories,
+  parseCategoryAmounts,
+  sumCategoryAmounts,
+  type CategoryAmounts,
+  type CategoryKey,
+} from "@/lib/categories";
 import { startSirenAlarm, stopSirenAlarm } from "@/lib/siren";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -25,18 +34,41 @@ export function BranchView({ ctx, onSignOut }: BranchViewProps) {
   return <AssignedBranchView ctx={ctx} branch={ctx.branch} onSignOut={onSignOut} />;
 }
 
+function emptyInputs(): Record<CategoryKey, string> {
+  const out = {} as Record<CategoryKey, string>;
+  for (const category of ACCOUNTING_CATEGORIES) {
+    out[category.key] = "";
+  }
+  return out;
+}
+
 function AssignedBranchView({ ctx, branch, onSignOut }: BranchViewProps & { branch: NonNullable<UserContextDto["branch"]> }) {
   const queryClient = useQueryClient();
   const submitEntryFn = useServerFn(createAccountingEntry);
 
   const today = new Date().toISOString().slice(0, 10);
   const [entryDate, setEntryDate] = useState(today);
-  const [income, setIncome] = useState("");
+  const [categoryInputs, setCategoryInputs] = useState<Record<CategoryKey, string>>(emptyInputs);
   const [expense, setExpense] = useState("");
   const [notes, setNotes] = useState("");
   const [audio, setAudio] = useState<RecordedAudio | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [deficitAlert, setDeficitAlert] = useState<{ shortfall: number; targetAmount: number } | null>(null);
+
+  const categoryAmounts = useMemo<CategoryAmounts>(() => {
+    const out = emptyCategoryAmounts();
+    for (const category of ACCOUNTING_CATEGORIES) {
+      const raw = (categoryInputs[category.key] ?? "").trim();
+      const value = raw === "" ? 0 : Number(raw);
+      out[category.key] = Number.isFinite(value) && value > 0 ? value : 0;
+    }
+    return out;
+  }, [categoryInputs]);
+
+  const totalIncome = sumCategoryAmounts(categoryAmounts);
+  const targetCheck = checkTargetAmount(totalIncome, branch.target_amount);
+  const progress =
+    branch.target_amount > 0 ? Math.min(100, (totalIncome / branch.target_amount) * 100) : 100;
 
   useEffect(() => {
     return () => stopSirenAlarm();
@@ -44,19 +76,18 @@ function AssignedBranchView({ ctx, branch, onSignOut }: BranchViewProps & { bran
 
   useEffect(() => {
     if (!deficitAlert) return;
-    const val = income.trim() === "" ? 0 : Number(income);
-    if (Number.isFinite(val) && checkTargetAmount(val, branch.target_amount).ok) {
+    if (checkTargetAmount(sumCategoryAmounts(categoryAmounts), branch.target_amount).ok) {
       stopSirenAlarm();
       setDeficitAlert(null);
     }
-  }, [income, branch.target_amount, deficitAlert]);
+  }, [categoryAmounts, branch.target_amount, deficitAlert]);
 
   const { data: entries = [], isLoading } = useQuery({
     queryKey: ["branch-entries", branch.id],
     queryFn: async () => {
       const { data, error } = await supabase
         .from("accounting_entries")
-        .select("id, entry_date, income, expense, notes, voice_note_path, voice_note_duration_sec, created_at")
+        .select("id, entry_date, income, expense, notes, category_amounts, voice_note_path, voice_note_duration_sec, created_at")
         .eq("branch_id", branch.id)
         .order("entry_date", { ascending: false })
         .order("created_at", { ascending: false })
@@ -70,22 +101,31 @@ function AssignedBranchView({ ctx, branch, onSignOut }: BranchViewProps & { bran
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    const incomeVal = income.trim() === "" ? 0 : Number(income);
-    const expenseVal = expense.trim() === "" ? 0 : Number(expense);
 
-    if (!Number.isFinite(incomeVal) || incomeVal < 0 || !Number.isFinite(expenseVal) || expenseVal < 0) {
+    for (const category of ACCOUNTING_CATEGORIES) {
+      const raw = (categoryInputs[category.key] ?? "").trim();
+      if (raw === "") continue;
+      const value = Number(raw);
+      if (!Number.isFinite(value) || value < 0) {
+        toast.error(`Geli tiro sax ah (0 ama ka badan) qaybta ${category.label}.`);
+        return;
+      }
+    }
+
+    const expenseVal = expense.trim() === "" ? 0 : Number(expense);
+    if (!Number.isFinite(expenseVal) || expenseVal < 0) {
       toast.error("Fadlan geli tirooyin sax ah (oo aan ka yarayn eber).");
       return;
     }
-    const targetCheck = checkTargetAmount(incomeVal, branch.target_amount);
+
     if (!targetCheck.ok) {
       setDeficitAlert({ shortfall: targetCheck.shortfall, targetAmount: targetCheck.targetAmount });
       startSirenAlarm();
       return;
     }
 
-    if (incomeVal === 0 && expenseVal === 0 && !audio) {
-      toast.error("Geli lacagta soo gashay, tan baxday, ama duub cod.");
+    if (totalIncome === 0 && expenseVal === 0 && !audio) {
+      toast.error("Geli ugu yaraan hal qaybood oo lacag ah, tan baxday, ama duub cod.");
       return;
     }
 
@@ -109,7 +149,7 @@ function AssignedBranchView({ ctx, branch, onSignOut }: BranchViewProps & { bran
         data: {
           branchId: branch.id,
           entryDate,
-          income: incomeVal,
+          categoryAmounts,
           expense: expenseVal,
           notes,
           voiceNotePath,
@@ -117,7 +157,7 @@ function AssignedBranchView({ ctx, branch, onSignOut }: BranchViewProps & { bran
         },
       });
 
-      setIncome("");
+      setCategoryInputs(emptyInputs());
       setExpense("");
       setNotes("");
       if (audio?.previewUrl) URL.revokeObjectURL(audio.previewUrl);
@@ -176,7 +216,7 @@ function AssignedBranchView({ ctx, branch, onSignOut }: BranchViewProps & { bran
         <Card className="border-border shadow-xs">
           <CardHeader className="pb-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <CardTitle className="text-base">Soo dir xisaab cusub</CardTitle>
+              <CardTitle className="text-base">Soo dir xisaab cusub (7-da qaybood)</CardTitle>
               {branch.target_amount > 0 && (
                 <span className="rounded-md bg-accent px-2.5 py-1 text-xs font-semibold tabular-nums text-accent-foreground">
                   Laga rabo: {formatMoney(branch.target_amount, ctx.currencyCode)}
@@ -194,10 +234,10 @@ function AssignedBranchView({ ctx, branch, onSignOut }: BranchViewProps & { bran
                   <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 animate-pulse" />
                   <div className="space-y-1">
                     <p className="text-sm font-bold">
-                      DIGNIIN! Xisaabtu way ka yar tahay intii laga rabay!
+                      DIGNIIN! Wadarta 7-da qaybood way ka yar tahay intii laga rabay!
                     </p>
                     <p className="text-sm font-semibold tabular-nums">
-                      Cadadka dhiman: {formatMoney(checkTargetAmount(Number(income), branch.target_amount).shortfall, ctx.currencyCode)} (Laga rabo:{" "}
+                      Cadadka dhiman: {formatMoney(targetCheck.shortfall, ctx.currencyCode)} (Laga rabo:{" "}
                       {formatMoney(deficitAlert.targetAmount, ctx.currencyCode)})
                     </p>
                     <p className="text-xs">
@@ -208,11 +248,53 @@ function AssignedBranchView({ ctx, branch, onSignOut }: BranchViewProps & { bran
               </div>
             )}
             <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <div className="space-y-1.5">
-                  <Label htmlFor="income">Lacagta soo gashay ({ctx.currencyCode})</Label>
-                  <Input id="income" type="number" step="0.01" min="0" inputMode="decimal" value={income} onChange={(e) => setIncome(e.target.value)} placeholder="0.00" />
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                {ACCOUNTING_CATEGORIES.map((category) => (
+                  <div key={category.key} className="space-y-1.5">
+                    <Label htmlFor={`cat-${category.key}`} className="text-xs">
+                      {category.label} ({ctx.currencyCode})
+                    </Label>
+                    <Input
+                      id={`cat-${category.key}`}
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      inputMode="decimal"
+                      value={categoryInputs[category.key] ?? ""}
+                      onChange={(e) =>
+                        setCategoryInputs((prev) => ({ ...prev, [category.key]: e.target.value }))
+                      }
+                      placeholder="0.00"
+                    />
+                  </div>
+                ))}
+              </div>
+
+              <div className="space-y-2 rounded-xl border border-border bg-accent/40 p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-medium text-muted-foreground">Wadarta 7-da qaybood</p>
+                  <p className="text-base font-bold tabular-nums text-foreground">
+                    {formatMoney(totalIncome, ctx.currencyCode)}
+                  </p>
                 </div>
+                {branch.target_amount > 0 && (
+                  <>
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                      <div
+                        className={`h-1.5 rounded-full ${targetCheck.ok ? "bg-income" : "bg-expense"}`}
+                        style={{ width: `${progress}%` }}
+                      />
+                    </div>
+                    <p className={`text-xs font-medium ${targetCheck.ok ? "text-income" : "text-expense"}`}>
+                      {targetCheck.ok
+                        ? "Waa fiican yahay — xisaabtu way gaartay intii laga rabay."
+                        : `Weli waxaa dhiman ${formatMoney(targetCheck.shortfall, ctx.currencyCode)}`}
+                    </p>
+                  </>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="space-y-1.5">
                   <Label htmlFor="expense">Lacagta baxday ({ctx.currencyCode})</Label>
                   <Input id="expense" type="number" step="0.01" min="0" inputMode="decimal" value={expense} onChange={(e) => setExpense(e.target.value)} placeholder="0.00" />
@@ -254,6 +336,7 @@ function AssignedBranchView({ ctx, branch, onSignOut }: BranchViewProps & { bran
               {entries.map((entry) => {
                 const inc = Number(entry.income);
                 const exp = Number(entry.expense);
+                const categories = nonZeroCategories(parseCategoryAmounts(entry.category_amounts));
                 return (
                   <div key={entry.id} className="rounded-xl border border-border bg-card p-3.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -265,6 +348,18 @@ function AssignedBranchView({ ctx, branch, onSignOut }: BranchViewProps & { bran
                         <span className="text-expense">-{formatMoney(exp, ctx.currencyCode)}</span>
                       </div>
                     </div>
+                    {categories.length > 0 && (
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        {categories.map((category) => (
+                          <span
+                            key={category.key}
+                            className="rounded-md bg-accent px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-accent-foreground"
+                          >
+                            {category.label} {formatMoney(category.amount, ctx.currencyCode)}
+                          </span>
+                        ))}
+                      </div>
+                    )}
                     {entry.notes && <p className="mt-1.5 text-sm text-foreground">{entry.notes}</p>}
                     {entry.voice_note_path && (
                       <VoiceNotePlayer path={entry.voice_note_path} durationSec={entry.voice_note_duration_sec} />
