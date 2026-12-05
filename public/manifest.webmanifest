@@ -1,0 +1,31 @@
+{
+  "name": "Suldaan Smart",
+  "short_name": "Suldaan Smart",
+  "description": "Nidaamka mideeya xisaabaadka 8-da meheradood, codadka la duubo, iyo ogeysiiska WhatsApp-ka.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#FAF9F6",
+  "theme_color": "#105E47",
+  "lang": "so",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
