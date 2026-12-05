@@ -6,5 +6,6 @@
 - [x] Add unit tests for target amount enforcement and shortfall calculation
 - [ ] Link WhatsApp Business connector — blocked: connection card was cancelled; no linked Meta connection.
 - [x] Configure seven accounting fields and their total — Suldaan, Buundo, 888Star, BetWinner, WinWin, MelBet, Suld DBBet; target compares their sum
-- [ ] Set up permanent Admin and eight branch accounts — blocked: awaiting owner's account and branch credentials.
+- [x] Set up permanent Admin for the owner's requested account.
+- [ ] Set up eight permanent branch accounts — blocked: awaiting branch credentials.
 - [x] Verify Admin target editing and branch below/equal target submission with signed-in test user.
