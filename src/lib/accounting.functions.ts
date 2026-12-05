@@ -3,6 +3,13 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { checkTargetAmount, formatMoney, isValidWhatsAppDigits, normalizeE164Digits } from "./format";
 import {
+  canDeleteAccount,
+  MAX_BRANCH_NAME_LENGTH,
+  MAX_PASSWORD_LENGTH,
+  MIN_BRANCH_NAME_LENGTH,
+  MIN_PASSWORD_LENGTH,
+} from "./account-rules";
+import {
   categoryAmountsAsJson,
   parseCategoryAmounts,
   sumCategoryAmounts,
@@ -199,7 +206,7 @@ export const adminRenameBranch = createServerFn({ method: "POST" })
     z
       .object({
         branchId: z.string().uuid(),
-        name: z.string().trim().min(2).max(60),
+        name: z.string().trim().min(MIN_BRANCH_NAME_LENGTH).max(MAX_BRANCH_NAME_LENGTH),
         targetAmount: z.number().finite().min(0).optional(),
       })
       .parse(data),
@@ -333,6 +340,73 @@ export const adminAssignBranch = createServerFn({ method: "POST" })
         .delete()
         .eq("user_id", data.targetUserId)
         .eq("role", "branch");
+    }
+    return { ok: true };
+  });
+
+export const adminUpdateUserPassword = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) =>
+    z
+      .object({
+        targetUserId: z.string().uuid(),
+        newPassword: z.string().min(MIN_PASSWORD_LENGTH).max(MAX_PASSWORD_LENGTH),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data, context }) => {
+    const { data: isAdmin } = await context.supabase.rpc("has_role", {
+      _user_id: context.userId,
+      _role: "admin",
+    });
+    if (!isAdmin) throw new Error("Kaliya Admin ayaa beddeli kara erayga sirta ah.");
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await supabaseAdmin.auth.admin.updateUserById(data.targetUserId, {
+      password: data.newPassword,
+    });
+
+    if (error) {
+      throw new Error(error.message || "Beddelista erayga sirta ah way fashilantay.");
+    }
+    return { ok: true };
+  });
+
+export const adminDeleteEmployeeAccount = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) =>
+    z
+      .object({
+        targetUserId: z.string().uuid(),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data, context }) => {
+    const { data: isAdmin } = await context.supabase.rpc("has_role", {
+      _user_id: context.userId,
+      _role: "admin",
+    });
+    if (!isAdmin) throw new Error("Kaliya Admin ayaa tirtiri kara akoonka shaqaalaha.");
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: targetRolesRows } = await supabaseAdmin
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", data.targetUserId);
+
+    const targetRoles = (targetRolesRows ?? []).map((r) => r.role);
+    const check = canDeleteAccount({
+      actorUserId: context.userId,
+      targetUserId: data.targetUserId,
+      targetRoles,
+    });
+    if (!check.allowed) {
+      throw new Error(check.reason);
+    }
+
+    const { error } = await supabaseAdmin.auth.admin.deleteUser(data.targetUserId);
+    if (error) {
+      throw new Error(error.message || "Tirtirista akoonka way fashilantay.");
     }
     return { ok: true };
   });
