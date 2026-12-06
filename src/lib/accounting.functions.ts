@@ -226,7 +226,9 @@ export const adminRenameBranch = createServerFn({ method: "POST" })
     const { error } = await context.supabase
       .from("branches")
       .update(patch)
-      .eq("id", data.branchId);
+      .eq("id", data.branchId)
+      .select("id")
+      .single();
 
     if (error) throw new Error(error.message);
     return { ok: true };
@@ -388,11 +390,12 @@ export const adminDeleteEmployeeAccount = createServerFn({ method: "POST" })
     });
     if (!isAdmin) throw new Error("Kaliya Admin ayaa tirtiri kara akoonka shaqaalaha.");
 
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: targetRolesRows } = await supabaseAdmin
+    const { data: targetRolesRows, error: rolesError } = await context.supabase
       .from("user_roles")
       .select("role")
       .eq("user_id", data.targetUserId);
+
+    if (rolesError) throw new Error("Doorka akoonka lama xaqiijin karo. Mar kale isku day.");
 
     const targetRoles = (targetRolesRows ?? []).map((r) => r.role);
     const check = canDeleteAccount({
@@ -404,6 +407,7 @@ export const adminDeleteEmployeeAccount = createServerFn({ method: "POST" })
       throw new Error(check.reason);
     }
 
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { error } = await supabaseAdmin.auth.admin.deleteUser(data.targetUserId);
     if (error) {
       throw new Error(error.message || "Tirtirista akoonka way fashilantay.");

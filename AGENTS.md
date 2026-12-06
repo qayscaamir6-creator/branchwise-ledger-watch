@@ -35,3 +35,5 @@ use the editor.
 - Keep currency, totals, and target arithmetic in shared browser-safe helpers so server and UI use identical calculations.
 - Use private branch-scoped voice storage and short-lived signed playback URLs to prevent cross-branch access.
 - Keep siren generation browser-only and stop audio on correction or unmount to avoid orphaned sound.
+- Account password changes and deletion require authenticated server-side admin validation; deletion must fail closed on role-read errors and never remove an admin or the caller, preserving ledger history.
+- Keep account validation in browser-safe account-rules helpers so account forms and privileged actions share validation rules.

@@ -1,13 +1,15 @@
 import { useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { UserPlus } from "lucide-react";
+import { KeyRound, Trash2, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import {
   adminAssignBranch,
   adminCreateBranchAccount,
+  adminDeleteEmployeeAccount,
   adminListUsers,
   adminRenameBranch,
+  adminUpdateUserPassword,
   type UserContextDto,
 } from "@/lib/accounting.functions";
 import { Button } from "@/components/ui/button";
@@ -15,6 +17,11 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { canDeleteAccount, validateBranchName, validateNewPassword } from "@/lib/account-rules";
+
+type AccountSelection = { user_id: string; email: string; full_name: string };
 
 interface AdminAccountsTabProps {
   ctx: UserContextDto;
@@ -26,6 +33,8 @@ export function AdminAccountsTab({ ctx }: AdminAccountsTabProps) {
   const createBranchAccFn = useServerFn(adminCreateBranchAccount);
   const assignBranchFn = useServerFn(adminAssignBranch);
   const renameBranchFn = useServerFn(adminRenameBranch);
+  const updatePasswordFn = useServerFn(adminUpdateUserPassword);
+  const deleteAccountFn = useServerFn(adminDeleteEmployeeAccount);
 
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
@@ -34,6 +43,13 @@ export function AdminAccountsTab({ ctx }: AdminAccountsTabProps) {
   const [creating, setCreating] = useState(false);
   const [editingBranch, setEditingBranch] = useState<Record<string, string>>({});
   const [editingTarget, setEditingTarget] = useState<Record<string, string>>({});
+  const [savingBranches, setSavingBranches] = useState<Record<string, boolean>>({});
+  const [passwordAccount, setPasswordAccount] = useState<AccountSelection | null>(null);
+  const [deleteAccount, setDeleteAccount] = useState<AccountSelection | null>(null);
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [savingPassword, setSavingPassword] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   const { data: users = [], isLoading } = useQuery({
     queryKey: ["admin-users"],
@@ -74,18 +90,65 @@ export function AdminAccountsTab({ ctx }: AdminAccountsTabProps) {
     const name = (editingBranch[b.id] ?? b.name).trim();
     const rawTarget = editingTarget[b.id] ?? String(b.target_amount);
     const targetAmount = rawTarget.trim() === "" ? 0 : Number(rawTarget);
-    if (!name) return;
+    const nameCheck = validateBranchName(name);
+    if (!nameCheck.ok) {
+      toast.error(nameCheck.error);
+      return;
+    }
     if (!Number.isFinite(targetAmount) || targetAmount < 0) {
       toast.error("Xisaabta laga rabo waa inay noqotaa tiro sax ah (0 ama ka badan).");
       return;
     }
+    setSavingBranches((prev) => ({ ...prev, [b.id]: true }));
     try {
       await renameBranchFn({ data: { branchId: b.id, name, targetAmount } });
       toast.success("Xogta meheradda iyo Xisaabta Laga Rabo waa la kaydiyay.");
       await queryClient.invalidateQueries({ queryKey: ["my-context"] });
+      setEditingBranch((prev) => { const next = { ...prev }; delete next[b.id]; return next; });
+      setEditingTarget((prev) => { const next = { ...prev }; delete next[b.id]; return next; });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Kaydinta meheradda way fashilantay.");
+    } finally {
+      setSavingBranches((prev) => ({ ...prev, [b.id]: false }));
     }
+  };
+
+  const closePassword = () => {
+    setPasswordAccount(null);
+    setNewPassword("");
+    setConfirmPassword("");
+  };
+
+  const handlePassword = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!passwordAccount || savingPassword) return;
+    const check = validateNewPassword(newPassword);
+    if (!check.ok) { toast.error(check.error); return; }
+    if (newPassword !== confirmPassword) {
+      toast.error("Labada eray ee sirta ahi isku mid ma aha.");
+      return;
+    }
+    setSavingPassword(true);
+    try {
+      await updatePasswordFn({ data: { targetUserId: passwordAccount.user_id, newPassword } });
+      closePassword();
+      toast.success("Erayga sirta ah waa la beddelay.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Beddelista erayga sirta ah way fashilantay.");
+    } finally { setSavingPassword(false); }
+  };
+
+  const handleDelete = async () => {
+    if (!deleteAccount || deleting) return;
+    setDeleting(true);
+    try {
+      await deleteAccountFn({ data: { targetUserId: deleteAccount.user_id } });
+      setDeleteAccount(null);
+      await queryClient.invalidateQueries({ queryKey: ["admin-users"] });
+      toast.success("Akoonka shaqaalaha waa la tirtiray.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Tirtirista akoonka way fashilantay.");
+    } finally { setDeleting(false); }
   };
 
   return (
@@ -136,13 +199,14 @@ export function AdminAccountsTab({ ctx }: AdminAccountsTabProps) {
         ) : (
           <div className="space-y-2">
             {users.map((u) => (
-              <div key={u.user_id} className="flex flex-col gap-2 rounded-xl border border-border bg-card p-3 sm:flex-row sm:items-center sm:justify-between">
+              <div key={u.user_id} className="flex flex-col gap-3 rounded-lg border border-border bg-card p-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium text-foreground">{u.full_name || u.email}</p>
                   <p className="truncate text-xs text-muted-foreground">
                     {u.email} {u.roles.includes("admin") ? "• Admin" : ""}
                   </p>
                 </div>
+                <div className="flex shrink-0 flex-wrap items-center gap-2">
                 {!u.roles.includes("admin") && (
                   <Select value={u.branch_id ?? "none"} onValueChange={(val) => handleAssign(u.user_id, val)}>
                     <SelectTrigger className="w-full sm:w-44"><SelectValue /></SelectTrigger>
@@ -154,6 +218,15 @@ export function AdminAccountsTab({ ctx }: AdminAccountsTabProps) {
                     </SelectContent>
                   </Select>
                 )}
+                <Button type="button" variant="outline" size="icon" title="Beddel erayga sirta ah" aria-label={`Beddel erayga sirta ah: ${u.email}`} onClick={() => { setNewPassword(""); setConfirmPassword(""); setPasswordAccount(u); }}>
+                  <KeyRound className="h-4 w-4" />
+                </Button>
+                {canDeleteAccount({ actorUserId: ctx.userId, targetUserId: u.user_id, targetRoles: u.roles }).allowed && (
+                  <Button type="button" variant="outline" size="icon" className="text-destructive hover:text-destructive" title="Tirtir akoonka" aria-label={`Tirtir akoonka: ${u.email}`} onClick={() => setDeleteAccount(u)}>
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                )}
+                </div>
               </div>
             ))}
           </div>
@@ -168,12 +241,16 @@ export function AdminAccountsTab({ ctx }: AdminAccountsTabProps) {
             const currentTarget = editingTarget[b.id] ?? String(b.target_amount);
             const changed = currentName !== b.name || Number(currentTarget) !== b.target_amount;
             return (
-              <div key={b.id} className="space-y-2 rounded-xl border border-border bg-card p-3">
-                <div className="grid grid-cols-2 gap-2">
+              <div key={b.id} className="space-y-2 rounded-lg border border-border bg-card p-3">
+                <h3 className="text-sm font-medium">Meherad {b.branch_number}</h3>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   <div className="space-y-1">
                     <Label className="text-[11px] text-muted-foreground">Magaca</Label>
                     <Input
                       value={currentName}
+                      minLength={2}
+                      maxLength={60}
+                      disabled={savingBranches[b.id] === true}
                       onChange={(e) => setEditingBranch((prev) => ({ ...prev, [b.id]: e.target.value }))}
                       aria-label={`Magaca meheradda ${b.branch_number}`}
                     />
@@ -186,6 +263,7 @@ export function AdminAccountsTab({ ctx }: AdminAccountsTabProps) {
                       step="0.01"
                       inputMode="decimal"
                       value={currentTarget}
+                      disabled={savingBranches[b.id] === true}
                       onChange={(e) => setEditingTarget((prev) => ({ ...prev, [b.id]: e.target.value }))}
                       aria-label={`Xisaabta laga rabo ${b.name}`}
                     />
@@ -196,16 +274,53 @@ export function AdminAccountsTab({ ctx }: AdminAccountsTabProps) {
                   variant="outline"
                   size="sm"
                   className="w-full"
-                  disabled={!changed}
+                  disabled={!changed || savingBranches[b.id] === true}
                   onClick={() => handleSaveBranch(b)}
                 >
-                  Kaydi Isbeddelka
+                  {savingBranches[b.id] ? "Waa la kaydinayaa..." : "Kaydi Isbeddelka"}
                 </Button>
               </div>
             );
           })}
         </div>
       </section>
+
+      <Dialog open={passwordAccount !== null} onOpenChange={(open) => { if (!open && !savingPassword) closePassword(); }}>
+        <DialogContent className="max-h-[90dvh] w-[calc(100%-2rem)] overflow-y-auto rounded-lg">
+          <DialogHeader>
+            <DialogTitle>Beddel erayga sirta ah</DialogTitle>
+            <DialogDescription className="break-all">{passwordAccount?.full_name} — {passwordAccount?.email}</DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handlePassword} className="space-y-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="newAccountPassword">Erayga sirta ah ee cusub</Label>
+              <Input id="newAccountPassword" type="password" autoComplete="new-password" minLength={6} maxLength={72} required value={newPassword} disabled={savingPassword} onChange={(e) => setNewPassword(e.target.value)} />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="confirmAccountPassword">Xaqiiji erayga sirta ah</Label>
+              <Input id="confirmAccountPassword" type="password" autoComplete="new-password" minLength={6} maxLength={72} required value={confirmPassword} disabled={savingPassword} onChange={(e) => setConfirmPassword(e.target.value)} />
+            </div>
+            <DialogFooter className="gap-2">
+              <Button type="button" variant="outline" disabled={savingPassword} onClick={closePassword}>Ka noqo</Button>
+              <Button type="submit" disabled={savingPassword}>{savingPassword ? "Waa la kaydinayaa..." : "Kaydi erayga sirta ah"}</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+      <AlertDialog open={deleteAccount !== null} onOpenChange={(open) => { if (!open && !deleting) setDeleteAccount(null); }}>
+        <AlertDialogContent className="max-h-[90dvh] w-[calc(100%-2rem)] overflow-y-auto rounded-lg">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Tirtir akoonka shaqaalaha?</AlertDialogTitle>
+            <AlertDialogDescription className="break-words">
+              {deleteAccount?.full_name || deleteAccount?.email}: Akoonkan mar dambe ma geli karo abka. Xisaabaadkii hore ee meheraddu way sii jirayaan. Tirtiristan lama soo celin karo.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="gap-2">
+            <AlertDialogCancel disabled={deleting}>Ka noqo</AlertDialogCancel>
+            <Button type="button" variant="destructive" disabled={deleting} onClick={handleDelete}>{deleting ? "Waa la tirtirayaa..." : "Tirtir akoonka"}</Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
