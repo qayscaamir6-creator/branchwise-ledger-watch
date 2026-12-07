@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { checkTargetAmount, formatMoney } from "./format";
+import { canEditEntry, checkTargetAmount, formatMoney } from "./format";
 import {
   canDeleteAccount,
   MAX_BRANCH_NAME_LENGTH,
@@ -139,6 +139,68 @@ export const createAccountingEntry = createServerFn({ method: "POST" })
 
     // The database trigger on accounting_entries alerts the Admin through built-in messaging.
     return { entry };
+  });
+
+const updateEntrySchema = z.object({
+  entryId: z.string().uuid(),
+  entryDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  income: z.number().finite().min(0),
+  expense: z.number().finite().min(0),
+  notes: z.string().max(1000),
+});
+
+/** A branch edits only its own entries; the database policy is the boundary, this adds clear messages. */
+export const updateAccountingEntry = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => updateEntrySchema.parse(data))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+
+    const [{ data: isAdmin }, { data: profile }, { data: existing }] = await Promise.all([
+      supabase.rpc("has_role", { _user_id: userId, _role: "admin" }),
+      supabase.from("profiles").select("branch_id").eq("user_id", userId).maybeSingle(),
+      supabase
+        .from("accounting_entries")
+        .select("id, branch_id, voice_note_path")
+        .eq("id", data.entryId)
+        .maybeSingle(),
+    ]);
+
+    if (!existing) throw new Error("Xisaabta lama helin.");
+    if (!canEditEntry({ isAdmin: Boolean(isAdmin), userBranchId: profile?.branch_id ?? null, entryBranchId: existing.branch_id })) {
+      throw new Error("Waxaad saxi kartaa xisaabta meheraddaada oo keliya.");
+    }
+
+    const income = Math.round(data.income * 100) / 100;
+    const expense = Math.round(data.expense * 100) / 100;
+    if (income === 0 && expense === 0 && !existing.voice_note_path) {
+      throw new Error("Geli lacagta soo gashay ama tan baxday.");
+    }
+
+    const { data: branch } = await supabase
+      .from("branches")
+      .select("target_amount")
+      .eq("id", existing.branch_id)
+      .maybeSingle();
+    const targetCheck = checkTargetAmount(income, Number(branch?.target_amount) || 0);
+    if (!targetCheck.ok) {
+      throw new Error(
+        `Saxitaanka waa la joojiyay: Xisaabtu way ka yar tahay intii laga rabay (${formatMoney(targetCheck.targetAmount)}). Waxaa dhiman ${formatMoney(targetCheck.shortfall)}.`,
+      );
+    }
+
+    const { data: entry, error } = await supabase
+      .from("accounting_entries")
+      .update({ entry_date: data.entryDate, income, expense, notes: data.notes.trim() })
+      .eq("id", data.entryId)
+      .select("id")
+      .maybeSingle();
+
+    if (error || !entry) {
+      console.error("Failed to update accounting entry:", error);
+      throw new Error("Saxitaanka xisaabta wuu fashilmay. Mar kale isku day.");
+    }
+    return { ok: true };
   });
 
 export const adminRenameBranch = createServerFn({ method: "POST" })

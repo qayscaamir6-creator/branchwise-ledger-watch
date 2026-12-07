@@ -1,10 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import type { UserContextDto } from "@/lib/accounting.functions";
-import { getMessagingDirectory, type DirectoryBranchDto } from "@/lib/messages.functions";
 import { playMessageChime } from "@/lib/chime";
 import { BALANCE_LOW_KIND, countUnread, isSystemAlert, shouldAlertViewer, threadKeyFor, type MessageRow } from "@/lib/messages";
 import { playSirenBurst } from "@/lib/siren";
@@ -18,18 +16,9 @@ export function useMessaging(ctx: UserContextDto) {
   const queryClient = useQueryClient();
   const isAdmin = ctx.role === "admin";
   const viewerBranchId = isAdmin ? null : (ctx.branch?.id ?? null);
-  const directoryFn = useServerFn(getMessagingDirectory);
-
-  const { data: directory = [] } = useQuery({
-    queryKey: ["messaging-directory", ctx.userId],
-    queryFn: () => directoryFn(),
-    enabled: !isAdmin,
-    staleTime: 5 * 60_000,
-  });
-
-  const branches: DirectoryBranchDto[] = useMemo(
-    () => (isAdmin ? ctx.branches.map((b) => ({ id: b.id, branch_number: b.branch_number, name: b.name })) : directory),
-    [isAdmin, ctx.branches, directory],
+  const branches = useMemo(
+    () => ctx.branches.map((b) => ({ id: b.id, branch_number: b.branch_number, name: b.name })),
+    [ctx.branches],
   );
 
   const nameOf = useCallback(
@@ -73,6 +62,11 @@ export function useMessaging(ctx: UserContextDto) {
     const refresh = () => {
       void queryClient.invalidateQueries({ queryKey: ["internal-messages"] });
     };
+    const refreshLedgers = () => {
+      void queryClient.invalidateQueries({ queryKey: ["admin-all-entries"] });
+      void queryClient.invalidateQueries({ queryKey: ["branch-entries"] });
+      void queryClient.invalidateQueries({ queryKey: ["all-branch-entries"] });
+    };
     const channel = supabase
       .channel(`internal-messages-${ctx.userId}-${Math.random().toString(36).slice(2)}`)
       .on(
@@ -81,14 +75,10 @@ export function useMessaging(ctx: UserContextDto) {
         (payload) => {
           const row = payload.new as MessageRow;
           refresh();
-          if (row.kind === "transaction") {
-            void queryClient.invalidateQueries({ queryKey: ["admin-all-entries"] });
-            void queryClient.invalidateQueries({ queryKey: ["branch-entries"] });
-          }
+          if (row.kind === "transaction") refreshLedgers();
           if (isSystemAlert(row)) {
             void queryClient.invalidateQueries({ queryKey: ["my-context"] });
-            void queryClient.invalidateQueries({ queryKey: ["admin-all-entries"] });
-            void queryClient.invalidateQueries({ queryKey: ["branch-entries"] });
+            refreshLedgers();
             if (row.kind === BALANCE_LOW_KIND) {
               playSirenBurst();
               toast.error(row.body, { duration: 10_000 });
@@ -104,9 +94,10 @@ export function useMessaging(ctx: UserContextDto) {
           }
         },
       )
-      .on("postgres_changes", { event: "DELETE", schema: "public", table: "accounting_entries" }, () => {
-        void queryClient.invalidateQueries({ queryKey: ["admin-all-entries"] });
-        void queryClient.invalidateQueries({ queryKey: ["branch-entries"] });
+      // Every signed-in account sees all branches, so any ledger change refreshes every balance.
+      .on("postgres_changes", { event: "*", schema: "public", table: "accounting_entries" }, refreshLedgers)
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "branches" }, () => {
+        void queryClient.invalidateQueries({ queryKey: ["my-context"] });
       })
       .subscribe((status) => {
         if (status === "SUBSCRIBED") {

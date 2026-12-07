@@ -3,8 +3,6 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { MAX_MESSAGE_LENGTH, receiptFolder, validateOutgoingMessage } from "./messages";
 
-export type DirectoryBranchDto = { id: string; branch_number: number; name: string };
-
 const MESSAGE_COLUMNS =
   "id, kind, sender_user_id, sender_branch_id, recipient_branch_id, is_broadcast, body, attachment_path, attachment_name, entry_id, created_at";
 
@@ -24,20 +22,11 @@ export const sendInternalMessage = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
 
-    const [{ data: isAdmin }, { data: isBranch }, { data: profile }] = await Promise.all([
-      supabase.rpc("has_role", { _user_id: userId, _role: "admin" }),
-      supabase.rpc("has_role", { _user_id: userId, _role: "branch" }),
-      supabase.from("profiles").select("branch_id").eq("user_id", userId).maybeSingle(),
-    ]);
-
-    let senderBranchId: string | null;
-    if (isAdmin) {
-      senderBranchId = null;
-    } else if (isBranch && profile?.branch_id) {
-      senderBranchId = profile.branch_id;
-    } else {
-      throw new Error("Akoonkaagu weli laguma xirin meherad, fariin ma diri kartid.");
+    const { data: isAdmin, error: roleError } = await supabase.rpc("has_role", { _user_id: userId, _role: "admin" });
+    if (roleError || !isAdmin) {
+      throw new Error("Kaliya Admin-ka ayaa fariimo diri kara.");
     }
+    const senderBranchId: string | null = null;
 
     const check = validateOutgoingMessage({
       senderBranchId,
@@ -49,7 +38,7 @@ export const sendInternalMessage = createServerFn({ method: "POST" })
     if (!check.ok) throw new Error(check.reason);
 
     if (data.attachmentPath && !data.attachmentPath.startsWith(`${receiptFolder(senderBranchId)}/`)) {
-      throw new Error("Rasiidka lama aqbalin: wuxuu ka baxsan yahay kaydka meheraddaada.");
+      throw new Error("Rasiidka lama aqbalin: wuxuu ka baxsan yahay kaydka Admin-ka.");
     }
 
     const { data: row, error } = await supabase
@@ -72,29 +61,6 @@ export const sendInternalMessage = createServerFn({ method: "POST" })
       throw new Error("Dirista fariinta way fashilantay. Mar kale isku day.");
     }
     return { message: row };
-  });
-
-export const getMessagingDirectory = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
-  .handler(async ({ context }): Promise<DirectoryBranchDto[]> => {
-    const { supabase, userId } = context;
-    const [{ data: isAdmin }, { data: isBranch }, { data: profile }] = await Promise.all([
-      supabase.rpc("has_role", { _user_id: userId, _role: "admin" }),
-      supabase.rpc("has_role", { _user_id: userId, _role: "branch" }),
-      supabase.from("profiles").select("branch_id").eq("user_id", userId).maybeSingle(),
-    ]);
-    if (!isAdmin && !(isBranch && profile?.branch_id)) {
-      throw new Error("Ogolaansho la'aan.");
-    }
-
-    // Branch names only (no targets): a branch needs them to address other branches.
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: branches, error } = await supabaseAdmin
-      .from("branches")
-      .select("id, branch_number, name")
-      .order("branch_number");
-    if (error) throw new Error("Liiska meheradaha lama soo dejin karo.");
-    return (branches ?? []).map((b) => ({ id: b.id, branch_number: b.branch_number, name: b.name }));
   });
 
 export const getReceiptUrl = createServerFn({ method: "POST" })

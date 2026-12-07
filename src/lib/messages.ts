@@ -80,9 +80,13 @@ export type OutgoingMessage = {
   hasAttachment: boolean;
 };
 
+/** Only the Admin (senderBranchId null) composes messages; branch accounts read them. */
 export function validateOutgoingMessage(
   message: OutgoingMessage,
 ): { ok: true } | { ok: false; reason: string } {
+  if (message.senderBranchId !== null) {
+    return { ok: false, reason: "Kaliya Admin-ka ayaa fariimo diri kara." };
+  }
   const body = message.body.trim();
   if (body.length === 0 && !message.hasAttachment) {
     return { ok: false, reason: "Qor fariin ama ku lifaaq rasiid." };
@@ -91,19 +95,13 @@ export function validateOutgoingMessage(
     return { ok: false, reason: `Fariintu waa inaysan ka badnaan ${MAX_MESSAGE_LENGTH} xaraf.` };
   }
   if (message.isBroadcast) {
-    if (message.senderBranchId !== null) {
-      return { ok: false, reason: "Kaliya Admin ayaa fariin u diri kara dhammaan meheradaha." };
-    }
     if (message.recipientBranchId !== null) {
       return { ok: false, reason: "Ogeysiiska guud ma yeelan karo hal meherad oo gaar ah." };
     }
     return { ok: true };
   }
-  if (message.senderBranchId === null && message.recipientBranchId === null) {
+  if (message.recipientBranchId === null) {
     return { ok: false, reason: "Dooro meheradda aad fariinta u dirayso." };
-  }
-  if (message.senderBranchId !== null && message.recipientBranchId === message.senderBranchId) {
-    return { ok: false, reason: "Fariin isuma diri kartid meheraddaada." };
   }
   return { ok: true };
 }

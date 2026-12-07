@@ -5,7 +5,7 @@ import { AlertTriangle, LogOut, Send } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { createAccountingEntry, type UserContextDto } from "@/lib/accounting.functions";
-import { balanceStatus, checkTargetAmount, computeTotals, formatEntryDate, formatMoney } from "@/lib/format";
+import { balanceStatus, checkTargetAmount, computeTotals, formatMoney } from "@/lib/format";
 import { startSirenAlarm, stopSirenAlarm } from "@/lib/siren";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -13,7 +13,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { VoiceRecorder, type RecordedAudio } from "./VoiceRecorder";
-import { VoiceNotePlayer } from "./VoiceNotePlayer";
+import { BranchEntryRow } from "./BranchEntryRow";
+import { BranchesOverview } from "./BranchesOverview";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { MessagesPanel, UnreadBadge } from "./MessagesPanel";
 import { useMessaging } from "@/hooks/useMessaging";
@@ -202,8 +203,9 @@ function AssignedBranchView({ ctx, branch, onSignOut }: BranchViewProps & { bran
         )}
 
         <Tabs defaultValue="ledger" className="space-y-5">
-          <TabsList className="grid w-full grid-cols-2">
+          <TabsList className="grid w-full grid-cols-3">
             <TabsTrigger value="ledger">Xisaabta</TabsTrigger>
+            <TabsTrigger value="branches">Meheradaha</TabsTrigger>
             <TabsTrigger value="messages" className="gap-1.5">
               Fariimaha
               <UnreadBadge count={messaging.unreadTotal} />
@@ -212,6 +214,10 @@ function AssignedBranchView({ ctx, branch, onSignOut }: BranchViewProps & { bran
 
           <TabsContent value="messages">
             <MessagesPanel messaging={messaging} />
+          </TabsContent>
+
+          <TabsContent value="branches">
+            <BranchesOverview branches={ctx.branches} ownBranchId={branch.id} currencyCode={ctx.currencyCode} />
           </TabsContent>
 
           <TabsContent value="ledger" className="space-y-6">
@@ -310,27 +316,9 @@ function AssignedBranchView({ ctx, branch, onSignOut }: BranchViewProps & { bran
             </div>
           ) : (
             <div className="space-y-2.5">
-              {entries.map((entry) => {
-                const inc = Number(entry.income);
-                const exp = Number(entry.expense);
-                return (
-                  <div key={entry.id} className="rounded-xl border border-border bg-card p-3.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-xs font-medium text-muted-foreground">
-                        {formatEntryDate(entry.entry_date)}
-                      </span>
-                      <div className="flex items-center gap-3 text-sm font-semibold tabular-nums">
-                        <span className="text-income">+{formatMoney(inc, ctx.currencyCode)}</span>
-                        <span className="text-expense">-{formatMoney(exp, ctx.currencyCode)}</span>
-                      </div>
-                    </div>
-                    {entry.notes && <p className="mt-1.5 text-sm text-foreground">{entry.notes}</p>}
-                    {entry.voice_note_path && (
-                      <VoiceNotePlayer path={entry.voice_note_path} durationSec={entry.voice_note_duration_sec} />
-                    )}
-                  </div>
-                );
-              })}
+              {entries.map((entry) => (
+                <BranchEntryRow key={entry.id} entry={entry} currencyCode={ctx.currencyCode} />
+              ))}
             </div>
           )}
         </section>

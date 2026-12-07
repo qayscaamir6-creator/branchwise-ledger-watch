@@ -20,16 +20,21 @@ const msg = (sender: string | null, recipient: string | null, broadcast = false,
 });
 
 describe("Built-in messaging rules", () => {
-  it("a branch cannot send to all branches; only Admin can", () => {
-    expect(validateOutgoingMessage({ senderBranchId: A, recipientBranchId: null, isBroadcast: true, body: "hi", hasAttachment: false }).ok).toBe(false);
+  it("only the Admin can send: to one branch or to all branches", () => {
+    expect(validateOutgoingMessage({ senderBranchId: null, recipientBranchId: A, isBroadcast: false, body: "hi", hasAttachment: false }).ok).toBe(true);
     expect(validateOutgoingMessage({ senderBranchId: null, recipientBranchId: null, isBroadcast: true, body: "hi", hasAttachment: false }).ok).toBe(true);
   });
 
-  it("a message needs text or a receipt, and a branch cannot message itself", () => {
-    expect(validateOutgoingMessage({ senderBranchId: A, recipientBranchId: null, isBroadcast: false, body: "   ", hasAttachment: false }).ok).toBe(false);
-    expect(validateOutgoingMessage({ senderBranchId: A, recipientBranchId: null, isBroadcast: false, body: "", hasAttachment: true }).ok).toBe(true);
-    expect(validateOutgoingMessage({ senderBranchId: A, recipientBranchId: A, isBroadcast: false, body: "hi", hasAttachment: false }).ok).toBe(false);
-    expect(validateOutgoingMessage({ senderBranchId: A, recipientBranchId: B, isBroadcast: false, body: "hi", hasAttachment: false }).ok).toBe(true);
+  it("a branch account cannot send any message", () => {
+    expect(validateOutgoingMessage({ senderBranchId: A, recipientBranchId: null, isBroadcast: false, body: "hi", hasAttachment: false }).ok).toBe(false);
+    expect(validateOutgoingMessage({ senderBranchId: A, recipientBranchId: B, isBroadcast: false, body: "hi", hasAttachment: false }).ok).toBe(false);
+    expect(validateOutgoingMessage({ senderBranchId: A, recipientBranchId: null, isBroadcast: true, body: "hi", hasAttachment: false }).ok).toBe(false);
+    expect(validateOutgoingMessage({ senderBranchId: A, recipientBranchId: null, isBroadcast: false, body: "", hasAttachment: true }).ok).toBe(false);
+  });
+
+  it("an Admin message needs text or a receipt, and a recipient unless it goes to all", () => {
+    expect(validateOutgoingMessage({ senderBranchId: null, recipientBranchId: A, isBroadcast: false, body: "   ", hasAttachment: false }).ok).toBe(false);
+    expect(validateOutgoingMessage({ senderBranchId: null, recipientBranchId: A, isBroadcast: false, body: "", hasAttachment: true }).ok).toBe(true);
     expect(validateOutgoingMessage({ senderBranchId: null, recipientBranchId: null, isBroadcast: false, body: "hi", hasAttachment: false }).ok).toBe(false);
   });
 

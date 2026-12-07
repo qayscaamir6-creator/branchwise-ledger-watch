@@ -366,6 +366,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      is_assigned_branch_user: { Args: { _user_id: string }; Returns: boolean }
       is_branch_member: {
         Args: { _branch_id: string; _user_id: string }
         Returns: boolean

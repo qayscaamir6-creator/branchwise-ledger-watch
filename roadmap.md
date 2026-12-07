@@ -8,12 +8,12 @@
 - [x] Add unit tests for target amount enforcement and shortfall calculation
 - [x] WhatsApp Business alerts — dropped by the owner in favour of built-in messaging.
 - [x] Built-in real-time messaging: branch/Admin messages, receipt attachments, instant alerts for new messages and ledger entries, live ledger updates; remove WhatsApp code.
-- [x] Configure seven accounting fields and their total — Suldaan, Buundo, 888Star, BetWinner, WinWin, MelBet, Suld DBBet; target compares their sum
+- [x] Branch entry form: one amount in and one amount out (the seven-field breakdown was removed at the owner's request)
 - [x] Set up permanent Admin for the owner's requested account.
 - [ ] Set up the seven permanent branch accounts — blocked: awaiting branch credentials (Admin can create them in Akoonnada).
 - [x] Seven named branches with target minimum balances; low-balance alarm and congratulation alerts (cards, sound, automatic messages).
 - [x] Verify Admin target editing and branch below/equal target submission with signed-in test user.
 ## Permissions and visibility (requested 7 Dec 2026)
-- [ ] Branch accounts add and edit only their own branch's transactions (single in/out)
-- [ ] Every branch sees live balances, target status and recent updates of all branches, read-only
-- [ ] Only the Admin sends messages/announcements; branches read them with instant alerts
+- [x] Branch accounts add and edit only their own branch's transactions (single in/out)
+- [x] Every branch sees live balances, target status and recent updates of all branches, read-only
+- [x] Only the Admin sends messages/announcements; branches read them with instant alerts

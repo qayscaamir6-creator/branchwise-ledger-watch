@@ -44,7 +44,7 @@ export function UnreadBadge({ count }: { count: number }) {
 }
 
 export function MessagesPanel({ messaging }: MessagesPanelProps) {
-  const { isAdmin, viewerBranchId, branches, nameOf, messages, isLoading, unreadByThread, markThreadRead } = messaging;
+  const { isAdmin, viewerBranchId, branches, messages, isLoading, unreadByThread, markThreadRead } = messaging;
   const [selected, setSelected] = useState<string | null>(null);
 
   const byThread = useMemo(() => {
@@ -74,15 +74,12 @@ export function MessagesPanel({ messaging }: MessagesPanelProps) {
       }
       return list;
     }
-    return [
-      { key: ADMIN_THREAD, title: ADMIN_NAME, hint: "Weli fariin ma jirto", readOnly: false },
-      ...branches
-        .filter((b) => b.id !== viewerBranchId)
-        .map((b) => ({ key: b.id, title: b.name, hint: "Weli fariin ma jirto", readOnly: false })),
-    ];
-  }, [isAdmin, branches, byThread, viewerBranchId]);
+    return [{ key: ADMIN_THREAD, title: ADMIN_NAME, hint: "Weli fariin ma jirto", readOnly: false }];
+  }, [isAdmin, branches, byThread]);
 
-  const active = selected ? (threads.find((t) => t.key === selected) ?? null) : null;
+  // A branch has one conversation: what the Admin sends. It opens straight away.
+  const selectedKey = isAdmin ? selected : ADMIN_THREAD;
+  const active = selectedKey ? (threads.find((t) => t.key === selectedKey) ?? null) : null;
   const activeUnread = active ? (unreadByThread[active.key] ?? 0) : 0;
 
   useEffect(() => {
@@ -99,7 +96,7 @@ export function MessagesPanel({ messaging }: MessagesPanelProps) {
         thread={active}
         messages={byThread.get(active.key) ?? []}
         messaging={messaging}
-        onBack={() => setSelected(null)}
+        onBack={isAdmin ? () => setSelected(null) : null}
       />
     );
   }
@@ -150,7 +147,7 @@ function ThreadView({
   thread: ThreadItem;
   messages: MessageRow[];
   messaging: Messaging;
-  onBack: () => void;
+  onBack: (() => void) | null;
 }) {
   const { isAdmin, viewerBranchId, nameOf } = messaging;
   const queryClient = useQueryClient();
@@ -227,14 +224,19 @@ function ThreadView({
 
   return (
     <section className="overflow-hidden rounded-xl border border-border bg-card">
-      <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2 border-b border-border px-3 py-2.5">
-        <Button type="button" variant="ghost" size="icon" className="h-8 w-8" onClick={onBack} aria-label="Ku noqo liiska fariimaha">
-          <ArrowLeft className="h-4 w-4" />
-        </Button>
+      <div className={`grid items-center gap-2 border-b border-border px-3 py-2.5 ${onBack ? "grid-cols-[auto_minmax(0,1fr)]" : "grid-cols-1"}`}>
+        {onBack && (
+          <Button type="button" variant="ghost" size="icon" className="h-8 w-8" onClick={onBack} aria-label="Ku noqo liiska fariimaha">
+            <ArrowLeft className="h-4 w-4" />
+          </Button>
+        )}
         <div className="min-w-0">
           <h2 className="truncate text-sm font-semibold text-foreground">{thread.title}</h2>
           {isBroadcast && <p className="truncate text-xs text-muted-foreground">Fariintani waxay gaaraysaa dhammaan meheradaha</p>}
           {thread.readOnly && <p className="truncate text-xs text-muted-foreground">Akhris keliya</p>}
+          {!isAdmin && (
+            <p className="truncate text-xs text-muted-foreground">Akhris keliya — fariimaha Admin-ka ayaa dira</p>
+          )}
         </div>
       </div>
 
@@ -288,7 +290,7 @@ function ThreadView({
         <div ref={endRef} />
       </div>
 
-      {!thread.readOnly && (
+      {isAdmin && !thread.readOnly && (
         <form onSubmit={handleSend} className="space-y-2 border-t border-border p-3">
           {file && (
             <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-lg bg-accent px-2.5 py-1.5 text-xs text-accent-foreground">

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { balanceStatus, checkTargetAmount, computeTotals, formatMoney, isValidWhatsAppDigits, normalizeE164Digits } from "@/lib/format";
+import { balanceStatus, canEditEntry, checkTargetAmount, computeTotals, formatMoney, isValidWhatsAppDigits, normalizeE164Digits } from "@/lib/format";
 
 describe("Suldaan Smart accounting & WhatsApp rules", () => {
   it("computes grand totals across 8 branches accurately", () => {
@@ -43,6 +43,13 @@ describe("Suldaan Smart accounting & WhatsApp rules", () => {
 
   it("blocks a branch entry whose single income amount is below the branch target", () => {
     expect(checkTargetAmount(450, 500)).toEqual({ ok: false, shortfall: 50, targetAmount: 500 });
+  });
+
+  it("lets a branch edit only its own branch's transactions", () => {
+    expect(canEditEntry({ isAdmin: false, userBranchId: "buundo", entryBranchId: "buundo" })).toBe(true);
+    expect(canEditEntry({ isAdmin: false, userBranchId: "buundo", entryBranchId: "suldaan" })).toBe(false);
+    expect(canEditEntry({ isAdmin: false, userBranchId: null, entryBranchId: "suldaan" })).toBe(false);
+    expect(canEditEntry({ isAdmin: true, userBranchId: null, entryBranchId: "suldaan" })).toBe(true);
   });
 
   it("flags a branch balance as below, at or above its target minimum balance", () => {

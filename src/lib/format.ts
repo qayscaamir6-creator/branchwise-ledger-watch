@@ -64,3 +64,8 @@ export function checkTargetAmount(submittedAmount: number, targetAmount: number)
   }
   return { ok: true, shortfall: 0, targetAmount: safeTarget };
 }
+/** A branch account changes only its own branch's entries; the Admin may change any. */
+export function canEditEntry(input: { isAdmin: boolean; userBranchId: string | null; entryBranchId: string }): boolean {
+  if (input.isAdmin) return true;
+  return input.userBranchId !== null && input.userBranchId === input.entryBranchId;
+}
