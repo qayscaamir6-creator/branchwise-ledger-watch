@@ -13,3 +13,7 @@
 - [ ] Set up the seven permanent branch accounts — blocked: awaiting branch credentials (Admin can create them in Akoonnada).
 - [x] Seven named branches with target minimum balances; low-balance alarm and congratulation alerts (cards, sound, automatic messages).
 - [x] Verify Admin target editing and branch below/equal target submission with signed-in test user.
+## Permissions and visibility (requested 7 Dec 2026)
+- [ ] Branch accounts add and edit only their own branch's transactions (single in/out)
+- [ ] Every branch sees live balances, target status and recent updates of all branches, read-only
+- [ ] Only the Admin sends messages/announcements; branches read them with instant alerts

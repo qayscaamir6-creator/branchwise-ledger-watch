@@ -9,7 +9,6 @@ import {
   MIN_BRANCH_NAME_LENGTH,
   MIN_PASSWORD_LENGTH,
 } from "./account-rules";
-import { categoryAmountsAsJson, sumCategoryAmounts } from "./categories";
 
 export type BranchDto = {
   id: string;
@@ -85,22 +84,14 @@ const createEntrySchema = z
   .object({
     branchId: z.string().uuid(),
     entryDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-    categoryAmounts: z.object({
-      suldaan: z.number().finite().min(0),
-      buundo: z.number().finite().min(0),
-      "888star": z.number().finite().min(0),
-      betwinner: z.number().finite().min(0),
-      winwin: z.number().finite().min(0),
-      melbet: z.number().finite().min(0),
-      suld_dbbet: z.number().finite().min(0),
-    }),
+    income: z.number().finite().min(0),
     expense: z.number().finite().min(0),
     notes: z.string().max(1000),
     voiceNotePath: z.string().max(300).nullable(),
     voiceNoteDurationSec: z.number().int().min(0).max(3600).nullable(),
   })
-  .refine((v) => sumCategoryAmounts(v.categoryAmounts) > 0 || v.expense > 0 || Boolean(v.voiceNotePath), {
-    message: "Geli ugu yaraan hal qaybood oo lacag ah, tan baxday, ama ku lifaaq cod.",
+  .refine((v) => v.income > 0 || v.expense > 0 || Boolean(v.voiceNotePath), {
+    message: "Geli lacagta soo gashay, tan baxday, ama ku lifaaq cod.",
   });
 
 export const createAccountingEntry = createServerFn({ method: "POST" })
@@ -119,7 +110,7 @@ export const createAccountingEntry = createServerFn({ method: "POST" })
       throw new Error("Meheradda lama helin ama ma lihid ogolaansho.");
     }
 
-    const income = sumCategoryAmounts(data.categoryAmounts);
+    const income = Math.round(data.income * 100) / 100;
     const targetCheck = checkTargetAmount(income, Number(branch.target_amount) || 0);
     if (!targetCheck.ok) {
       throw new Error(
@@ -136,11 +127,10 @@ export const createAccountingEntry = createServerFn({ method: "POST" })
         income,
         expense: data.expense,
         notes: data.notes.trim(),
-        category_amounts: categoryAmountsAsJson(data.categoryAmounts),
         voice_note_path: data.voiceNotePath,
         voice_note_duration_sec: data.voiceNoteDurationSec,
       })
-      .select("id, branch_id, entry_date, income, expense, notes, category_amounts, voice_note_path, voice_note_duration_sec, created_at")
+      .select("id, branch_id, entry_date, income, expense, notes, voice_note_path, voice_note_duration_sec, created_at")
       .single();
 
     if (error || !entry) {
