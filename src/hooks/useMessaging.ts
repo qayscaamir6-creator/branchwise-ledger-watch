@@ -92,6 +92,10 @@ export function useMessaging(ctx: UserContextDto) {
           }
         },
       )
+      .on("postgres_changes", { event: "DELETE", schema: "public", table: "accounting_entries" }, () => {
+        void queryClient.invalidateQueries({ queryKey: ["admin-all-entries"] });
+        void queryClient.invalidateQueries({ queryKey: ["branch-entries"] });
+      })
       .subscribe((status) => {
         if (status === "SUBSCRIBED") {
           if (subscribedBefore) refresh();

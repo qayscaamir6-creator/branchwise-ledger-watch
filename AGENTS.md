@@ -40,4 +40,4 @@ use the editor.
 - Built-in messaging replaces the external WhatsApp API: keep routing, unread and validation rules in browser-safe src/lib/messages.ts so UI and server agree.
 - Message rows are insert-only and RLS is the access boundary; ledger-entry alerts come from a database trigger so direct inserts still notify the Admin.
 - Receipts live in the private receipts bucket under the sender's folder; serve them only through short-lived signed URLs issued after an RLS-checked read of the message.
-- One realtime subscription (internal_messages inserts) drives message alerts and ledger refreshes; do not add per-table subscriptions for the ledger.
+- One realtime channel in useMessaging (internal_messages inserts plus accounting_entries deletes) drives message alerts and ledger refreshes; do not add separate ledger subscriptions.
