@@ -69,10 +69,10 @@ export function AdminView({ ctx, onSignOut }: AdminViewProps) {
   return (
     <div className="min-h-screen bg-background pb-12">
       <header className="sticky top-0 z-10 border-b border-border bg-card/95 backdrop-blur">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-primary">Suldaan Smart • Admin</p>
-            <h1 className="text-lg font-bold text-foreground">Xisaabaadka {ctx.branches.length}-da Meheradood</h1>
+        <div className="mx-auto grid max-w-5xl grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-4 py-3">
+          <div className="min-w-0">
+            <h1 className="text-xl font-extrabold uppercase tracking-tight text-primary sm:text-2xl">SULDAAN SMART • ADMIN</h1>
+            <p className="text-[11px] font-semibold uppercase leading-tight tracking-wide text-muted-foreground sm:text-xs">XISAABAADKA SHIRKADDA SULDAAN ONLINE BUSINESS</p>
           </div>
           <Button variant="ghost" size="sm" onClick={onSignOut} className="gap-1.5 text-muted-foreground">
             <LogOut className="h-4 w-4" />

@@ -92,8 +92,8 @@ export function AuthScreen() {
     <main className="min-h-screen bg-background px-4 py-10 flex flex-col items-center justify-center">
       <div className="w-full max-w-sm space-y-6">
         <div className="text-center space-y-1.5">
-          <p className="text-xs font-semibold uppercase tracking-widest text-primary">Suldaan Smart</p>
-          <h1 className="text-3xl font-bold tracking-tight text-foreground">Xisaabaadka 7-da Meheradood</h1>
+          <h1 className="text-4xl font-extrabold uppercase tracking-tight text-primary">SULDAAN SMART</h1>
+          <p className="text-xs font-semibold uppercase tracking-wide text-foreground">XISAABAADKA SHIRKADDA SULDAAN ONLINE BUSINESS</p>
           <p className="text-sm text-muted-foreground">
             Gal akoonka meheraddaada ama kan Admin-ka si aad u dirto una aragto xisaabaadka.
           </p>
