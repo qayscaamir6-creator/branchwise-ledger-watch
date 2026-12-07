@@ -3,6 +3,7 @@ import { LovableMark } from "@lovable.dev/cloud-auth-js/react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
+import suldaanLogo from "@/assets/suldaan-smart-logo.jpg.asset.json";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -92,6 +93,11 @@ export function AuthScreen() {
     <main className="min-h-screen bg-background px-4 py-10 flex flex-col items-center justify-center">
       <div className="w-full max-w-sm space-y-6">
         <div className="text-center space-y-1.5">
+          <img
+            src={suldaanLogo.url}
+            alt="Astaanta Suldaan Smart"
+            className="mx-auto mb-4 h-24 w-24 rounded-2xl border border-border object-cover shadow-sm"
+          />
           <h1 className="text-4xl font-extrabold uppercase tracking-tight text-primary">SULDAAN SMART</h1>
           <p className="text-xs font-semibold uppercase tracking-wide text-foreground">XISAABAADKA SHIRKADDA SULDAAN ONLINE BUSINESS</p>
           <p className="text-sm text-muted-foreground">

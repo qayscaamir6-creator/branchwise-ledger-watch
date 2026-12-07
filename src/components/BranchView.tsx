@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { AlertTriangle, LogOut, Send } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import suldaanLogo from "@/assets/suldaan-smart-logo.jpg.asset.json";
 import { createAccountingEntry, type UserContextDto } from "@/lib/accounting.functions";
 import { balanceStatus, checkTargetAmount, computeTotals, formatMoney } from "@/lib/format";
 import { startSirenAlarm, stopSirenAlarm } from "@/lib/siren";
@@ -152,9 +153,16 @@ function AssignedBranchView({ ctx, branch, onSignOut }: BranchViewProps & { bran
     <div className="min-h-screen bg-background pb-12">
       <header className="sticky top-0 z-10 border-b border-border bg-card/95 backdrop-blur">
         <div className="mx-auto grid max-w-2xl grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-4 py-3">
-          <div className="min-w-0">
-            <h1 className="truncate text-xl font-extrabold uppercase tracking-tight text-primary sm:text-2xl">SULDAAN SMART • {branch.name}</h1>
-            <p className="text-[11px] font-semibold uppercase leading-tight tracking-wide text-muted-foreground sm:text-xs">XISAABAADKA SHIRKADDA SULDAAN ONLINE BUSINESS</p>
+          <div className="flex min-w-0 items-center gap-2.5">
+            <img
+              src={suldaanLogo.url}
+              alt=""
+              className="h-12 w-12 shrink-0 rounded-xl border border-border object-cover sm:h-14 sm:w-14"
+            />
+            <div className="min-w-0">
+              <h1 className="truncate text-xl font-extrabold uppercase tracking-tight text-primary sm:text-2xl">SULDAAN SMART • {branch.name}</h1>
+              <p className="text-[11px] font-semibold uppercase leading-tight tracking-wide text-muted-foreground sm:text-xs">XISAABAADKA SHIRKADDA SULDAAN ONLINE BUSINESS</p>
+            </div>
           </div>
           <Button variant="ghost" size="sm" onClick={onSignOut} className="gap-1.5 text-muted-foreground">
             <LogOut className="h-4 w-4" />
