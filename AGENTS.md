@@ -47,3 +47,6 @@ use the editor.
 - The single income amount is the entry total; category_amounts is deprecated and must stay unused.
 - Admin voice messages live in the private voice-notes bucket under the admin folder and play only through short-lived signed URLs issued after an RLS-checked read of the message (same pattern as receipts).
 - Read receipts (message_reads, one row per message and branch) are written only by the mark_messages_read / mark_voice_played database functions so times are server-set and a branch can mark only Admin messages addressed to it; their realtime events share the useMessaging channel.
+- Sign-in is by username through the public signInWithUsername server function (src/lib/auth.functions.ts): it resolves the name to <username>@suldaan.local, the Admin account(s) for "admin", or the accounts assigned to the branch with that name, signs in server-side and returns only session tokens, so account emails never reach anonymous clients.
+- A branch's username is derived from its name by account-rules.ts (usernameFromBranchName); branch creation and rename must pass validateBranchUsername so usernames stay unique and never equal "admin".
+

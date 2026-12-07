@@ -9,6 +9,7 @@ import { AdminView } from "@/components/AdminView";
 import { BranchView } from "@/components/BranchView";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { displayLogin } from "@/lib/account-rules";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -58,7 +59,7 @@ function SuldaanSmartHome() {
           </CardHeader>
           <CardContent className="space-y-4 text-sm text-muted-foreground">
             <p>
-              Akoonkaaga (<span className="font-medium text-foreground">{user.email}</span>) weli laguma xirin meherad ama doorka Admin.
+              Akoonkaaga (<span className="font-medium text-foreground">{displayLogin(user.email ?? "")}</span>) weli laguma xirin meherad ama doorka Admin.
             </p>
             <p>
               Haddii aad tahay mulkiilaha (Admin), la wadaag iimaylkaaga wada-hadalka si laguugu xiro Admin; haddii aad tahay shaqaale meherad, Admin-ka ayaa kuugu xiraya mid ka mid ah 7-da meheradood.

@@ -10,7 +10,7 @@
 - [x] Built-in real-time messaging: branch/Admin messages, receipt attachments, instant alerts for new messages and ledger entries, live ledger updates; remove WhatsApp code.
 - [x] Branch entry form: one amount in and one amount out (the seven-field breakdown was removed at the owner's request)
 - [x] Set up permanent Admin for the owner's requested account.
-- [ ] Set up the seven permanent branch accounts — blocked: awaiting branch credentials (Admin can create them in Akoonnada).
+- [ ] Set up the seven permanent branch accounts — waits on the owner choosing each branch's password in Akoonnada (888Star already has one).
 - [x] Seven named branches with target minimum balances; low-balance alarm and congratulation alerts (cards, sound, automatic messages).
 - [x] Verify Admin target editing and branch below/equal target submission with signed-in test user.
 ## Permissions and visibility (requested 7 Dec 2026)
@@ -18,3 +18,4 @@
 - [x] Every branch sees live balances, target status and recent updates of all branches, read-only
 - [x] Only the Admin sends messages/announcements; branches read them with instant alerts
 - [x] Fariimaha: Admin voice notes and read receipts (✓ La diray / ✓✓ La arkay with time, voice played)
+- [x] Username sign-in: branch name as username, 'admin' for the Admin, no email field in account creation

@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { canDeleteAccount, validateBranchName, validateNewPassword } from "@/lib/account-rules";
+import {
+  canDeleteAccount,
+  displayLogin,
+  loginEmailFor,
+  normalizeLoginUsername,
+  usernameFromBranchName,
+  validateBranchName,
+  validateBranchUsername,
+  validateNewPassword,
+} from "@/lib/account-rules";
 
 describe("Admin account management rules", () => {
   it("allows deleting an employee but not the current admin", () => {
@@ -19,5 +28,24 @@ describe("Admin account management rules", () => {
     expect(validateBranchName("  Meherad Cusub  ")).toEqual({ ok: true, value: "Meherad Cusub" });
     expect(validateBranchName(" ").ok).toBe(false);
     expect(validateBranchName("a".repeat(61)).ok).toBe(false);
+  });
+  it("a branch's login username is its name, lowercased with spaces removed", () => {
+    expect(usernameFromBranchName("Suldaan")).toBe("suldaan");
+    expect(usernameFromBranchName("Buundo")).toBe("buundo");
+    expect(usernameFromBranchName("888Star")).toBe("888star");
+    expect(usernameFromBranchName("Suld DBBet")).toBe("sulddbbet");
+  });
+  it("login is case-insensitive and uses @suldaan.local behind the scenes", () => {
+    expect(normalizeLoginUsername("Buundo")).toBe(normalizeLoginUsername(" buundo "));
+    expect(normalizeLoginUsername("Suld DBBet")).toBe("sulddbbet");
+    expect(loginEmailFor("Buundo")).toBe("buundo@suldaan.local");
+    expect(loginEmailFor("ADMIN")).toBe("admin@suldaan.local");
+    expect(displayLogin("buundo@suldaan.local")).toBe("buundo");
+    expect(displayLogin("someone@gmail.com")).toBe("someone@gmail.com");
+  });
+  it("a branch name cannot take the Admin's username or another branch's username", () => {
+    expect(validateBranchUsername("Admin", []).ok).toBe(false);
+    expect(validateBranchUsername("Win Win", ["WinWin"]).ok).toBe(false);
+    expect(validateBranchUsername("MelBet", ["WinWin", "Buundo"])).toEqual({ ok: true, username: "melbet" });
   });
 });

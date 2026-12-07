@@ -37,3 +37,49 @@ export function canDeleteAccount(params: {
   }
   return { allowed: true };
 }
+
+/** Accounts sign in with a username; Supabase Auth still needs an email, so one is derived from it. */
+export const LOGIN_EMAIL_DOMAIN = "suldaan.local";
+export const ADMIN_USERNAME = "admin";
+
+/** Case-insensitive, spaces ignored: "Suld DBBet", "sulddbbet" and " SuldDBBet " are the same username. */
+export function normalizeLoginUsername(input: string): string {
+  return input
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, "")
+    .replace(/[^a-z0-9._-]/g, "");
+}
+
+/** A branch's login username is its own name, lowercased with spaces removed. */
+export function usernameFromBranchName(branchName: string): string {
+  return normalizeLoginUsername(branchName);
+}
+
+export function loginEmailFor(username: string): string {
+  return `${normalizeLoginUsername(username)}@${LOGIN_EMAIL_DOMAIN}`;
+}
+
+/** What to show for an account's login: the username for username accounts, the email for older ones. */
+export function displayLogin(email: string): string {
+  const suffix = `@${LOGIN_EMAIL_DOMAIN}`;
+  return email.toLowerCase().endsWith(suffix) ? email.slice(0, -suffix.length) : email;
+}
+
+/** A branch name must give a usable username that no other branch (or the Admin) already has. */
+export function validateBranchUsername(
+  branchName: string,
+  otherBranchNames: readonly string[],
+): { ok: true; username: string } | { ok: false; error: string } {
+  const username = usernameFromBranchName(branchName);
+  if (username.length < 2) {
+    return { ok: false, error: "Magaca meheraddu waa inuu leeyahay ugu yaraan 2 xaraf ama tiro (username ahaan)." };
+  }
+  if (username === ADMIN_USERNAME) {
+    return { ok: false, error: "Magaca 'admin' waxaa loo hayaa Admin-ka; dooro magac kale." };
+  }
+  if (otherBranchNames.some((name) => usernameFromBranchName(name) === username)) {
+    return { ok: false, error: "Meherad kale ayaa leh username-kan; dooro magac ka duwan." };
+  }
+  return { ok: true, username };
+}

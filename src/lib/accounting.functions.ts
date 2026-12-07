@@ -4,6 +4,8 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { canEditEntry, checkTargetAmount, formatMoney } from "./format";
 import {
   canDeleteAccount,
+  loginEmailFor,
+  validateBranchUsername,
   MAX_BRANCH_NAME_LENGTH,
   MAX_PASSWORD_LENGTH,
   MIN_BRANCH_NAME_LENGTH,
@@ -221,6 +223,11 @@ export const adminRenameBranch = createServerFn({ method: "POST" })
     });
     if (!isAdmin) throw new Error("Kaliya Admin ayaa magaca meheradda beddeli kara.");
 
+    // The name doubles as the branch's login username, so it must stay unique and never be "admin".
+    const { data: others } = await context.supabase.from("branches").select("name").neq("id", data.branchId);
+    const usernameCheck = validateBranchUsername(data.name, (others ?? []).map((b) => b.name));
+    if (!usernameCheck.ok) throw new Error(usernameCheck.error);
+
     const patch: { name: string; target_amount?: number } = { name: data.name };
     if (data.targetAmount !== undefined) {
       patch.target_amount = data.targetAmount;
@@ -242,8 +249,7 @@ export const adminCreateBranchAccount = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) =>
     z
       .object({
-        email: z.string().trim().email(),
-        password: z.string().min(6).max(72),
+        password: z.string().min(MIN_PASSWORD_LENGTH).max(MAX_PASSWORD_LENGTH),
         fullName: z.string().trim().min(2).max(80),
         branchId: z.string().uuid(),
       })
@@ -256,22 +262,38 @@ export const adminCreateBranchAccount = createServerFn({ method: "POST" })
     });
     if (!isAdmin) throw new Error("Kaliya Admin ayaa samayn kara akoon meherad.");
 
+    // The branch's own name is its login username; no email is asked for.
+    const { data: allBranches } = await context.supabase.from("branches").select("id, name");
+    const branch = (allBranches ?? []).find((b) => b.id === data.branchId);
+    if (!branch) throw new Error("Meheradda lama helin.");
+    const usernameCheck = validateBranchUsername(
+      branch.name,
+      (allBranches ?? []).filter((b) => b.id !== branch.id).map((b) => b.name),
+    );
+    if (!usernameCheck.ok) throw new Error(usernameCheck.error);
+    const loginEmail = loginEmailFor(usernameCheck.username);
+
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: created, error: createErr } = await supabaseAdmin.auth.admin.createUser({
-      email: data.email,
+      email: loginEmail,
       password: data.password,
       email_confirm: true,
       user_metadata: { full_name: data.fullName },
     });
 
     if (createErr || !created.user) {
+      if (/already|registered|exists/i.test(createErr?.message ?? "")) {
+        throw new Error(
+          `Meheradda ${branch.name} hore ayay u leedahay akoon (username: ${usernameCheck.username}). Beddel erayga sirta ah ama tirtir akoonkii hore.`,
+        );
+      }
       throw new Error(createErr?.message ?? "Samaynta akoonka way fashilantay.");
     }
 
     const newUserId = created.user.id;
     await supabaseAdmin.from("profiles").upsert({
       user_id: newUserId,
-      email: data.email,
+      email: loginEmail,
       full_name: data.fullName,
       branch_id: data.branchId,
       updated_at: new Date().toISOString(),
@@ -282,7 +304,7 @@ export const adminCreateBranchAccount = createServerFn({ method: "POST" })
       .upsert({ user_id: newUserId, role: "branch" }, { onConflict: "user_id,role" });
 
     if (roleErr) throw new Error(roleErr.message);
-    return { ok: true, userId: newUserId };
+    return { ok: true, userId: newUserId, username: usernameCheck.username };
   });
 
 export const adminListUsers = createServerFn({ method: "GET" })

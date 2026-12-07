@@ -1,7 +1,9 @@
 import { useState, type FormEvent } from "react";
 import { LovableMark } from "@lovable.dev/cloud-auth-js/react";
 import { toast } from "sonner";
+import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
+import { signInWithUsername } from "@/lib/auth.functions";
 import { lovable } from "@/integrations/lovable/index";
 import suldaanLogo from "@/assets/suldaan-smart-logo.jpg.asset.json";
 import { Button } from "@/components/ui/button";
@@ -21,55 +23,56 @@ function GoogleLogo() {
 }
 
 export function AuthScreen() {
-  const [mode, setMode] = useState<"signin" | "signup" | "forgot">("signin");
+  const [mode, setMode] = useState<"signin" | "forgot">("signin");
+  const signInFn = useServerFn(signInWithUsername);
+  const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [fullName, setFullName] = useState("");
   const [busy, setBusy] = useState(false);
   const [confirmMessage, setConfirmMessage] = useState<string | null>(null);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    const cleanEmail = email.trim();
-    if (!cleanEmail) {
-      toast.error("Fadlan geli iimaylkaaga.");
-      return;
-    }
-    setBusy(true);
     setConfirmMessage(null);
-    try {
-      if (mode === "forgot") {
+    if (mode === "forgot") {
+      const cleanEmail = email.trim();
+      if (!cleanEmail) {
+        toast.error("Fadlan geli iimaylka Admin-ka.");
+        return;
+      }
+      setBusy(true);
+      try {
         const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
           redirectTo: `${window.location.origin}/reset-password`,
         });
         if (error) throw error;
         setConfirmMessage("Waxaan iimaylkaaga u dirnay xiriiriye aad ku beddesho erayga sirta ah.");
-      } else if (mode === "signup") {
-        if (password.length < 6) {
-          toast.error("Erayga sirta ahi waa inuu ka koobnaadaa ugu yaraan 6 xaraf.");
-          return;
-        }
-        const { data, error } = await supabase.auth.signUp({
-          email: cleanEmail,
-          password,
-          options: {
-            emailRedirectTo: window.location.origin,
-            data: { full_name: fullName.trim() },
-          },
-        });
-        if (error) throw error;
-        if (!data.session) {
-          setConfirmMessage("Akoonka waa la diiwaangeliyay. Fadlan hubi iimaylkaaga si aad u xaqiijiso.");
-        }
-      } else {
-        const { error } = await supabase.auth.signInWithPassword({
-          email: cleanEmail,
-          password,
-        });
-        if (error) throw error;
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : "Khalad ayaa dhacay.");
+      } finally {
+        setBusy(false);
       }
+      return;
+    }
+
+    if (!username.trim() || !password) {
+      toast.error("Geli magaca meheradda iyo erayga sirta ah.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const result = await signInFn({ data: { username, password } });
+      if (!result.ok) {
+        toast.error(result.error);
+        return;
+      }
+      const { error } = await supabase.auth.setSession({
+        access_token: result.accessToken,
+        refresh_token: result.refreshToken,
+      });
+      if (error) throw error;
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Khalad ayaa dhacay.");
+      toast.error(err instanceof Error ? err.message : "Gelitaanku wuu fashilmay. Mar kale isku day.");
     } finally {
       setBusy(false);
     }
@@ -109,13 +112,11 @@ export function AuthScreen() {
           <CardHeader className="pb-4">
             <CardTitle className="text-lg">
               {mode === "signin" && "Soo gal akoonkaaga"}
-              {mode === "signup" && "Samee akoon cusub"}
               {mode === "forgot" && "Soo celi erayga sirta ah"}
             </CardTitle>
             <CardDescription>
-              {mode === "signin" && "Isticmaal iimaylka iyo erayga sirta ah ee laguu sameeyay."}
-              {mode === "signup" && "Is-diiwaangeli si Admin-ku kuugu xiro meheraddaada."}
-              {mode === "forgot" && "Geli iimaylkaaga si aan kuugu dirno xiriiriyaha beddelka."}
+              {mode === "signin" && "Geli magaca meheraddaada iyo erayga sirta ah ee Admin-ku kuu sameeyay."}
+              {mode === "forgot" && "Admin-ka oo keliya: geli iimaylkaaga si aan kuugu dirno xiriiriyaha beddelka. Meheraduhu Admin-ka ha la xiriiraan."}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -126,31 +127,43 @@ export function AuthScreen() {
             )}
 
             <form onSubmit={handleSubmit} className="space-y-3.5">
-              {mode === "signup" && (
+              {mode === "signin" ? (
                 <div className="space-y-1.5">
-                  <Label htmlFor="fullName">Magaca oo buuxa</Label>
-                  <Input id="fullName" value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Tusaale: Axmed Cali" required />
+                  <Label htmlFor="username">Magaca Meheradda (Username)</Label>
+                  <Input
+                    id="username"
+                    type="text"
+                    autoComplete="username"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    value={username}
+                    onChange={(e) => setUsername(e.target.value)}
+                    placeholder="Tusaale: buundo ama admin"
+                    required
+                  />
+                </div>
+              ) : (
+                <div className="space-y-1.5">
+                  <Label htmlFor="email">Iimaylka Admin-ka</Label>
+                  <Input id="email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
                 </div>
               )}
-              <div className="space-y-1.5">
-                <Label htmlFor="email">Iimaylka</Label>
-                <Input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="meherad1@suldaan.com" required />
-              </div>
               {mode !== "forgot" && (
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between">
-                    <Label htmlFor="password">Erayga sirta ah</Label>
+                    <Label htmlFor="password">Erayga sirta ah (Password)</Label>
                     {mode === "signin" && (
                       <button type="button" onClick={() => setMode("forgot")} className="text-xs text-primary hover:underline">
                         Ma ilowday?
                       </button>
                     )}
                   </div>
-                  <Input id="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" required />
+                  <Input id="password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" required />
                 </div>
               )}
               <Button type="submit" className="w-full" disabled={busy}>
-                {busy ? "Fadlan sug..." : mode === "signin" ? "Soo gal" : mode === "signup" ? "Is-diiwaangeli" : "Dir xiriiriyaha"}
+                {busy ? "Fadlan sug..." : mode === "signin" ? "Soo gal" : "Dir xiriiriyaha"}
               </Button>
             </form>
 
@@ -180,9 +193,7 @@ export function AuthScreen() {
 
             <div className="pt-1 text-center text-xs text-muted-foreground">
               {mode === "signin" ? (
-                <button type="button" onClick={() => setMode("signup")} className="text-primary font-medium hover:underline">
-                  Akoon ma lihid? Is-diiwaangeli
-                </button>
+                <span>Akoon ma lihid? Admin-ka ayaa kuu samaynaya.</span>
               ) : (
                 <button type="button" onClick={() => setMode("signin")} className="text-primary font-medium hover:underline">
                   Ku noqo bogga gelitaanka

@@ -19,7 +19,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
-import { canDeleteAccount, validateBranchName, validateNewPassword } from "@/lib/account-rules";
+import { canDeleteAccount, displayLogin, usernameFromBranchName, validateBranchName, validateBranchUsername, validateNewPassword } from "@/lib/account-rules";
 
 type AccountSelection = { user_id: string; email: string; full_name: string };
 
@@ -37,7 +37,6 @@ export function AdminAccountsTab({ ctx }: AdminAccountsTabProps) {
   const deleteAccountFn = useServerFn(adminDeleteEmployeeAccount);
 
   const [fullName, setFullName] = useState("");
-  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [branchId, setBranchId] = useState(ctx.branches[0]?.id ?? "");
   const [creating, setCreating] = useState(false);
@@ -56,15 +55,17 @@ export function AdminAccountsTab({ ctx }: AdminAccountsTabProps) {
     queryFn: () => listUsersFn(),
   });
 
+  const selectedBranch = ctx.branches.find((b) => b.id === branchId);
+  const selectedUsername = selectedBranch ? usernameFromBranchName(selectedBranch.name) : "";
+
   const handleCreate = async (e: FormEvent) => {
     e.preventDefault();
     if (!branchId) return;
     setCreating(true);
     try {
-      await createBranchAccFn({ data: { email, password, fullName, branchId } });
-      toast.success("Akoonka meheradda waa la sameeyay.");
+      const created = await createBranchAccFn({ data: { password, fullName, branchId } });
+      toast.success(`Akoonka waa la sameeyay. Username-ka gelitaanka: ${created.username}`);
       setFullName("");
-      setEmail("");
       setPassword("");
       await queryClient.invalidateQueries({ queryKey: ["admin-users"] });
     } catch (err) {
@@ -93,6 +94,11 @@ export function AdminAccountsTab({ ctx }: AdminAccountsTabProps) {
     const nameCheck = validateBranchName(name);
     if (!nameCheck.ok) {
       toast.error(nameCheck.error);
+      return;
+    }
+    const usernameCheck = validateBranchUsername(name, ctx.branches.filter((other) => other.id !== b.id).map((other) => other.name));
+    if (!usernameCheck.ok) {
+      toast.error(usernameCheck.error);
       return;
     }
     if (!Number.isFinite(targetAmount) || targetAmount < 0) {
@@ -175,8 +181,11 @@ export function AdminAccountsTab({ ctx }: AdminAccountsTabProps) {
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="accEmail">Iimaylka gelitaanka</Label>
-              <Input id="accEmail" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="suldaan@suldaan.com" required />
+              <p className="text-sm font-medium leading-none">Username-ka gelitaanka</p>
+              <p className="flex h-9 items-center rounded-md border border-border bg-muted px-3 text-sm font-semibold text-foreground" data-testid="derived-username">
+                {selectedUsername || "—"}
+              </p>
+              <p className="text-xs text-muted-foreground">Waa magaca meheradda; si toos ah ayaa loo qaadaa.</p>
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="accPass">Erayga sirta ah</Label>
@@ -201,9 +210,9 @@ export function AdminAccountsTab({ ctx }: AdminAccountsTabProps) {
             {users.map((u) => (
               <div key={u.user_id} className="flex flex-col gap-3 rounded-lg border border-border bg-card p-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-medium text-foreground">{u.full_name || u.email}</p>
+                  <p className="truncate text-sm font-medium text-foreground">{u.full_name || displayLogin(u.email)}</p>
                   <p className="truncate text-xs text-muted-foreground">
-                    {u.email} {u.roles.includes("admin") ? "• Admin" : ""}
+                    {u.roles.includes("admin") ? `${displayLogin(u.email)} • Admin (username: admin)` : `Username: ${displayLogin(u.email)}`}
                   </p>
                 </div>
                 <div className="flex shrink-0 flex-wrap items-center gap-2">
@@ -218,11 +227,11 @@ export function AdminAccountsTab({ ctx }: AdminAccountsTabProps) {
                     </SelectContent>
                   </Select>
                 )}
-                <Button type="button" variant="outline" size="icon" title="Beddel erayga sirta ah" aria-label={`Beddel erayga sirta ah: ${u.email}`} onClick={() => { setNewPassword(""); setConfirmPassword(""); setPasswordAccount(u); }}>
+                <Button type="button" variant="outline" size="icon" title="Beddel erayga sirta ah" aria-label={`Beddel erayga sirta ah: ${displayLogin(u.email)}`} onClick={() => { setNewPassword(""); setConfirmPassword(""); setPasswordAccount(u); }}>
                   <KeyRound className="h-4 w-4" />
                 </Button>
                 {canDeleteAccount({ actorUserId: ctx.userId, targetUserId: u.user_id, targetRoles: u.roles }).allowed && (
-                  <Button type="button" variant="outline" size="icon" className="text-destructive hover:text-destructive" title="Tirtir akoonka" aria-label={`Tirtir akoonka: ${u.email}`} onClick={() => setDeleteAccount(u)}>
+                  <Button type="button" variant="outline" size="icon" className="text-destructive hover:text-destructive" title="Tirtir akoonka" aria-label={`Tirtir akoonka: ${displayLogin(u.email)}`} onClick={() => setDeleteAccount(u)}>
                     <Trash2 className="h-4 w-4" />
                   </Button>
                 )}
@@ -289,7 +298,7 @@ export function AdminAccountsTab({ ctx }: AdminAccountsTabProps) {
         <DialogContent className="max-h-[90dvh] w-[calc(100%-2rem)] overflow-y-auto rounded-lg">
           <DialogHeader>
             <DialogTitle>Beddel erayga sirta ah</DialogTitle>
-            <DialogDescription className="break-all">{passwordAccount?.full_name} — {passwordAccount?.email}</DialogDescription>
+            <DialogDescription className="break-all">{passwordAccount?.full_name} — {passwordAccount ? displayLogin(passwordAccount.email) : ""}</DialogDescription>
           </DialogHeader>
           <form onSubmit={handlePassword} className="space-y-4">
             <div className="space-y-1.5">
@@ -312,7 +321,7 @@ export function AdminAccountsTab({ ctx }: AdminAccountsTabProps) {
           <AlertDialogHeader>
             <AlertDialogTitle>Tirtir akoonka shaqaalaha?</AlertDialogTitle>
             <AlertDialogDescription className="break-words">
-              {deleteAccount?.full_name || deleteAccount?.email}: Akoonkan mar dambe ma geli karo abka. Xisaabaadkii hore ee meheraddu way sii jirayaan. Tirtiristan lama soo celin karo.
+              {deleteAccount?.full_name || (deleteAccount ? displayLogin(deleteAccount.email) : "")}: Akoonkan mar dambe ma geli karo abka. Xisaabaadkii hore ee meheraddu way sii jirayaan. Tirtiristan lama soo celin karo.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter className="gap-2">
