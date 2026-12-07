@@ -14,9 +14,9 @@ export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
       { title: "Suldaan Smart — Xisaabaadka 8-da Meheradood" },
-      { name: "description", content: "Ku midee xisaabaadka 8-da meheradood, codadka la duubo, iyo ogeysiiska WhatsApp-ka." },
+      { name: "description", content: "Ku midee xisaabaadka 8-da meheradood, codadka la duubo, fariimaha gudaha, iyo ogeysiisyada tooska ah." },
       { property: "og:title", content: "Suldaan Smart — Xisaabaadka 8-da Meheradood" },
-      { property: "og:description", content: "Ku midee xisaabaadka 8-da meheradood, codadka la duubo, iyo ogeysiiska WhatsApp-ka." },
+      { property: "og:description", content: "Ku midee xisaabaadka 8-da meheradood, codadka la duubo, fariimaha gudaha, iyo ogeysiisyada tooska ah." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],

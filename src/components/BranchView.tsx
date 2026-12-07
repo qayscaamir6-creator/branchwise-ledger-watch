@@ -23,6 +23,9 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { VoiceRecorder, type RecordedAudio } from "./VoiceRecorder";
 import { VoiceNotePlayer } from "./VoiceNotePlayer";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { MessagesPanel, UnreadBadge } from "./MessagesPanel";
+import { useMessaging } from "@/hooks/useMessaging";
 
 interface BranchViewProps {
   ctx: UserContextDto;
@@ -45,6 +48,7 @@ function emptyInputs(): Record<CategoryKey, string> {
 function AssignedBranchView({ ctx, branch, onSignOut }: BranchViewProps & { branch: NonNullable<UserContextDto["branch"]> }) {
   const queryClient = useQueryClient();
   const submitEntryFn = useServerFn(createAccountingEntry);
+  const messaging = useMessaging(ctx);
 
   const today = new Date().toISOString().slice(0, 10);
   const [entryDate, setEntryDate] = useState(today);
@@ -145,7 +149,7 @@ function AssignedBranchView({ ctx, branch, onSignOut }: BranchViewProps & { bran
         voiceNotePath = filePath;
       }
 
-      const result = await submitEntryFn({
+      await submitEntryFn({
         data: {
           branchId: branch.id,
           entryDate,
@@ -164,11 +168,7 @@ function AssignedBranchView({ ctx, branch, onSignOut }: BranchViewProps & { bran
       setAudio(null);
       await queryClient.invalidateQueries({ queryKey: ["branch-entries", branch.id] });
 
-      if (result.whatsapp.sent) {
-        toast.success("Xisaabta waa la kaydiyay, ogeysiis WhatsApp ahna waa loo diray Admin-ka.");
-      } else {
-        toast.success("Xisaabta waa la kaydiyay.");
-      }
+      toast.success("Xisaabta waa la kaydiyay, Admin-kana si toos ah ayaa loogu ogeysiiyay.");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Dirista xisaabta way fashilantay.");
     } finally {
@@ -213,6 +213,20 @@ function AssignedBranchView({ ctx, branch, onSignOut }: BranchViewProps & { bran
           </div>
         </section>
 
+        <Tabs defaultValue="ledger" className="space-y-5">
+          <TabsList className="grid w-full grid-cols-2">
+            <TabsTrigger value="ledger">Xisaabta</TabsTrigger>
+            <TabsTrigger value="messages" className="gap-1.5">
+              Fariimaha
+              <UnreadBadge count={messaging.unreadTotal} />
+            </TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="messages">
+            <MessagesPanel messaging={messaging} />
+          </TabsContent>
+
+          <TabsContent value="ledger" className="space-y-6">
         <Card className="border-border shadow-xs">
           <CardHeader className="pb-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -241,7 +255,7 @@ function AssignedBranchView({ ctx, branch, onSignOut }: BranchViewProps & { bran
                       {formatMoney(deficitAlert.targetAmount, ctx.currencyCode)})
                     </p>
                     <p className="text-xs">
-                      Dirista iyo fariinta WhatsApp-ka waa la joojiyay. Fadlan sax xisaabta ilaa ay gaarto cadadka laga rabo.
+                      Dirista iyo ogeysiiska Admin-ka waa la joojiyay. Fadlan sax xisaabta ilaa ay gaarto cadadka laga rabo.
                     </p>
                   </div>
                 </div>
@@ -370,6 +384,8 @@ function AssignedBranchView({ ctx, branch, onSignOut }: BranchViewProps & { bran
             </div>
           )}
         </section>
+          </TabsContent>
+        </Tabs>
       </main>
     </div>
   );

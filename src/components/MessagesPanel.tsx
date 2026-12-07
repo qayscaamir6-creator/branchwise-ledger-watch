@@ -1,0 +1,367 @@
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { ArrowLeft, FileText, Megaphone, Paperclip, Receipt, Send, X } from "lucide-react";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import { getReceiptUrl, sendInternalMessage } from "@/lib/messages.functions";
+import {
+  ADMIN_THREAD,
+  BROADCAST_THREAD,
+  INTER_BRANCH_THREAD,
+  MAX_MESSAGE_LENGTH,
+  checkReceiptFile,
+  formatMessageTime,
+  isIncoming,
+  receiptFolder,
+  threadKeyFor,
+  validateOutgoingMessage,
+  type MessageRow,
+} from "@/lib/messages";
+import { ADMIN_NAME, type Messaging } from "@/hooks/useMessaging";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+
+interface MessagesPanelProps {
+  messaging: Messaging;
+}
+
+type ThreadItem = { key: string; title: string; hint: string; readOnly: boolean };
+
+export function UnreadBadge({ count }: { count: number }) {
+  if (count <= 0) return null;
+  return (
+    <span
+      aria-label={`${count} fariimo cusub`}
+      className="inline-flex min-w-5 shrink-0 items-center justify-center rounded-full bg-destructive px-1.5 py-0.5 text-[11px] font-bold tabular-nums text-destructive-foreground"
+    >
+      {count > 99 ? "99+" : count}
+    </span>
+  );
+}
+
+export function MessagesPanel({ messaging }: MessagesPanelProps) {
+  const { isAdmin, viewerBranchId, branches, nameOf, messages, isLoading, unreadByThread, markThreadRead } = messaging;
+  const [selected, setSelected] = useState<string | null>(null);
+
+  const byThread = useMemo(() => {
+    const map = new Map<string, MessageRow[]>();
+    for (const message of messages) {
+      const key = threadKeyFor(message, viewerBranchId);
+      const list = map.get(key) ?? [];
+      list.push(message);
+      map.set(key, list);
+    }
+    return map;
+  }, [messages, viewerBranchId]);
+
+  const threads = useMemo<ThreadItem[]>(() => {
+    if (isAdmin) {
+      const list: ThreadItem[] = [
+        { key: BROADCAST_THREAD, title: "Dhammaan Meheradaha", hint: "Ogeysiis guud oo wada gaara", readOnly: false },
+        ...branches.map((b) => ({ key: b.id, title: b.name, hint: "Weli fariin ma jirto", readOnly: false })),
+      ];
+      if (byThread.has(INTER_BRANCH_THREAD)) {
+        list.push({
+          key: INTER_BRANCH_THREAD,
+          title: "Meheradaha dhexdooda",
+          hint: "Fariimaha ay meheraduhu isu diraan",
+          readOnly: true,
+        });
+      }
+      return list;
+    }
+    return [
+      { key: ADMIN_THREAD, title: ADMIN_NAME, hint: "Weli fariin ma jirto", readOnly: false },
+      ...branches
+        .filter((b) => b.id !== viewerBranchId)
+        .map((b) => ({ key: b.id, title: b.name, hint: "Weli fariin ma jirto", readOnly: false })),
+    ];
+  }, [isAdmin, branches, byThread, viewerBranchId]);
+
+  const active = selected ? (threads.find((t) => t.key === selected) ?? null) : null;
+  const activeUnread = active ? (unreadByThread[active.key] ?? 0) : 0;
+
+  useEffect(() => {
+    if (active && activeUnread > 0) void markThreadRead(active.key);
+  }, [active, activeUnread, markThreadRead]);
+
+  if (isLoading) {
+    return <p className="text-sm text-muted-foreground">Fariimaha waa la soo dejinayaa...</p>;
+  }
+
+  if (active) {
+    return (
+      <ThreadView
+        thread={active}
+        messages={byThread.get(active.key) ?? []}
+        messaging={messaging}
+        onBack={() => setSelected(null)}
+      />
+    );
+  }
+
+  return (
+    <section className="space-y-2.5">
+      <h2 className="text-base font-semibold text-foreground">Fariimaha</h2>
+      <ul className="space-y-2">
+        {threads.map((thread) => {
+          const list = byThread.get(thread.key) ?? [];
+          const last = list[list.length - 1];
+          const preview = last
+            ? last.body.trim() || (last.attachment_path ? "Rasiid" : "")
+            : thread.hint;
+          return (
+            <li key={thread.key}>
+              <button
+                type="button"
+                onClick={() => setSelected(thread.key)}
+                className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-xl border border-border bg-card p-3.5 text-left transition-colors hover:border-primary/40"
+              >
+                <div className="min-w-0">
+                  <p className="flex items-center gap-1.5 truncate text-sm font-semibold text-foreground">
+                    {thread.key === BROADCAST_THREAD && <Megaphone className="h-3.5 w-3.5 shrink-0 text-primary" />}
+                    <span className="truncate">{thread.title}</span>
+                  </p>
+                  <p className="mt-0.5 truncate text-xs text-muted-foreground">{preview}</p>
+                </div>
+                <div className="flex shrink-0 flex-col items-end gap-1">
+                  {last && <span className="text-[11px] tabular-nums text-muted-foreground">{formatMessageTime(last.created_at)}</span>}
+                  <UnreadBadge count={unreadByThread[thread.key] ?? 0} />
+                </div>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+function ThreadView({
+  thread,
+  messages,
+  messaging,
+  onBack,
+}: {
+  thread: ThreadItem;
+  messages: MessageRow[];
+  messaging: Messaging;
+  onBack: () => void;
+}) {
+  const { isAdmin, viewerBranchId, nameOf } = messaging;
+  const queryClient = useQueryClient();
+  const sendFn = useServerFn(sendInternalMessage);
+  const [body, setBody] = useState("");
+  const [file, setFile] = useState<File | null>(null);
+  const [sending, setSending] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const endRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ block: "nearest" });
+  }, [messages.length]);
+
+  const isBroadcast = isAdmin && thread.key === BROADCAST_THREAD;
+  const recipientBranchId = isBroadcast || thread.key === ADMIN_THREAD ? null : thread.key;
+
+  const handlePickFile = (picked: File | undefined) => {
+    if (!picked) return;
+    const check = checkReceiptFile(picked);
+    if (!check.ok) {
+      toast.error(check.reason);
+      return;
+    }
+    setFile(picked);
+  };
+
+  const handleSend = async (e: FormEvent) => {
+    e.preventDefault();
+    const check = validateOutgoingMessage({
+      senderBranchId: viewerBranchId,
+      recipientBranchId,
+      isBroadcast,
+      body,
+      hasAttachment: Boolean(file),
+    });
+    if (!check.ok) {
+      toast.error(check.reason);
+      return;
+    }
+
+    setSending(true);
+    try {
+      let attachmentPath: string | null = null;
+      if (file) {
+        const ext = file.type === "application/pdf" ? "pdf" : (file.name.split(".").pop() ?? "jpg").toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
+        const path = `${receiptFolder(viewerBranchId)}/${crypto.randomUUID()}.${ext}`;
+        const { error: uploadErr } = await supabase.storage
+          .from("receipts")
+          .upload(path, file, { contentType: file.type, upsert: false });
+        if (uploadErr) throw new Error(`Kaydinta rasiidka way fashilantay: ${uploadErr.message}`);
+        attachmentPath = path;
+      }
+
+      await sendFn({
+        data: {
+          recipientBranchId,
+          isBroadcast,
+          body,
+          attachmentPath,
+          attachmentName: file ? file.name.slice(0, 200) : null,
+        },
+      });
+      setBody("");
+      setFile(null);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      await queryClient.invalidateQueries({ queryKey: ["internal-messages"] });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Dirista fariinta way fashilantay.");
+    } finally {
+      setSending(false);
+    }
+  };
+
+  return (
+    <section className="overflow-hidden rounded-xl border border-border bg-card">
+      <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2 border-b border-border px-3 py-2.5">
+        <Button type="button" variant="ghost" size="icon" className="h-8 w-8" onClick={onBack} aria-label="Ku noqo liiska fariimaha">
+          <ArrowLeft className="h-4 w-4" />
+        </Button>
+        <div className="min-w-0">
+          <h2 className="truncate text-sm font-semibold text-foreground">{thread.title}</h2>
+          {isBroadcast && <p className="truncate text-xs text-muted-foreground">Fariintani waxay gaaraysaa dhammaan meheradaha</p>}
+          {thread.readOnly && <p className="truncate text-xs text-muted-foreground">Akhris keliya</p>}
+        </div>
+      </div>
+
+      <div className="max-h-[55vh] min-h-48 space-y-2.5 overflow-y-auto bg-background/60 px-3 py-3" aria-live="polite">
+        {messages.length === 0 ? (
+          <p className="py-8 text-center text-sm text-muted-foreground">Weli fariin kuma jirto wada-hadalkan.</p>
+        ) : (
+          messages.map((message) => {
+            const incoming = thread.readOnly || isIncoming(message, viewerBranchId);
+            const isTransaction = message.kind === "transaction";
+            const label = thread.readOnly
+              ? `${nameOf(message.sender_branch_id)} → ${nameOf(message.recipient_branch_id)}`
+              : incoming
+                ? nameOf(message.sender_branch_id)
+                : "Adiga";
+            return (
+              <div key={message.id} className={`flex ${incoming ? "justify-start" : "justify-end"}`}>
+                <div
+                  className={`max-w-[85%] rounded-2xl px-3 py-2 text-sm ${
+                    isTransaction
+                      ? "border border-income/40 bg-income-soft text-foreground"
+                      : incoming
+                        ? "border border-border bg-card text-foreground"
+                        : "bg-primary text-primary-foreground"
+                  }`}
+                >
+                  <p className={`mb-0.5 flex items-center gap-1 text-[11px] font-semibold ${incoming || isTransaction ? "text-muted-foreground" : "text-primary-foreground/80"}`}>
+                    {isTransaction && <Receipt className="h-3 w-3 shrink-0" />}
+                    {message.is_broadcast && <Megaphone className="h-3 w-3 shrink-0" />}
+                    <span>{label}{message.is_broadcast ? " • Ogeysiis guud" : ""}</span>
+                  </p>
+                  {message.body && <p className="whitespace-pre-line break-words">{message.body}</p>}
+                  {message.attachment_path && (
+                    <ReceiptAttachment messageId={message.id} name={message.attachment_name ?? "Rasiid"} onDark={!incoming && !isTransaction} />
+                  )}
+                  <p className={`mt-1 text-right text-[10px] tabular-nums ${incoming || isTransaction ? "text-muted-foreground" : "text-primary-foreground/70"}`}>
+                    {formatMessageTime(message.created_at)}
+                  </p>
+                </div>
+              </div>
+            );
+          })
+        )}
+        <div ref={endRef} />
+      </div>
+
+      {!thread.readOnly && (
+        <form onSubmit={handleSend} className="space-y-2 border-t border-border p-3">
+          {file && (
+            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-lg bg-accent px-2.5 py-1.5 text-xs text-accent-foreground">
+              <span className="flex min-w-0 items-center gap-1.5">
+                <FileText className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">{file.name}</span>
+              </span>
+              <button type="button" onClick={() => { setFile(null); if (fileInputRef.current) fileInputRef.current.value = ""; }} aria-label="Ka saar rasiidka">
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
+          <Textarea
+            rows={2}
+            value={body}
+            maxLength={MAX_MESSAGE_LENGTH}
+            onChange={(e) => setBody(e.target.value)}
+            placeholder="Qor fariintaada..."
+            aria-label="Fariinta"
+          />
+          <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-2">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*,application/pdf"
+              className="hidden"
+              aria-label="Dooro rasiid"
+              onChange={(e) => handlePickFile(e.target.files?.[0])}
+            />
+            <Button type="button" variant="outline" className="gap-1.5" disabled={sending} onClick={() => fileInputRef.current?.click()}>
+              <Paperclip className="h-4 w-4" />
+              Rasiid
+            </Button>
+            <Button type="submit" className="gap-1.5" disabled={sending}>
+              <Send className="h-4 w-4" />
+              {sending ? "Waa la dirayaa..." : "Dir Fariinta"}
+            </Button>
+          </div>
+        </form>
+      )}
+    </section>
+  );
+}
+
+function ReceiptAttachment({ messageId, name, onDark }: { messageId: string; name: string; onDark: boolean }) {
+  const getUrlFn = useServerFn(getReceiptUrl);
+  const [loading, setLoading] = useState(false);
+  const [receipt, setReceipt] = useState<{ url: string; isPdf: boolean } | null>(null);
+
+  const open = async () => {
+    setLoading(true);
+    try {
+      setReceipt(await getUrlFn({ data: { messageId } }));
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Rasiidka lama furi karo.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const linkClass = `mt-1.5 inline-flex max-w-full items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium underline-offset-2 hover:underline ${
+    onDark ? "bg-primary-foreground/15 text-primary-foreground" : "bg-accent text-accent-foreground"
+  }`;
+
+  if (receipt && !receipt.isPdf) {
+    return (
+      <a href={receipt.url} target="_blank" rel="noreferrer" className="mt-1.5 block">
+        <img src={receipt.url} alt={`Rasiid: ${name}`} className="max-h-64 w-full rounded-lg object-contain" />
+      </a>
+    );
+  }
+  if (receipt) {
+    return (
+      <a href={receipt.url} target="_blank" rel="noreferrer" className={linkClass}>
+        <FileText className="h-3.5 w-3.5 shrink-0" />
+        <span className="truncate">Fur rasiidka (PDF)</span>
+      </a>
+    );
+  }
+  return (
+    <button type="button" onClick={open} disabled={loading} className={linkClass}>
+      <Paperclip className="h-3.5 w-3.5 shrink-0" />
+      <span className="truncate">{loading ? "Waa la furayaa..." : `Eeg rasiidka: ${name}`}</span>
+    </button>
+  );
+}

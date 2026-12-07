@@ -37,3 +37,7 @@ use the editor.
 - Keep siren generation browser-only and stop audio on correction or unmount to avoid orphaned sound.
 - Account password changes and deletion require authenticated server-side admin validation; deletion must fail closed on role-read errors and never remove an admin or the caller, preserving ledger history.
 - Keep account validation in browser-safe account-rules helpers so account forms and privileged actions share validation rules.
+- Built-in messaging replaces the external WhatsApp API: keep routing, unread and validation rules in browser-safe src/lib/messages.ts so UI and server agree.
+- Message rows are insert-only and RLS is the access boundary; ledger-entry alerts come from a database trigger so direct inserts still notify the Admin.
+- Receipts live in the private receipts bucket under the sender's folder; serve them only through short-lived signed URLs issued after an RLS-checked read of the message.
+- One realtime subscription (internal_messages inserts) drives message alerts and ledger refreshes; do not add per-table subscriptions for the ledger.

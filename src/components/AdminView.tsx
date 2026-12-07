@@ -15,7 +15,8 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { VoiceNotePlayer } from "./VoiceNotePlayer";
 import { AdminAccountsTab } from "./AdminAccountsTab";
-import { AdminWhatsAppTab } from "./AdminWhatsAppTab";
+import { MessagesPanel, UnreadBadge } from "./MessagesPanel";
+import { useMessaging } from "@/hooks/useMessaging";
 
 interface AdminViewProps {
   ctx: UserContextDto;
@@ -25,6 +26,7 @@ interface AdminViewProps {
 export function AdminView({ ctx, onSignOut }: AdminViewProps) {
   const queryClient = useQueryClient();
   const [selectedBranchId, setSelectedBranchId] = useState<string>("all");
+  const messaging = useMessaging(ctx);
 
   const { data: entries = [], isLoading } = useQuery({
     queryKey: ["admin-all-entries"],
@@ -113,7 +115,10 @@ export function AdminView({ ctx, onSignOut }: AdminViewProps) {
           <TabsList className="grid w-full grid-cols-3">
             <TabsTrigger value="ledger">Xisaabaadka</TabsTrigger>
             <TabsTrigger value="accounts">Akoonnada</TabsTrigger>
-            <TabsTrigger value="whatsapp">WhatsApp</TabsTrigger>
+            <TabsTrigger value="messages" className="gap-1.5">
+              Fariimaha
+              <UnreadBadge count={messaging.unreadTotal} />
+            </TabsTrigger>
           </TabsList>
 
           <TabsContent value="ledger" className="space-y-5">
@@ -247,8 +252,8 @@ export function AdminView({ ctx, onSignOut }: AdminViewProps) {
             <AdminAccountsTab ctx={ctx} />
           </TabsContent>
 
-          <TabsContent value="whatsapp">
-            <AdminWhatsAppTab ctx={ctx} />
+          <TabsContent value="messages">
+            <MessagesPanel messaging={messaging} />
           </TabsContent>
         </Tabs>
       </main>

@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { checkTargetAmount, formatMoney, isValidWhatsAppDigits, normalizeE164Digits } from "./format";
+import { checkTargetAmount, formatMoney } from "./format";
 import {
   canDeleteAccount,
   MAX_BRANCH_NAME_LENGTH,
@@ -9,11 +9,7 @@ import {
   MIN_BRANCH_NAME_LENGTH,
   MIN_PASSWORD_LENGTH,
 } from "./account-rules";
-import {
-  categoryAmountsAsJson,
-  parseCategoryAmounts,
-  sumCategoryAmounts,
-} from "./categories";
+import { categoryAmountsAsJson, sumCategoryAmounts } from "./categories";
 
 export type BranchDto = {
   id: string;
@@ -30,8 +26,6 @@ export type UserContextDto = {
   branch: BranchDto | null;
   branches: BranchDto[];
   currencyCode: string;
-  adminWhatsAppPhone: string | null;
-  whatsappConnected: boolean;
 };
 
 export const getMyContext = createServerFn({ method: "GET" })
@@ -54,7 +48,7 @@ export const getMyContext = createServerFn({ method: "GET" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: settings } = await supabaseAdmin
       .from("app_settings")
-      .select("admin_whatsapp_phone, currency_code")
+      .select("currency_code")
       .eq("id", 1)
       .maybeSingle();
 
@@ -84,8 +78,6 @@ export const getMyContext = createServerFn({ method: "GET" })
       branch: assignedBranch,
       branches: list,
       currencyCode: settings?.currency_code ?? "USD",
-      adminWhatsAppPhone: role === "admin" ? (settings?.admin_whatsapp_phone ?? "") : null,
-      whatsappConnected: Boolean(process.env["WHATSAPP_API_KEY"] && process.env["LOVABLE_API_KEY"]),
     };
   });
 
@@ -155,49 +147,8 @@ export const createAccountingEntry = createServerFn({ method: "POST" })
       throw new Error(error?.message ?? "Kaydinta xisaabta way fashilantay.");
     }
 
-    const { sendAdminWhatsAppAlert } = await import("./whatsapp.server");
-    const whatsapp = await sendAdminWhatsAppAlert({
-      entryId: entry.id,
-      branchName: branch.name,
-      income: Number(entry.income),
-      expense: Number(entry.expense),
-      notes: entry.notes,
-      hasVoiceNote: Boolean(entry.voice_note_path),
-      entryDate: entry.entry_date,
-      categoryAmounts: parseCategoryAmounts(entry.category_amounts),
-    });
-
-    return { entry, whatsapp };
-  });
-
-export const adminUpdateSettings = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) =>
-    z
-      .object({
-        adminWhatsAppPhone: z.string().min(8).max(24),
-      })
-      .parse(data),
-  )
-  .handler(async ({ data, context }) => {
-    const { data: isAdmin } = await context.supabase.rpc("has_role", {
-      _user_id: context.userId,
-      _role: "admin",
-    });
-    if (!isAdmin) throw new Error("Kaliya Admin ayaa beddeli kara dejimaha.");
-
-    const digits = normalizeE164Digits(data.adminWhatsAppPhone);
-    if (!isValidWhatsAppDigits(digits)) {
-      throw new Error("Geli lambar WhatsApp sax ah oo wata furaha dalka (tusaale +252672222291).");
-    }
-
-    const { error } = await context.supabase
-      .from("app_settings")
-      .update({ admin_whatsapp_phone: digits, updated_at: new Date().toISOString() })
-      .eq("id", 1);
-
-    if (error) throw new Error(error.message);
-    return { ok: true, adminWhatsAppPhone: digits };
+    // The database trigger on accounting_entries alerts the Admin through built-in messaging.
+    return { entry };
   });
 
 export const adminRenameBranch = createServerFn({ method: "POST" })

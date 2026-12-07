@@ -112,6 +112,90 @@ export type Database = {
         }
         Relationships: []
       }
+      internal_messages: {
+        Row: {
+          attachment_name: string | null
+          attachment_path: string | null
+          body: string
+          created_at: string
+          entry_id: string | null
+          id: string
+          is_broadcast: boolean
+          kind: string
+          recipient_branch_id: string | null
+          sender_branch_id: string | null
+          sender_user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          attachment_name?: string | null
+          attachment_path?: string | null
+          body?: string
+          created_at?: string
+          entry_id?: string | null
+          id?: string
+          is_broadcast?: boolean
+          kind?: string
+          recipient_branch_id?: string | null
+          sender_branch_id?: string | null
+          sender_user_id: string
+        }
+        Update: {
+          attachment_name?: string | null
+          attachment_path?: string | null
+          body?: string
+          created_at?: string
+          entry_id?: string | null
+          id?: string
+          is_broadcast?: boolean
+          kind?: string
+          recipient_branch_id?: string | null
+          sender_branch_id?: string | null
+          sender_user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "internal_messages_entry_id_fkey"
+            columns: ["entry_id"]
+            isOneToOne: false
+            referencedRelation: "accounting_entries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "internal_messages_recipient_branch_id_fkey"
+            columns: ["recipient_branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "internal_messages_sender_branch_id_fkey"
+            columns: ["sender_branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      message_thread_reads: {
+        Row: {
+          last_read_at: string
+          thread_key: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          last_read_at?: string
+          thread_key: string
+          user_id: string
+        }
+        Update: {
+          last_read_at?: string
+          thread_key?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           branch_id: string | null

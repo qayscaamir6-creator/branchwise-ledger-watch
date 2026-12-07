@@ -1,0 +1,121 @@
+/** Browser-safe rules for built-in messaging, shared by the server function and the UI. */
+
+export const ADMIN_THREAD = "admin";
+export const BROADCAST_THREAD = "broadcast";
+export const INTER_BRANCH_THREAD = "inter";
+export const MAX_MESSAGE_LENGTH = 2000;
+export const MAX_RECEIPT_BYTES = 10 * 1024 * 1024;
+
+export type MessageRow = {
+  id: string;
+  kind: string;
+  sender_user_id: string;
+  sender_branch_id: string | null;
+  recipient_branch_id: string | null;
+  is_broadcast: boolean;
+  body: string;
+  attachment_path: string | null;
+  attachment_name: string | null;
+  entry_id: string | null;
+  created_at: string;
+};
+
+type Routing = Pick<MessageRow, "sender_branch_id" | "recipient_branch_id" | "is_broadcast">;
+
+/** viewerBranchId is null for the Admin (head office). */
+export function threadKeyFor(message: Routing, viewerBranchId: string | null): string {
+  if (viewerBranchId === null) {
+    if (message.is_broadcast) return BROADCAST_THREAD;
+    if (message.sender_branch_id === null) return message.recipient_branch_id ?? BROADCAST_THREAD;
+    if (message.recipient_branch_id === null) return message.sender_branch_id;
+    return INTER_BRANCH_THREAD;
+  }
+  if (message.is_broadcast) return ADMIN_THREAD;
+  const other =
+    message.sender_branch_id === viewerBranchId ? message.recipient_branch_id : message.sender_branch_id;
+  return other ?? ADMIN_THREAD;
+}
+
+export function isIncoming(message: Routing, viewerBranchId: string | null): boolean {
+  return message.sender_branch_id !== viewerBranchId;
+}
+
+/** Branch-to-branch messages are visible to the Admin but never alert the Admin. */
+export function shouldAlertViewer(message: Routing, viewerBranchId: string | null): boolean {
+  return isIncoming(message, viewerBranchId) && threadKeyFor(message, viewerBranchId) !== INTER_BRANCH_THREAD;
+}
+
+export function countUnread(
+  messages: ReadonlyArray<Routing & { created_at: string }>,
+  viewerBranchId: string | null,
+  lastReadByThread: Readonly<Record<string, string>>,
+): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const message of messages) {
+    if (!shouldAlertViewer(message, viewerBranchId)) continue;
+    const key = threadKeyFor(message, viewerBranchId);
+    const lastRead = lastReadByThread[key];
+    const lastReadMs = lastRead ? Date.parse(lastRead) : 0;
+    if (Date.parse(message.created_at) > lastReadMs) {
+      counts[key] = (counts[key] ?? 0) + 1;
+    }
+  }
+  return counts;
+}
+
+export type OutgoingMessage = {
+  senderBranchId: string | null;
+  recipientBranchId: string | null;
+  isBroadcast: boolean;
+  body: string;
+  hasAttachment: boolean;
+};
+
+export function validateOutgoingMessage(
+  message: OutgoingMessage,
+): { ok: true } | { ok: false; reason: string } {
+  const body = message.body.trim();
+  if (body.length === 0 && !message.hasAttachment) {
+    return { ok: false, reason: "Qor fariin ama ku lifaaq rasiid." };
+  }
+  if (body.length > MAX_MESSAGE_LENGTH) {
+    return { ok: false, reason: `Fariintu waa inaysan ka badnaan ${MAX_MESSAGE_LENGTH} xaraf.` };
+  }
+  if (message.isBroadcast) {
+    if (message.senderBranchId !== null) {
+      return { ok: false, reason: "Kaliya Admin ayaa fariin u diri kara dhammaan meheradaha." };
+    }
+    if (message.recipientBranchId !== null) {
+      return { ok: false, reason: "Ogeysiiska guud ma yeelan karo hal meherad oo gaar ah." };
+    }
+    return { ok: true };
+  }
+  if (message.senderBranchId === null && message.recipientBranchId === null) {
+    return { ok: false, reason: "Dooro meheradda aad fariinta u dirayso." };
+  }
+  if (message.senderBranchId !== null && message.recipientBranchId === message.senderBranchId) {
+    return { ok: false, reason: "Fariin isuma diri kartid meheraddaada." };
+  }
+  return { ok: true };
+}
+
+export function receiptFolder(senderBranchId: string | null): string {
+  return senderBranchId ?? "admin";
+}
+
+export function checkReceiptFile(file: { type: string; size: number }): { ok: true } | { ok: false; reason: string } {
+  if (!(file.type.startsWith("image/") || file.type === "application/pdf")) {
+    return { ok: false, reason: "Rasiidku waa inuu noqdaa sawir ama PDF." };
+  }
+  if (file.size > MAX_RECEIPT_BYTES) {
+    return { ok: false, reason: "Rasiidku waa inuusan ka weynaan 10MB." };
+  }
+  return { ok: true };
+}
+
+export function formatMessageTime(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  const pad = (n: number) => n.toString().padStart(2, "0");
+  return `${pad(date.getDate())}/${pad(date.getMonth() + 1)} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}

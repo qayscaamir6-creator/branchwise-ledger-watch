@@ -6,7 +6,8 @@
 - [x] Add per-branch `target_amount` (Xisaabta Laga Rabo) editable by Admin
 - [x] Enforce Target Amount check on Send (client + server): block save/WhatsApp when below target, play loud siren alarm + show red deficit warning with shortfall amount
 - [x] Add unit tests for target amount enforcement and shortfall calculation
-- [ ] Link WhatsApp Business connector — blocked: connection card was cancelled; no linked Meta connection.
+- [x] WhatsApp Business alerts — dropped by the owner in favour of built-in messaging.
+- [ ] Built-in real-time messaging: branch/Admin messages, receipt attachments, instant alerts for new messages and ledger entries, live ledger updates; remove WhatsApp code.
 - [x] Configure seven accounting fields and their total — Suldaan, Buundo, 888Star, BetWinner, WinWin, MelBet, Suld DBBet; target compares their sum
 - [x] Set up permanent Admin for the owner's requested account.
 - [ ] Set up eight permanent branch accounts — blocked: awaiting branch credentials.
