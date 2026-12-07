@@ -33,12 +33,13 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { formatDuration } from "@/lib/format";
 import { VoiceRecorder, type RecordedAudio } from "./VoiceRecorder";
+import { BranchBadge } from "./BranchBadge";
 
 interface MessagesPanelProps {
   messaging: Messaging;
 }
 
-type ThreadItem = { key: string; title: string; hint: string; readOnly: boolean };
+type ThreadItem = { key: string; title: string; hint: string; readOnly: boolean; branchNumber: number | null };
 
 export function UnreadBadge({ count }: { count: number }) {
   if (count <= 0) return null;
@@ -70,8 +71,8 @@ export function MessagesPanel({ messaging }: MessagesPanelProps) {
   const threads = useMemo<ThreadItem[]>(() => {
     if (isAdmin) {
       const list: ThreadItem[] = [
-        { key: BROADCAST_THREAD, title: "Dhammaan Meheradaha", hint: "Ogeysiis guud oo wada gaara", readOnly: false },
-        ...branches.map((b) => ({ key: b.id, title: b.name, hint: "Weli fariin ma jirto", readOnly: false })),
+        { key: BROADCAST_THREAD, title: "Dhammaan Meheradaha", hint: "Ogeysiis guud oo wada gaara", readOnly: false, branchNumber: null },
+        ...branches.map((b) => ({ key: b.id, title: b.name, hint: "Weli fariin ma jirto", readOnly: false, branchNumber: b.branch_number })),
       ];
       if (byThread.has(INTER_BRANCH_THREAD)) {
         list.push({
@@ -79,11 +80,12 @@ export function MessagesPanel({ messaging }: MessagesPanelProps) {
           title: "Meheradaha dhexdooda",
           hint: "Fariimaha ay meheraduhu isu diraan",
           readOnly: true,
+          branchNumber: null,
         });
       }
       return list;
     }
-    return [{ key: ADMIN_THREAD, title: ADMIN_NAME, hint: "Weli fariin ma jirto", readOnly: false }];
+    return [{ key: ADMIN_THREAD, title: ADMIN_NAME, hint: "Weli fariin ma jirto", readOnly: false, branchNumber: null }];
   }, [isAdmin, branches, byThread]);
 
   // A branch has one conversation: what the Admin sends. It opens straight away.
@@ -123,11 +125,17 @@ export function MessagesPanel({ messaging }: MessagesPanelProps) {
               <button
                 type="button"
                 onClick={() => setSelected(thread.key)}
-                className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-xl border border-border bg-card p-3.5 text-left transition-colors hover:border-primary/40"
+                className="grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-xl border border-border bg-card p-3.5 text-left transition-colors hover:border-primary/40"
               >
+                {thread.branchNumber !== null ? (
+                  <BranchBadge branchNumber={thread.branchNumber} name={thread.title} />
+                ) : (
+                  <span aria-hidden className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gold-soft text-gold-foreground">
+                    <Megaphone className="h-4 w-4" />
+                  </span>
+                )}
                 <div className="min-w-0">
                   <p className="flex items-center gap-1.5 truncate text-sm font-semibold text-foreground">
-                    {thread.key === BROADCAST_THREAD && <Megaphone className="h-3.5 w-3.5 shrink-0 text-primary" />}
                     <span className="truncate">{thread.title}</span>
                   </p>
                   <p className="mt-0.5 truncate text-xs text-muted-foreground">{preview}</p>
@@ -293,7 +301,7 @@ function ThreadView({
         </div>
       </div>
 
-      <div className="max-h-[55vh] min-h-48 space-y-2.5 overflow-y-auto bg-background/60 px-3 py-3" aria-live="polite">
+      <div className="max-h-[55vh] min-h-48 space-y-2.5 overflow-y-auto chat-wallpaper px-3 py-3" aria-live="polite">
         {messages.length === 0 ? (
           <p className="py-8 text-center text-sm text-muted-foreground">Weli fariin kuma jirto wada-hadalkan.</p>
         ) : (
@@ -301,6 +309,8 @@ function ThreadView({
             const incoming = thread.readOnly || isIncoming(message, viewerBranchId);
             const isSystem = isSystemAlert(message);
             const isTransaction = message.kind === "transaction" || isSystem;
+            // What the Admin wrote is always navy, on the Admin's screen and on the branch's.
+            const navy = tracksReadReceipts(message);
             const label = isSystem
               ? "Ogeysiis toos ah"
               : thread.readOnly
@@ -317,13 +327,13 @@ function ThreadView({
                       : message.kind === BALANCE_ABOVE_KIND
                         ? "border-2 border-income bg-income-soft text-foreground"
                         : isTransaction
-                      ? "border border-income/40 bg-income-soft text-foreground"
-                      : incoming
-                        ? "border border-border bg-card text-foreground"
-                        : "bg-primary text-primary-foreground"
+                          ? "border border-gold bg-gold-soft text-gold-foreground shadow-xs"
+                          : navy
+                            ? "bg-navy text-navy-foreground shadow-sm"
+                            : "border border-border bg-card text-foreground shadow-xs"
                   }`}
                 >
-                  <p className={`mb-0.5 flex items-center gap-1 text-[11px] font-semibold ${incoming || isTransaction ? "text-muted-foreground" : "text-primary-foreground/80"}`}>
+                  <p className={`mb-0.5 flex items-center gap-1 text-[11px] font-semibold ${isSystem ? "text-muted-foreground" : isTransaction ? "text-gold-foreground/80" : navy ? "text-navy-foreground/80" : "text-muted-foreground"}`}>
                     {isTransaction && !isSystem && <Receipt className="h-3 w-3 shrink-0" />}
                     {message.is_broadcast && <Megaphone className="h-3 w-3 shrink-0" />}
                     <span>{label}{message.is_broadcast ? " • Ogeysiis guud" : ""}</span>
@@ -333,14 +343,14 @@ function ThreadView({
                     <MessageVoiceNote
                       messageId={message.id}
                       durationSec={message.voice_note_duration_sec}
-                      onDark={!incoming && !isTransaction}
+                      onDark={navy}
                       trackPlay={!isAdmin && tracksReadReceipts(message)}
                     />
                   )}
                   {message.attachment_path && (
-                    <ReceiptAttachment messageId={message.id} name={message.attachment_name ?? "Rasiid"} onDark={!incoming && !isTransaction} />
+                    <ReceiptAttachment messageId={message.id} name={message.attachment_name ?? "Rasiid"} onDark={navy} />
                   )}
-                  <p className={`mt-1 text-right text-[10px] tabular-nums ${incoming || isTransaction ? "text-muted-foreground" : "text-primary-foreground/70"}`}>
+                  <p className={`mt-1 text-right text-[10px] tabular-nums ${isSystem ? "text-muted-foreground" : isTransaction ? "text-gold-foreground/70" : navy ? "text-navy-foreground/70" : "text-muted-foreground"}`}>
                     {formatMessageTime(message.created_at)}
                   </p>
                 </div>
@@ -429,7 +439,7 @@ function ReceiptAttachment({ messageId, name, onDark }: { messageId: string; nam
   };
 
   const linkClass = `mt-1.5 inline-flex max-w-full items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium underline-offset-2 hover:underline ${
-    onDark ? "bg-primary-foreground/15 text-primary-foreground" : "bg-accent text-accent-foreground"
+    onDark ? "bg-navy-foreground/15 text-navy-foreground" : "bg-accent text-accent-foreground"
   }`;
 
   if (receipt && !receipt.isPdf) {
@@ -553,7 +563,7 @@ function MessageVoiceNote({
       onClick={load}
       disabled={loading}
       className={`mt-1.5 inline-flex max-w-full items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium ${
-        onDark ? "bg-primary-foreground/15 text-primary-foreground" : "bg-accent text-accent-foreground"
+        onDark ? "bg-navy-foreground/15 text-navy-foreground" : "bg-accent text-accent-foreground"
       }`}
     >
       {loading ? <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" /> : <Volume2 className="h-3.5 w-3.5 shrink-0" />}

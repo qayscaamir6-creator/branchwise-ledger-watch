@@ -11,6 +11,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { VoiceNotePlayer } from "./VoiceNotePlayer";
 import { AdminAccountsTab } from "./AdminAccountsTab";
 import { MessagesPanel, UnreadBadge } from "./MessagesPanel";
+import { BranchBadge } from "./BranchBadge";
+import { branchColor } from "@/lib/branch-colors";
 import { useMessaging } from "@/hooks/useMessaging";
 
 interface AdminViewProps {
@@ -150,8 +152,9 @@ export function AdminView({ ctx, onSignOut }: AdminViewProps) {
                       data-balance-status={status}
                       className={`rounded-xl border-2 p-3 text-left transition-colors ${tone} ${active ? "ring-2 ring-primary" : ""}`}
                     >
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="truncate text-sm font-semibold text-foreground">{branch.name}</span>
+                      <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-1.5">
+                        <BranchBadge branchNumber={branch.branch_number} name={branch.name} size="sm" />
+                        <span className="truncate text-sm font-semibold" style={{ color: branchColor(branch.branch_number) }}>{branch.name}</span>
                         <span className="text-[11px] tabular-nums text-muted-foreground">{count}</span>
                       </div>
                       <p className="mt-1.5 text-base font-bold tabular-nums text-foreground">

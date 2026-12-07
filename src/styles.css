@@ -71,6 +71,12 @@
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-seen: var(--seen);
+  --color-navy: var(--navy);
+  --color-navy-foreground: var(--navy-foreground);
+  --color-gold: var(--gold);
+  --color-gold-soft: var(--gold-soft);
+  --color-gold-foreground: var(--gold-foreground);
+  --color-branch-foreground: var(--branch-foreground);
   --color-income: var(--income);
   --color-income-soft: var(--income-soft);
   --color-expense: var(--expense);
@@ -103,6 +109,23 @@
   --input: oklch(0.89 0.009 85);
   --ring: oklch(0.46 0.115 162);
   --seen: oklch(0.55 0.17 250);
+  /* Royal navy of the SULDAAN SMART logo, and its gold ring */
+  --navy: oklch(0.29 0.13 268);
+  --navy-foreground: oklch(0.99 0.004 260);
+  --gold: oklch(0.74 0.15 78);
+  --gold-soft: oklch(0.95 0.06 88);
+  --gold-foreground: oklch(0.33 0.08 65);
+  --chat-wallpaper: oklch(0.955 0.022 255);
+  --chat-pattern: oklch(0.29 0.13 268 / 5%);
+  /* Branch accents by branch number: Suldaan, Buundo, 888Star, BetWinner, WinWin, MelBet, Suld DBBet */
+  --branch-1: oklch(0.29 0.13 268);
+  --branch-2: oklch(0.5 0.2 275);
+  --branch-3: oklch(0.55 0.2 20);
+  --branch-4: oklch(0.52 0.14 150);
+  --branch-5: oklch(0.58 0.1 195);
+  --branch-6: oklch(0.66 0.15 70);
+  --branch-7: oklch(0.5 0.2 305);
+  --branch-foreground: oklch(0.99 0.004 260);
   --income: oklch(0.48 0.135 155);
   --income-soft: oklch(0.955 0.032 155);
   --expense: oklch(0.55 0.195 25);
@@ -175,4 +198,15 @@
   h1, h2, h3 {
     font-family: var(--font-display);
   }
+}
+
+/* Soft tinted chat background with a subtle diamond-and-dot pattern */
+@utility chat-wallpaper {
+  background-color: var(--chat-wallpaper);
+  background-image:
+    linear-gradient(45deg, var(--chat-pattern) 25%, transparent 25%, transparent 75%, var(--chat-pattern) 75%),
+    linear-gradient(-45deg, var(--chat-pattern) 25%, transparent 25%, transparent 75%, var(--chat-pattern) 75%),
+    radial-gradient(circle at center, var(--chat-pattern) 1.5px, transparent 2px);
+  background-size: 44px 44px, 44px 44px, 22px 22px;
+  background-position: 0 0, 22px 22px, 11px 11px;
 }

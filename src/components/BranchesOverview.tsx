@@ -2,6 +2,8 @@ import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { BranchDto } from "@/lib/accounting.functions";
+import { branchColor } from "@/lib/branch-colors";
+import { BranchBadge } from "./BranchBadge";
 import { balanceStatus, computeTotals, formatEntryDate, formatMoney } from "@/lib/format";
 
 interface BranchesOverviewProps {
@@ -67,9 +69,12 @@ export function BranchesOverview({ branches, ownBranchId, currencyCode }: Branch
                 data-balance-status={status}
                 className={`min-w-0 rounded-xl border-2 p-3 ${tone}`}
               >
-                <p className="truncate text-sm font-semibold text-foreground">
-                  {branch.name}
-                  {branch.id === ownBranchId && <span className="font-medium text-muted-foreground"> (adiga)</span>}
+                <p className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-1.5 text-sm font-semibold">
+                  <BranchBadge branchNumber={branch.branch_number} name={branch.name} size="sm" />
+                  <span className="truncate" style={{ color: branchColor(branch.branch_number) }}>
+                    {branch.name}
+                    {branch.id === ownBranchId && <span className="font-medium text-muted-foreground"> (adiga)</span>}
+                  </span>
                 </p>
                 <p className="mt-1 text-base font-bold tabular-nums text-foreground">{formatMoney(net, currencyCode)}</p>
                 {status !== "none" && (
