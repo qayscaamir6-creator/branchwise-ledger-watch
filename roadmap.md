@@ -10,5 +10,6 @@
 - [x] Built-in real-time messaging: branch/Admin messages, receipt attachments, instant alerts for new messages and ledger entries, live ledger updates; remove WhatsApp code.
 - [x] Configure seven accounting fields and their total — Suldaan, Buundo, 888Star, BetWinner, WinWin, MelBet, Suld DBBet; target compares their sum
 - [x] Set up permanent Admin for the owner's requested account.
-- [ ] Set up eight permanent branch accounts — blocked: awaiting branch credentials.
+- [ ] Set up the seven permanent branch accounts — blocked: awaiting branch credentials (Admin can create them in Akoonnada).
+- [x] Seven named branches with target minimum balances; low-balance alarm and congratulation alerts (cards, sound, automatic messages).
 - [x] Verify Admin target editing and branch below/equal target submission with signed-in test user.

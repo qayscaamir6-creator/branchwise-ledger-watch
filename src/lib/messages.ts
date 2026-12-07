@@ -20,7 +20,15 @@ export type MessageRow = {
   created_at: string;
 };
 
-type Routing = Pick<MessageRow, "sender_branch_id" | "recipient_branch_id" | "is_broadcast">;
+type Routing = Pick<MessageRow, "sender_branch_id" | "recipient_branch_id" | "is_broadcast"> & { kind?: string };
+
+export const BALANCE_LOW_KIND = "balance_low";
+export const BALANCE_ABOVE_KIND = "balance_above";
+
+/** Automatic balance alerts are written by the system and are incoming for the branch and the Admin alike. */
+export function isSystemAlert(message: { kind?: string }): boolean {
+  return message.kind === BALANCE_LOW_KIND || message.kind === BALANCE_ABOVE_KIND;
+}
 
 /** viewerBranchId is null for the Admin (head office). */
 export function threadKeyFor(message: Routing, viewerBranchId: string | null): string {
@@ -37,6 +45,7 @@ export function threadKeyFor(message: Routing, viewerBranchId: string | null): s
 }
 
 export function isIncoming(message: Routing, viewerBranchId: string | null): boolean {
+  if (isSystemAlert(message)) return true;
   return message.sender_branch_id !== viewerBranchId;
 }
 

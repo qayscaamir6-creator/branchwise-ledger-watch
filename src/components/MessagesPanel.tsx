@@ -8,8 +8,11 @@ import { getReceiptUrl, sendInternalMessage } from "@/lib/messages.functions";
 import {
   ADMIN_THREAD,
   BROADCAST_THREAD,
+  BALANCE_ABOVE_KIND,
+  BALANCE_LOW_KIND,
   INTER_BRANCH_THREAD,
   MAX_MESSAGE_LENGTH,
+  isSystemAlert,
   checkReceiptFile,
   formatMessageTime,
   isIncoming,
@@ -241,8 +244,11 @@ function ThreadView({
         ) : (
           messages.map((message) => {
             const incoming = thread.readOnly || isIncoming(message, viewerBranchId);
-            const isTransaction = message.kind === "transaction";
-            const label = thread.readOnly
+            const isSystem = isSystemAlert(message);
+            const isTransaction = message.kind === "transaction" || isSystem;
+            const label = isSystem
+              ? "Ogeysiis toos ah"
+              : thread.readOnly
               ? `${nameOf(message.sender_branch_id)} → ${nameOf(message.recipient_branch_id)}`
               : incoming
                 ? nameOf(message.sender_branch_id)
@@ -251,7 +257,11 @@ function ThreadView({
               <div key={message.id} className={`flex ${incoming ? "justify-start" : "justify-end"}`}>
                 <div
                   className={`max-w-[85%] rounded-2xl px-3 py-2 text-sm ${
-                    isTransaction
+                    message.kind === BALANCE_LOW_KIND
+                      ? "border-2 border-expense bg-expense-soft text-foreground"
+                      : message.kind === BALANCE_ABOVE_KIND
+                        ? "border-2 border-income bg-income-soft text-foreground"
+                        : isTransaction
                       ? "border border-income/40 bg-income-soft text-foreground"
                       : incoming
                         ? "border border-border bg-card text-foreground"
@@ -259,7 +269,7 @@ function ThreadView({
                   }`}
                 >
                   <p className={`mb-0.5 flex items-center gap-1 text-[11px] font-semibold ${incoming || isTransaction ? "text-muted-foreground" : "text-primary-foreground/80"}`}>
-                    {isTransaction && <Receipt className="h-3 w-3 shrink-0" />}
+                    {isTransaction && !isSystem && <Receipt className="h-3 w-3 shrink-0" />}
                     {message.is_broadcast && <Megaphone className="h-3 w-3 shrink-0" />}
                     <span>{label}{message.is_broadcast ? " • Ogeysiis guud" : ""}</span>
                   </p>

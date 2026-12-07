@@ -155,13 +155,13 @@ export function AdminAccountsTab({ ctx }: AdminAccountsTabProps) {
     <div className="space-y-6">
       <Card className="border-border shadow-xs">
         <CardHeader className="pb-3">
-          <CardTitle className="text-base">Samee Akoon Meherad (1 ilaa 8)</CardTitle>
+          <CardTitle className="text-base">Samee Akoon Meherad</CardTitle>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleCreate} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="accName">Magaca mas'uulka</Label>
-              <Input id="accName" value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Tusaale: Maxamed Meherad 1" required />
+              <Input id="accName" value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Tusaale: Maxamed Suldaan" required />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="accBranch">Meheradda</Label>
@@ -176,7 +176,7 @@ export function AdminAccountsTab({ ctx }: AdminAccountsTabProps) {
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="accEmail">Iimaylka gelitaanka</Label>
-              <Input id="accEmail" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="meherad1@suldaan.com" required />
+              <Input id="accEmail" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="suldaan@suldaan.com" required />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="accPass">Erayga sirta ah</Label>
@@ -234,7 +234,7 @@ export function AdminAccountsTab({ ctx }: AdminAccountsTabProps) {
       </section>
 
       <section className="space-y-3">
-        <h2 className="text-base font-semibold">8-da Meheradood &amp; Xisaabta Laga Rabo (Target)</h2>
+        <h2 className="text-base font-semibold">Meheradaha &amp; Xadka Laga Rabo (Target)</h2>
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
           {ctx.branches.map((b) => {
             const currentName = editingBranch[b.id] ?? b.name;

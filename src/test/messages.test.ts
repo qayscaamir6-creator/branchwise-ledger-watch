@@ -61,6 +61,18 @@ describe("Built-in messaging rules", () => {
     expect(countUnread(messages, null, { [A]: "2026-12-07T11:00:00+00:00", [B]: "2026-12-07T09:00:00+00:00" })).toEqual({});
   });
 
+  it("automatic balance alerts reach both the branch and Admin, in their shared conversation", () => {
+    const low = { ...msg(null, A), kind: "balance_low" };
+    const congrats = { ...msg(null, A), kind: "balance_above" };
+    expect(shouldAlertViewer(low, A)).toBe(true);
+    expect(shouldAlertViewer(low, null)).toBe(true);
+    expect(shouldAlertViewer(congrats, null)).toBe(true);
+    expect(threadKeyFor(low, null)).toBe(A);
+    expect(threadKeyFor(low, A)).toBe(ADMIN_THREAD);
+    // an ordinary Admin message is not incoming for Admin
+    expect(shouldAlertViewer(msg(null, A), null)).toBe(false);
+  });
+
   it("accepts image or PDF receipts up to 10MB only", () => {
     expect(checkReceiptFile({ type: "image/jpeg", size: 1000 }).ok).toBe(true);
     expect(checkReceiptFile({ type: "application/pdf", size: 10 * 1024 * 1024 }).ok).toBe(true);

@@ -6,7 +6,8 @@ import { supabase } from "@/integrations/supabase/client";
 import type { UserContextDto } from "@/lib/accounting.functions";
 import { getMessagingDirectory, type DirectoryBranchDto } from "@/lib/messages.functions";
 import { playMessageChime } from "@/lib/chime";
-import { countUnread, shouldAlertViewer, threadKeyFor, type MessageRow } from "@/lib/messages";
+import { BALANCE_LOW_KIND, countUnread, isSystemAlert, shouldAlertViewer, threadKeyFor, type MessageRow } from "@/lib/messages";
+import { playSirenBurst } from "@/lib/siren";
 
 const MESSAGE_COLUMNS =
   "id, kind, sender_user_id, sender_branch_id, recipient_branch_id, is_broadcast, body, attachment_path, attachment_name, entry_id, created_at";
@@ -84,7 +85,18 @@ export function useMessaging(ctx: UserContextDto) {
             void queryClient.invalidateQueries({ queryKey: ["admin-all-entries"] });
             void queryClient.invalidateQueries({ queryKey: ["branch-entries"] });
           }
-          if (shouldAlertViewer(row, viewerBranchId)) {
+          if (isSystemAlert(row)) {
+            void queryClient.invalidateQueries({ queryKey: ["my-context"] });
+            void queryClient.invalidateQueries({ queryKey: ["admin-all-entries"] });
+            void queryClient.invalidateQueries({ queryKey: ["branch-entries"] });
+            if (row.kind === BALANCE_LOW_KIND) {
+              playSirenBurst();
+              toast.error(row.body, { duration: 10_000 });
+            } else {
+              playMessageChime();
+              toast.success(row.body, { duration: 8000 });
+            }
+          } else if (shouldAlertViewer(row, viewerBranchId)) {
             playMessageChime();
             const sender = nameOfRef.current(row.sender_branch_id);
             const text = row.body.trim() || (row.attachment_path ? "Rasiid ayaa la soo diray" : "Fariin cusub");

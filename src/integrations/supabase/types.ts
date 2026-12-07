@@ -89,6 +89,7 @@ export type Database = {
       }
       branches: {
         Row: {
+          balance_state: string | null
           branch_number: number
           created_at: string
           id: string
@@ -97,6 +98,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          balance_state?: string | null
           branch_number: number
           created_at?: string
           id?: string
@@ -104,6 +106,7 @@ export type Database = {
           target_amount?: number
         }
         Update: {
+          balance_state?: string | null
           branch_number?: number
           created_at?: string
           id?: string
@@ -366,6 +369,10 @@ export type Database = {
       is_branch_member: {
         Args: { _branch_id: string; _user_id: string }
         Returns: boolean
+      }
+      refresh_branch_balance_state: {
+        Args: { _branch_id: string }
+        Returns: undefined
       }
     }
     Enums: {

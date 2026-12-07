@@ -5,7 +5,7 @@ import { AlertTriangle, LogOut, Send } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { createAccountingEntry, type UserContextDto } from "@/lib/accounting.functions";
-import { checkTargetAmount, computeTotals, formatEntryDate, formatMoney } from "@/lib/format";
+import { balanceStatus, checkTargetAmount, computeTotals, formatEntryDate, formatMoney } from "@/lib/format";
 import {
   ACCOUNTING_CATEGORIES,
   emptyCategoryAmounts,
@@ -102,6 +102,8 @@ function AssignedBranchView({ ctx, branch, onSignOut }: BranchViewProps & { bran
   });
 
   const totals = computeTotals(entries.map((e) => ({ income: Number(e.income), expense: Number(e.expense) })));
+
+  const status = isLoading ? "none" : balanceStatus(totals.net, branch.target_amount);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -205,13 +207,30 @@ function AssignedBranchView({ ctx, branch, onSignOut }: BranchViewProps & { bran
               {formatMoney(totals.expense, ctx.currencyCode)}
             </p>
           </div>
-          <div className="rounded-xl border border-border bg-card p-3">
+          <div
+            data-balance-status={status}
+            className={`rounded-xl border-2 p-3 ${
+              status === "below" ? "border-expense bg-expense-soft" : status === "above" ? "border-income bg-income-soft" : "border-border bg-card"
+            }`}
+          >
             <p className="text-xs text-muted-foreground">Haraaga</p>
             <p className="mt-1 text-base font-bold tabular-nums text-foreground sm:text-lg">
               {formatMoney(totals.net, ctx.currencyCode)}
             </p>
           </div>
         </section>
+
+        {status === "below" && (
+          <p role="status" className="rounded-xl border-2 border-expense bg-expense-soft px-3 py-2 text-sm font-semibold text-expense">
+            🚨 Haraagaagu wuu ka hooseeyaa xadka laga rabo ({formatMoney(branch.target_amount, ctx.currencyCode)}). Waxaa dhiman{" "}
+            {formatMoney(branch.target_amount - totals.net, ctx.currencyCode)}.
+          </p>
+        )}
+        {status === "above" && (
+          <p role="status" className="rounded-xl border-2 border-income bg-income-soft px-3 py-2 text-sm font-semibold text-income">
+            Hambalyo! Xisaabtaadu way ka badatay xadkii loo baahnaa 🎉
+          </p>
+        )}
 
         <Tabs defaultValue="ledger" className="space-y-5">
           <TabsList className="grid w-full grid-cols-2">

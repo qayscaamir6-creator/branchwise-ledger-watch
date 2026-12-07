@@ -40,6 +40,18 @@ export function computeTotals(entries: ReadonlyArray<{ income: number; expense: 
   return { income, expense, net: income - expense };
 }
 
+export type BalanceStatus = "none" | "below" | "at" | "above";
+
+/** Compares a branch's running balance (income minus expense) with its target minimum balance. */
+export function balanceStatus(balance: number, targetAmount: number): BalanceStatus {
+  const target = Number.isFinite(targetAmount) && targetAmount > 0 ? targetAmount : 0;
+  if (target <= 0) return "none";
+  const safeBalance = Math.round((Number.isFinite(balance) ? balance : 0) * 100) / 100;
+  if (safeBalance < target) return "below";
+  if (safeBalance > target) return "above";
+  return "at";
+}
+
 export function checkTargetAmount(submittedAmount: number, targetAmount: number) {
   const safeTarget = Number.isFinite(targetAmount) && targetAmount > 0 ? targetAmount : 0;
   const safeSubmitted = Number.isFinite(submittedAmount) && submittedAmount > 0 ? submittedAmount : 0;

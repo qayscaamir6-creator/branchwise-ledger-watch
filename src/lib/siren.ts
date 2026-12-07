@@ -4,6 +4,7 @@ let oscPrimary: OscillatorNode | null = null;
 let oscHarmonic: OscillatorNode | null = null;
 let masterGain: GainNode | null = null;
 let playing = false;
+let burstTimer: number | null = null;
 
 export function startSirenAlarm(): void {
   if (typeof window === "undefined") return;
@@ -56,8 +57,22 @@ export function startSirenAlarm(): void {
   }
 }
 
+/** Plays the siren for a few seconds, e.g. when a low-balance alert arrives. */
+export function playSirenBurst(durationMs = 6000): void {
+  if (typeof window === "undefined") return;
+  startSirenAlarm();
+  burstTimer = window.setTimeout(() => {
+    burstTimer = null;
+    stopSirenAlarm();
+  }, durationMs);
+}
+
 export function stopSirenAlarm(): void {
   playing = false;
+  if (burstTimer !== null) {
+    window.clearTimeout(burstTimer);
+    burstTimer = null;
+  }
   if (sweepTimer !== null) {
     window.clearInterval(sweepTimer);
     sweepTimer = null;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkTargetAmount, computeTotals, formatMoney, isValidWhatsAppDigits, normalizeE164Digits } from "@/lib/format";
+import { balanceStatus, checkTargetAmount, computeTotals, formatMoney, isValidWhatsAppDigits, normalizeE164Digits } from "@/lib/format";
 import {
   ACCOUNTING_CATEGORIES,
   emptyCategoryAmounts,
@@ -101,5 +101,13 @@ describe("Suldaan Smart accounting & WhatsApp rules", () => {
       melbet: 0,
       suld_dbbet: 0,
     });
+  });
+  it("flags a branch balance as below, at or above its target minimum balance", () => {
+    expect(balanceStatus(999.99, 1000)).toBe("below");
+    expect(balanceStatus(1000, 1000)).toBe("at");
+    expect(balanceStatus(1000.01, 1000)).toBe("above");
+    expect(balanceStatus(0, 110)).toBe("below");
+    expect(balanceStatus(-50, 200)).toBe("below");
+    expect(balanceStatus(500, 0)).toBe("none");
   });
 });

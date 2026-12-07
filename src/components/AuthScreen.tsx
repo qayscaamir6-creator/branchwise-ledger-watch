@@ -93,7 +93,7 @@ export function AuthScreen() {
       <div className="w-full max-w-sm space-y-6">
         <div className="text-center space-y-1.5">
           <p className="text-xs font-semibold uppercase tracking-widest text-primary">Suldaan Smart</p>
-          <h1 className="text-3xl font-bold tracking-tight text-foreground">Xisaabaadka 8-da Meheradood</h1>
+          <h1 className="text-3xl font-bold tracking-tight text-foreground">Xisaabaadka 7-da Meheradood</h1>
           <p className="text-sm text-muted-foreground">
             Gal akoonka meheraddaada ama kan Admin-ka si aad u dirto una aragto xisaabaadka.
           </p>

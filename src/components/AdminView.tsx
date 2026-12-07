@@ -4,7 +4,7 @@ import { LogOut, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import type { UserContextDto } from "@/lib/accounting.functions";
-import { computeTotals, formatEntryDate, formatMoney } from "@/lib/format";
+import { balanceStatus, computeTotals, formatEntryDate, formatMoney } from "@/lib/format";
 import {
   ACCOUNTING_CATEGORIES,
   computeCategoryTotals,
@@ -80,7 +80,7 @@ export function AdminView({ ctx, onSignOut }: AdminViewProps) {
         <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3">
           <div>
             <p className="text-xs font-semibold uppercase tracking-wider text-primary">Suldaan Smart • Admin</p>
-            <h1 className="text-lg font-bold text-foreground">Xisaabaadka 8-da Meheradood</h1>
+            <h1 className="text-lg font-bold text-foreground">Xisaabaadka {ctx.branches.length}-da Meheradood</h1>
           </div>
           <Button variant="ghost" size="sm" onClick={onSignOut} className="gap-1.5 text-muted-foreground">
             <LogOut className="h-4 w-4" />
@@ -92,13 +92,13 @@ export function AdminView({ ctx, onSignOut }: AdminViewProps) {
       <main className="mx-auto max-w-5xl space-y-6 px-4 pt-5">
         <section className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div className="rounded-xl border border-border bg-card p-4">
-            <p className="text-xs font-medium text-muted-foreground">Wadarta Soo Gashay (8 Meheradood)</p>
+            <p className="text-xs font-medium text-muted-foreground">Wadarta Soo Gashay ({ctx.branches.length} Meheradood)</p>
             <p className="mt-1 text-2xl font-bold tabular-nums text-income">
               {formatMoney(grandTotals.income, ctx.currencyCode)}
             </p>
           </div>
           <div className="rounded-xl border border-border bg-card p-4">
-            <p className="text-xs font-medium text-muted-foreground">Wadarta Baxday (8 Meheradood)</p>
+            <p className="text-xs font-medium text-muted-foreground">Wadarta Baxday ({ctx.branches.length} Meheradood)</p>
             <p className="mt-1 text-2xl font-bold tabular-nums text-expense">
               {formatMoney(grandTotals.expense, ctx.currencyCode)}
             </p>
@@ -127,21 +127,28 @@ export function AdminView({ ctx, onSignOut }: AdminViewProps) {
                 <h2 className="text-sm font-semibold text-foreground">Kala dooro Meherad</h2>
                 {selectedBranchId !== "all" && (
                   <Button type="button" variant="link" size="sm" onClick={() => setSelectedBranchId("all")} className="h-auto p-0 text-xs">
-                    Muuji 8-da oo dhan
+                    Muuji dhammaan
                   </Button>
                 )}
               </div>
               <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                 {branchSummaries.map(({ branch, income, expense, net, count }) => {
                   const active = selectedBranchId === branch.id;
+                  const status = balanceStatus(net, branch.target_amount);
+                  const tone =
+                    status === "below"
+                      ? "border-expense bg-expense-soft"
+                      : status === "above"
+                        ? "border-income bg-income-soft"
+                        : "border-border bg-card hover:border-primary/40";
                   return (
                     <button
                       key={branch.id}
                       type="button"
                       onClick={() => setSelectedBranchId(active ? "all" : branch.id)}
-                      className={`rounded-xl border p-3 text-left transition-colors ${
-                        active ? "border-primary bg-accent/70" : "border-border bg-card hover:border-primary/40"
-                      }`}
+                      aria-pressed={active}
+                      data-balance-status={status}
+                      className={`rounded-xl border-2 p-3 text-left transition-colors ${tone} ${active ? "ring-2 ring-primary" : ""}`}
                     >
                       <div className="flex items-center justify-between gap-1">
                         <span className="truncate text-sm font-semibold text-foreground">{branch.name}</span>
@@ -150,6 +157,12 @@ export function AdminView({ ctx, onSignOut }: AdminViewProps) {
                       <p className="mt-1.5 text-base font-bold tabular-nums text-foreground">
                         {formatMoney(net, ctx.currencyCode)}
                       </p>
+                      {status !== "none" && (
+                        <p className={`mt-0.5 text-[11px] font-semibold ${status === "below" ? "text-expense" : status === "above" ? "text-income" : "text-muted-foreground"}`}>
+                          {status === "below" ? "🚨 Ka hooseeya xadka" : status === "above" ? "🎉 Ka badan xadka" : "Xadka ayuu joogaa"}
+                          <span className="font-medium tabular-nums text-muted-foreground"> • {formatMoney(branch.target_amount, ctx.currencyCode)}</span>
+                        </p>
+                      )}
                       <div className="mt-1 flex items-center justify-between text-[11px] tabular-nums">
                         <span className="text-income">+{formatMoney(income, ctx.currencyCode)}</span>
                         <span className="text-expense">-{formatMoney(expense, ctx.currencyCode)}</span>

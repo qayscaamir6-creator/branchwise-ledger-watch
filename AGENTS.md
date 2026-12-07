@@ -41,3 +41,5 @@ use the editor.
 - Message rows are insert-only and RLS is the access boundary; ledger-entry alerts come from a database trigger so direct inserts still notify the Admin.
 - Receipts live in the private receipts bucket under the sender's folder; serve them only through short-lived signed URLs issued after an RLS-checked read of the message.
 - One realtime channel in useMessaging (internal_messages inserts plus accounting_entries deletes) drives message alerts and ledger refreshes; do not add separate ledger subscriptions.
+- Balance alerts are decided in the database (refresh_branch_balance_state, fired by entry insert/delete and target edits) and stored as system messages; the UI only reacts to them and colours cards with balanceStatus from format.ts.
+- Never hard-code the branch count in UI text; read it from the branch list, since the owner changes it.

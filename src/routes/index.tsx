@@ -13,10 +13,10 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Suldaan Smart — Xisaabaadka 8-da Meheradood" },
-      { name: "description", content: "Ku midee xisaabaadka 8-da meheradood, codadka la duubo, fariimaha gudaha, iyo ogeysiisyada tooska ah." },
-      { property: "og:title", content: "Suldaan Smart — Xisaabaadka 8-da Meheradood" },
-      { property: "og:description", content: "Ku midee xisaabaadka 8-da meheradood, codadka la duubo, fariimaha gudaha, iyo ogeysiisyada tooska ah." },
+      { title: "Suldaan Smart — Xisaabaadka 7-da Meheradood" },
+      { name: "description", content: "Ku midee xisaabaadka 7-da Meheradood, codadka la duubo, fariimaha gudaha, iyo ogeysiisyada tooska ah." },
+      { property: "og:title", content: "Suldaan Smart — Xisaabaadka 7-da Meheradood" },
+      { property: "og:description", content: "Ku midee xisaabaadka 7-da Meheradood, codadka la duubo, fariimaha gudaha, iyo ogeysiisyada tooska ah." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -61,7 +61,7 @@ function SuldaanSmartHome() {
               Akoonkaaga (<span className="font-medium text-foreground">{user.email}</span>) weli laguma xirin meherad ama doorka Admin.
             </p>
             <p>
-              Haddii aad tahay mulkiilaha (Admin), la wadaag iimaylkaaga wada-hadalka si laguugu xiro Admin; haddii aad tahay shaqaale meherad, Admin-ka ayaa kuugu xiraya Meherad 1–8.
+              Haddii aad tahay mulkiilaha (Admin), la wadaag iimaylkaaga wada-hadalka si laguugu xiro Admin; haddii aad tahay shaqaale meherad, Admin-ka ayaa kuugu xiraya mid ka mid ah 7-da meheradood.
             </p>
             <div className="flex gap-2 pt-2">
               <Button type="button" variant="outline" onClick={() => refetch()} className="flex-1">
