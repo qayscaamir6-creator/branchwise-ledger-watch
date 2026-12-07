@@ -4,11 +4,11 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import type { UserContextDto } from "@/lib/accounting.functions";
 import { playMessageChime } from "@/lib/chime";
-import { BALANCE_LOW_KIND, countUnread, isSystemAlert, shouldAlertViewer, threadKeyFor, type MessageRow } from "@/lib/messages";
+import { BALANCE_LOW_KIND, countUnread, isSystemAlert, messagePreview, shouldAlertViewer, threadKeyFor, type MessageReadRow, type MessageRow } from "@/lib/messages";
 import { playSirenBurst } from "@/lib/siren";
 
 const MESSAGE_COLUMNS =
-  "id, kind, sender_user_id, sender_branch_id, recipient_branch_id, is_broadcast, body, attachment_path, attachment_name, entry_id, created_at";
+  "id, kind, sender_user_id, sender_branch_id, recipient_branch_id, is_broadcast, body, attachment_path, attachment_name, entry_id, created_at, voice_note_path, voice_note_duration_sec";
 
 export const ADMIN_NAME = "Maamulka (Admin)";
 
@@ -57,10 +57,26 @@ export function useMessaging(ctx: UserContextDto) {
     },
   });
 
+  const { data: readReceipts = [], isSuccess: receiptsLoaded } = useQuery({
+    queryKey: ["message-read-receipts", ctx.userId],
+    queryFn: async (): Promise<MessageReadRow[]> => {
+      const { data, error } = await supabase
+        .from("message_reads")
+        .select("message_id, branch_id, read_at, voice_played_at")
+        .order("read_at", { ascending: false })
+        .limit(2000);
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+
   useEffect(() => {
     let subscribedBefore = false;
     const refresh = () => {
       void queryClient.invalidateQueries({ queryKey: ["internal-messages"] });
+    };
+    const refreshReceipts = () => {
+      void queryClient.invalidateQueries({ queryKey: ["message-read-receipts"] });
     };
     const refreshLedgers = () => {
       void queryClient.invalidateQueries({ queryKey: ["admin-all-entries"] });
@@ -89,19 +105,24 @@ export function useMessaging(ctx: UserContextDto) {
           } else if (shouldAlertViewer(row, viewerBranchId)) {
             playMessageChime();
             const sender = nameOfRef.current(row.sender_branch_id);
-            const text = row.body.trim() || (row.attachment_path ? "Rasiid ayaa la soo diray" : "Fariin cusub");
+            const text = messagePreview(row) || "Fariin cusub";
             toast.info(`${sender}: ${text.slice(0, 120)}`);
           }
         },
       )
       // Every signed-in account sees all branches, so any ledger change refreshes every balance.
       .on("postgres_changes", { event: "*", schema: "public", table: "accounting_entries" }, refreshLedgers)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "message_reads" }, refreshReceipts)
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "message_reads" }, refreshReceipts)
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "branches" }, () => {
         void queryClient.invalidateQueries({ queryKey: ["my-context"] });
       })
       .subscribe((status) => {
         if (status === "SUBSCRIBED") {
-          if (subscribedBefore) refresh();
+          if (subscribedBefore) {
+            refresh();
+            refreshReceipts();
+          }
           subscribedBefore = true;
         }
       });
@@ -153,6 +174,8 @@ export function useMessaging(ctx: UserContextDto) {
     unreadByThread,
     unreadTotal,
     markThreadRead,
+    readReceipts,
+    receiptsLoaded,
   };
 }
 

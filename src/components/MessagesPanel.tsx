@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, FileText, Megaphone, Paperclip, Receipt, Send, X } from "lucide-react";
+import { ArrowLeft, Check, CheckCheck, FileText, Loader2, Megaphone, Mic, Paperclip, Receipt, Send, Trash2, Volume2, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { getReceiptUrl, sendInternalMessage } from "@/lib/messages.functions";
+import { getMessageVoiceUrl, getReceiptUrl, sendInternalMessage } from "@/lib/messages.functions";
 import {
   ADMIN_THREAD,
   BROADCAST_THREAD,
@@ -16,14 +16,23 @@ import {
   checkReceiptFile,
   formatMessageTime,
   isIncoming,
+  MAX_VOICE_SECONDS,
+  MESSAGE_VOICE_FOLDER,
+  messagePreview,
   receiptFolder,
+  receiptSummary,
   threadKeyFor,
+  tracksReadReceipts,
+  unseenMessageIds,
   validateOutgoingMessage,
+  type MessageReadRow,
   type MessageRow,
 } from "@/lib/messages";
 import { ADMIN_NAME, type Messaging } from "@/hooks/useMessaging";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { formatDuration } from "@/lib/format";
+import { VoiceRecorder, type RecordedAudio } from "./VoiceRecorder";
 
 interface MessagesPanelProps {
   messaging: Messaging;
@@ -108,9 +117,7 @@ export function MessagesPanel({ messaging }: MessagesPanelProps) {
         {threads.map((thread) => {
           const list = byThread.get(thread.key) ?? [];
           const last = list[list.length - 1];
-          const preview = last
-            ? last.body.trim() || (last.attachment_path ? "Rasiid" : "")
-            : thread.hint;
+          const preview = last ? messagePreview(last) : thread.hint;
           return (
             <li key={thread.key}>
               <button
@@ -149,12 +156,43 @@ function ThreadView({
   messaging: Messaging;
   onBack: (() => void) | null;
 }) {
-  const { isAdmin, viewerBranchId, nameOf } = messaging;
+  const { isAdmin, viewerBranchId, nameOf, readReceipts, receiptsLoaded, branches } = messaging;
   const queryClient = useQueryClient();
   const sendFn = useServerFn(sendInternalMessage);
   const [body, setBody] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [sending, setSending] = useState(false);
+  const [audio, setAudio] = useState<RecordedAudio | null>(null);
+  const [pageVisible, setPageVisible] = useState(true);
+  const requestedSeenRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    const update = () => setPageVisible(document.visibilityState === "visible");
+    update();
+    document.addEventListener("visibilitychange", update);
+    return () => document.removeEventListener("visibilitychange", update);
+  }, []);
+
+  // A branch that has this conversation open on screen has seen the Admin's messages in it.
+  useEffect(() => {
+    if (isAdmin || !viewerBranchId || !receiptsLoaded || !pageVisible) return;
+    const ids = unseenMessageIds(messages, viewerBranchId, readReceipts).filter((id) => !requestedSeenRef.current.has(id));
+    if (ids.length === 0) return;
+    for (const id of ids) requestedSeenRef.current.add(id);
+    void supabase.rpc("mark_messages_read", { _message_ids: ids }).then(({ error }) => {
+      if (error) {
+        console.error("Failed to save read receipts:", error.message);
+        for (const id of ids) requestedSeenRef.current.delete(id);
+        return;
+      }
+      void queryClient.invalidateQueries({ queryKey: ["message-read-receipts"] });
+    });
+  }, [isAdmin, viewerBranchId, receiptsLoaded, pageVisible, messages, readReceipts, queryClient]);
+
+  const clearAudio = () => {
+    if (audio?.previewUrl) URL.revokeObjectURL(audio.previewUrl);
+    setAudio(null);
+  };
   const fileInputRef = useRef<HTMLInputElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
 
@@ -183,6 +221,7 @@ function ThreadView({
       isBroadcast,
       body,
       hasAttachment: Boolean(file),
+      hasVoice: Boolean(audio),
     });
     if (!check.ok) {
       toast.error(check.reason);
@@ -202,6 +241,17 @@ function ThreadView({
         attachmentPath = path;
       }
 
+      let voicePath: string | null = null;
+      if (audio) {
+        const ext = audio.mimeType.includes("mp4") ? "m4a" : audio.mimeType.includes("ogg") ? "ogg" : "webm";
+        const path = `${MESSAGE_VOICE_FOLDER}/${crypto.randomUUID()}.${ext}`;
+        const { error: uploadErr } = await supabase.storage
+          .from("voice-notes")
+          .upload(path, audio.blob, { contentType: audio.mimeType, upsert: false });
+        if (uploadErr) throw new Error(`Kaydinta codka way fashilantay: ${uploadErr.message}`);
+        voicePath = path;
+      }
+
       await sendFn({
         data: {
           recipientBranchId,
@@ -209,10 +259,13 @@ function ThreadView({
           body,
           attachmentPath,
           attachmentName: file ? file.name.slice(0, 200) : null,
+          voicePath,
+          voiceDurationSec: audio ? Math.min(MAX_VOICE_SECONDS, Math.max(1, audio.durationSec)) : null,
         },
       });
       setBody("");
       setFile(null);
+      clearAudio();
       if (fileInputRef.current) fileInputRef.current.value = "";
       await queryClient.invalidateQueries({ queryKey: ["internal-messages"] });
     } catch (err) {
@@ -256,7 +309,7 @@ function ThreadView({
                 ? nameOf(message.sender_branch_id)
                 : "Adiga";
             return (
-              <div key={message.id} className={`flex ${incoming ? "justify-start" : "justify-end"}`}>
+              <div key={message.id} className={`flex flex-col ${incoming ? "items-start" : "items-end"}`}>
                 <div
                   className={`max-w-[85%] rounded-2xl px-3 py-2 text-sm ${
                     message.kind === BALANCE_LOW_KIND
@@ -276,6 +329,14 @@ function ThreadView({
                     <span>{label}{message.is_broadcast ? " • Ogeysiis guud" : ""}</span>
                   </p>
                   {message.body && <p className="whitespace-pre-line break-words">{message.body}</p>}
+                  {message.voice_note_path && (
+                    <MessageVoiceNote
+                      messageId={message.id}
+                      durationSec={message.voice_note_duration_sec}
+                      onDark={!incoming && !isTransaction}
+                      trackPlay={!isAdmin && tracksReadReceipts(message)}
+                    />
+                  )}
                   {message.attachment_path && (
                     <ReceiptAttachment messageId={message.id} name={message.attachment_name ?? "Rasiid"} onDark={!incoming && !isTransaction} />
                   )}
@@ -283,6 +344,9 @@ function ThreadView({
                     {formatMessageTime(message.created_at)}
                   </p>
                 </div>
+                {isAdmin && tracksReadReceipts(message) && (
+                  <ReadReceiptLine message={message} reads={readReceipts} nameOf={nameOf} branchCount={branches.length} />
+                )}
               </div>
             );
           })
@@ -303,14 +367,27 @@ function ThreadView({
               </button>
             </div>
           )}
-          <Textarea
-            rows={2}
-            value={body}
-            maxLength={MAX_MESSAGE_LENGTH}
-            onChange={(e) => setBody(e.target.value)}
-            placeholder="Qor fariintaada..."
-            aria-label="Fariinta"
-          />
+          {audio && (
+            <div className="grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-2 rounded-lg bg-accent px-2.5 py-1.5 text-xs text-accent-foreground">
+              <Mic className="h-3.5 w-3.5 shrink-0" />
+              <audio controls src={audio.previewUrl} className="h-8 w-full min-w-0" aria-label="Codka la duubay" />
+              <span className="font-medium tabular-nums">{formatDuration(audio.durationSec)}</span>
+              <button type="button" onClick={clearAudio} disabled={sending} aria-label="Tirtir codka">
+                <Trash2 className="h-3.5 w-3.5 text-destructive" />
+              </button>
+            </div>
+          )}
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2">
+            <Textarea
+              rows={2}
+              value={body}
+              maxLength={MAX_MESSAGE_LENGTH}
+              onChange={(e) => setBody(e.target.value)}
+              placeholder="Qor fariintaada..."
+              aria-label="Fariinta"
+            />
+            <VoiceRecorder compact value={audio} onChange={setAudio} disabled={sending} />
+          </div>
           <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-2">
             <input
               ref={fileInputRef}
@@ -374,6 +451,113 @@ function ReceiptAttachment({ messageId, name, onDark }: { messageId: string; nam
     <button type="button" onClick={open} disabled={loading} className={linkClass}>
       <Paperclip className="h-3.5 w-3.5 shrink-0" />
       <span className="truncate">{loading ? "Waa la furayaa..." : `Eeg rasiidka: ${name}`}</span>
+    </button>
+  );
+}
+
+function ReadReceiptLine({
+  message,
+  reads,
+  nameOf,
+  branchCount,
+}: {
+  message: MessageRow;
+  reads: MessageReadRow[];
+  nameOf: (branchId: string | null) => string;
+  branchCount: number;
+}) {
+  const { seen, seenBy } = receiptSummary(message, reads);
+  if (!seen) {
+    return (
+      <p className="mt-0.5 flex items-center gap-1 text-[11px] text-muted-foreground" data-testid="read-receipt">
+        <Check className="h-3.5 w-3.5 shrink-0" aria-hidden />
+        <span>La diray</span>
+      </p>
+    );
+  }
+  return (
+    <div className="mt-0.5 max-w-[85%] text-right text-[11px] text-seen" data-testid="read-receipt">
+      <p className="flex items-center justify-end gap-1 font-semibold">
+        <CheckCheck className="h-3.5 w-3.5 shrink-0" aria-hidden />
+        <span>
+          La arkay
+          {message.is_broadcast
+            ? ` ${seenBy.length}/${branchCount}`
+            : seenBy[0]
+              ? ` • ${formatMessageTime(seenBy[0].read_at)}`
+              : ""}
+        </span>
+      </p>
+      {message.is_broadcast &&
+        seenBy.map((row) => (
+          <p key={row.branch_id} className="tabular-nums">
+            {nameOf(row.branch_id)} • {formatMessageTime(row.read_at)}
+            {row.voice_played_at ? ` • 🎧 ${formatMessageTime(row.voice_played_at)}` : ""}
+          </p>
+        ))}
+      {!message.is_broadcast && seenBy[0]?.voice_played_at && (
+        <p className="tabular-nums">Codka waa la dhagaystay • {formatMessageTime(seenBy[0].voice_played_at)}</p>
+      )}
+    </div>
+  );
+}
+
+function MessageVoiceNote({
+  messageId,
+  durationSec,
+  onDark,
+  trackPlay,
+}: {
+  messageId: string;
+  durationSec: number | null;
+  onDark: boolean;
+  trackPlay: boolean;
+}) {
+  const getUrlFn = useServerFn(getMessageVoiceUrl);
+  const queryClient = useQueryClient();
+  const [loading, setLoading] = useState(false);
+  const [url, setUrl] = useState<string | null>(null);
+  const reportedRef = useRef(false);
+
+  const load = async () => {
+    setLoading(true);
+    try {
+      const result = await getUrlFn({ data: { messageId } });
+      setUrl(result.url);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Codka lama furi karo.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const reportPlayed = () => {
+    if (!trackPlay || reportedRef.current) return;
+    reportedRef.current = true;
+    void supabase.rpc("mark_voice_played", { _message_id: messageId }).then(({ error }) => {
+      if (error) {
+        reportedRef.current = false;
+        console.error("Failed to save voice-played receipt:", error.message);
+        return;
+      }
+      void queryClient.invalidateQueries({ queryKey: ["message-read-receipts"] });
+    });
+  };
+
+  if (url) {
+    return <audio controls autoPlay src={url} onPlay={reportPlayed} className="mt-1.5 h-9 w-56 max-w-full" aria-label="Codka fariinta" />;
+  }
+  return (
+    <button
+      type="button"
+      onClick={load}
+      disabled={loading}
+      className={`mt-1.5 inline-flex max-w-full items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium ${
+        onDark ? "bg-primary-foreground/15 text-primary-foreground" : "bg-accent text-accent-foreground"
+      }`}
+    >
+      {loading ? <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" /> : <Volume2 className="h-3.5 w-3.5 shrink-0" />}
+      <span className="truncate">Dhagayso Codka ({formatDuration(durationSec)})</span>
     </button>
   );
 }

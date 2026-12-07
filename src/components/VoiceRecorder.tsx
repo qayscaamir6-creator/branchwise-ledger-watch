@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Mic, Square, Trash2 } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { formatDuration } from "@/lib/format";
 
@@ -14,9 +15,11 @@ interface VoiceRecorderProps {
   value: RecordedAudio | null;
   onChange: (audio: RecordedAudio | null) => void;
   disabled?: boolean;
+  /** Icon-only microphone for tight rows; the parent shows the recorded preview itself. */
+  compact?: boolean;
 }
 
-export function VoiceRecorder({ value, onChange, disabled }: VoiceRecorderProps) {
+export function VoiceRecorder({ value, onChange, disabled, compact }: VoiceRecorderProps) {
   const [recording, setRecording] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -36,6 +39,7 @@ export function VoiceRecorder({ value, onChange, disabled }: VoiceRecorderProps)
     setError(null);
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
       setError("Qalabkan ma taageerayo duubista codka.");
+      if (compact) toast.error("Qalabkan ma taageerayo duubista codka.");
       return;
     }
     try {
@@ -68,6 +72,7 @@ export function VoiceRecorder({ value, onChange, disabled }: VoiceRecorderProps)
       }, 500);
     } catch {
       setError("Fadlan u oggolow makarafoonka si aad cod u duubto.");
+      if (compact) toast.error("Fadlan u oggolow makarafoonka si aad cod u duubto.");
     }
   };
 
@@ -85,6 +90,24 @@ export function VoiceRecorder({ value, onChange, disabled }: VoiceRecorderProps)
     onChange(null);
     setElapsed(0);
   };
+
+  if (compact) {
+    return (
+      <div className="shrink-0">
+        {recording ? (
+          <Button type="button" variant="destructive" onClick={stopRecording} className="gap-1.5 px-3 tabular-nums" aria-label="Jooji duubista">
+            <Square className="h-3.5 w-3.5 fill-current" />
+            {formatDuration(elapsed)}
+          </Button>
+        ) : (
+          <Button type="button" variant="outline" size="icon" onClick={startRecording} disabled={disabled || Boolean(value)} aria-label="Duub cod">
+            <Mic className="h-4 w-4 text-primary" />
+          </Button>
+        )}
+        {error && <p role="alert" className="sr-only">{error}</p>}
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-2">

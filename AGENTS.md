@@ -45,3 +45,5 @@ use the editor.
 - Never hard-code the branch count in UI text; read it from the branch list, since the owner changes it.
 - Every assigned branch account may read all branches and all ledger entries (shared live visibility); writes stay branch-scoped: UPDATE is column-granted to entry_date, income, expense, notes and RLS limits it to the entry's own branch.
 - The single income amount is the entry total; category_amounts is deprecated and must stay unused.
+- Admin voice messages live in the private voice-notes bucket under the admin folder and play only through short-lived signed URLs issued after an RLS-checked read of the message (same pattern as receipts).
+- Read receipts (message_reads, one row per message and branch) are written only by the mark_messages_read / mark_voice_played database functions so times are server-set and a branch can mark only Admin messages addressed to it; their realtime events share the useMessaging channel.

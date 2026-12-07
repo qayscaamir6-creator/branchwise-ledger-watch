@@ -1,10 +1,10 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { MAX_MESSAGE_LENGTH, receiptFolder, validateOutgoingMessage } from "./messages";
+import { MAX_MESSAGE_LENGTH, MAX_VOICE_SECONDS, MESSAGE_VOICE_FOLDER, receiptFolder, validateOutgoingMessage } from "./messages";
 
 const MESSAGE_COLUMNS =
-  "id, kind, sender_user_id, sender_branch_id, recipient_branch_id, is_broadcast, body, attachment_path, attachment_name, entry_id, created_at";
+  "id, kind, sender_user_id, sender_branch_id, recipient_branch_id, is_broadcast, body, attachment_path, attachment_name, entry_id, created_at, voice_note_path, voice_note_duration_sec";
 
 export const sendInternalMessage = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -16,6 +16,8 @@ export const sendInternalMessage = createServerFn({ method: "POST" })
         body: z.string().max(MAX_MESSAGE_LENGTH + 200),
         attachmentPath: z.string().max(300).nullable(),
         attachmentName: z.string().max(200).nullable(),
+        voicePath: z.string().max(300).nullable().default(null),
+        voiceDurationSec: z.number().int().min(1).max(MAX_VOICE_SECONDS).nullable().default(null),
       })
       .parse(data),
   )
@@ -34,11 +36,16 @@ export const sendInternalMessage = createServerFn({ method: "POST" })
       isBroadcast: data.isBroadcast,
       body: data.body,
       hasAttachment: Boolean(data.attachmentPath),
+      hasVoice: Boolean(data.voicePath),
     });
     if (!check.ok) throw new Error(check.reason);
 
     if (data.attachmentPath && !data.attachmentPath.startsWith(`${receiptFolder(senderBranchId)}/`)) {
       throw new Error("Rasiidka lama aqbalin: wuxuu ka baxsan yahay kaydka Admin-ka.");
+    }
+
+    if (data.voicePath && !data.voicePath.startsWith(`${MESSAGE_VOICE_FOLDER}/`)) {
+      throw new Error("Codka lama aqbalin: wuxuu ka baxsan yahay kaydka Admin-ka.");
     }
 
     const { data: row, error } = await supabase
@@ -52,6 +59,8 @@ export const sendInternalMessage = createServerFn({ method: "POST" })
         body: data.body.trim(),
         attachment_path: data.attachmentPath,
         attachment_name: data.attachmentPath ? (data.attachmentName ?? "Rasiid") : null,
+        voice_note_path: data.voicePath,
+        voice_note_duration_sec: data.voicePath ? (data.voiceDurationSec ?? 1) : null,
       })
       .select(MESSAGE_COLUMNS)
       .single();
@@ -87,4 +96,29 @@ export const getReceiptUrl = createServerFn({ method: "POST" })
     }
     const isPdf = message.attachment_path.toLowerCase().endsWith(".pdf");
     return { url: signed.signedUrl, isPdf };
+  });
+
+export const getMessageVoiceUrl = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => z.object({ messageId: z.string().uuid() }).parse(data))
+  .handler(async ({ data, context }) => {
+    // Reading the message as the signed-in user is the access check.
+    const { data: message } = await context.supabase
+      .from("internal_messages")
+      .select("voice_note_path")
+      .eq("id", data.messageId)
+      .maybeSingle();
+
+    if (!message?.voice_note_path) {
+      throw new Error("Codka lama helin ama ma lihid ogolaansho.");
+    }
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: signed, error } = await supabaseAdmin.storage
+      .from("voice-notes")
+      .createSignedUrl(message.voice_note_path, 300);
+    if (error || !signed?.signedUrl) {
+      throw new Error("Codka lama furi karo hadda.");
+    }
+    return { url: signed.signedUrl };
   });

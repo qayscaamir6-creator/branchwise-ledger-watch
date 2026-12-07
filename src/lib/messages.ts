@@ -18,6 +18,8 @@ export type MessageRow = {
   attachment_name: string | null;
   entry_id: string | null;
   created_at: string;
+  voice_note_path: string | null;
+  voice_note_duration_sec: number | null;
 };
 
 type Routing = Pick<MessageRow, "sender_branch_id" | "recipient_branch_id" | "is_broadcast"> & { kind?: string };
@@ -78,6 +80,7 @@ export type OutgoingMessage = {
   isBroadcast: boolean;
   body: string;
   hasAttachment: boolean;
+  hasVoice?: boolean;
 };
 
 /** Only the Admin (senderBranchId null) composes messages; branch accounts read them. */
@@ -88,8 +91,8 @@ export function validateOutgoingMessage(
     return { ok: false, reason: "Kaliya Admin-ka ayaa fariimo diri kara." };
   }
   const body = message.body.trim();
-  if (body.length === 0 && !message.hasAttachment) {
-    return { ok: false, reason: "Qor fariin ama ku lifaaq rasiid." };
+  if (body.length === 0 && !message.hasAttachment && !message.hasVoice) {
+    return { ok: false, reason: "Qor fariin, duub cod, ama ku lifaaq rasiid." };
   }
   if (body.length > MAX_MESSAGE_LENGTH) {
     return { ok: false, reason: `Fariintu waa inaysan ka badnaan ${MAX_MESSAGE_LENGTH} xaraf.` };
@@ -104,6 +107,49 @@ export function validateOutgoingMessage(
     return { ok: false, reason: "Dooro meheradda aad fariinta u dirayso." };
   }
   return { ok: true };
+}
+
+export const MAX_VOICE_SECONDS = 600;
+export const MESSAGE_VOICE_FOLDER = "admin";
+
+/** One row per (message, branch): when that branch first opened the message and first played its voice note. */
+export type MessageReadRow = {
+  message_id: string;
+  branch_id: string;
+  read_at: string;
+  voice_played_at: string | null;
+};
+
+/** Read receipts exist only for messages the Admin wrote; automatic alerts and ledger notices have none. */
+export function tracksReadReceipts(message: { kind?: string; sender_branch_id: string | null }): boolean {
+  return message.kind === "message" && message.sender_branch_id === null;
+}
+
+/** Admin messages addressed to this branch that it has not opened yet. */
+export function unseenMessageIds(
+  messages: ReadonlyArray<Pick<MessageRow, "id" | "kind" | "sender_branch_id" | "recipient_branch_id" | "is_broadcast">>,
+  branchId: string,
+  reads: ReadonlyArray<Pick<MessageReadRow, "message_id" | "branch_id">>,
+): string[] {
+  const seen = new Set(reads.filter((r) => r.branch_id === branchId).map((r) => r.message_id));
+  return messages
+    .filter((m) => tracksReadReceipts(m) && (m.is_broadcast || m.recipient_branch_id === branchId) && !seen.has(m.id))
+    .map((m) => m.id);
+}
+
+/** What the Admin sees under a sent message: one grey tick until a branch opens it, then who saw it and when. */
+export function receiptSummary(
+  message: Pick<MessageRow, "id" | "recipient_branch_id" | "is_broadcast">,
+  reads: ReadonlyArray<MessageReadRow>,
+): { seen: boolean; seenBy: MessageReadRow[] } {
+  const seenBy = reads
+    .filter((r) => r.message_id === message.id && (message.is_broadcast || r.branch_id === message.recipient_branch_id))
+    .sort((a, b) => Date.parse(a.read_at) - Date.parse(b.read_at));
+  return { seen: seenBy.length > 0, seenBy };
+}
+
+export function messagePreview(message: Pick<MessageRow, "body" | "attachment_path" | "voice_note_path">): string {
+  return message.body.trim() || (message.voice_note_path ? "🎤 Cod la duubay" : message.attachment_path ? "Rasiid" : "");
 }
 
 export function receiptFolder(senderBranchId: string | null): string {

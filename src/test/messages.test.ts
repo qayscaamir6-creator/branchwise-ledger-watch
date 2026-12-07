@@ -5,6 +5,9 @@ import {
   INTER_BRANCH_THREAD,
   checkReceiptFile,
   countUnread,
+  receiptSummary,
+  tracksReadReceipts,
+  unseenMessageIds,
   shouldAlertViewer,
   threadKeyFor,
   validateOutgoingMessage,
@@ -83,5 +86,41 @@ describe("Built-in messaging rules", () => {
     expect(checkReceiptFile({ type: "application/pdf", size: 10 * 1024 * 1024 }).ok).toBe(true);
     expect(checkReceiptFile({ type: "application/zip", size: 1000 }).ok).toBe(false);
     expect(checkReceiptFile({ type: "image/png", size: 10 * 1024 * 1024 + 1 }).ok).toBe(false);
+  });
+
+  it("the Admin can send a voice note with no text", () => {
+    expect(validateOutgoingMessage({ senderBranchId: null, recipientBranchId: A, isBroadcast: false, body: "", hasAttachment: false, hasVoice: true }).ok).toBe(true);
+    expect(validateOutgoingMessage({ senderBranchId: A, recipientBranchId: null, isBroadcast: false, body: "", hasAttachment: false, hasVoice: true }).ok).toBe(false);
+  });
+
+  it("read receipts apply only to messages the Admin wrote", () => {
+    expect(tracksReadReceipts({ kind: "message", sender_branch_id: null })).toBe(true);
+    expect(tracksReadReceipts({ kind: "balance_low", sender_branch_id: null })).toBe(false);
+    expect(tracksReadReceipts({ kind: "transaction", sender_branch_id: A })).toBe(false);
+  });
+
+  it("a branch marks as seen only Admin messages addressed to it that it has not opened", () => {
+    const rows = [
+      { id: "m1", kind: "message", ...msg(null, A) },
+      { id: "m2", kind: "message", ...msg(null, null, true) },
+      { id: "m3", kind: "message", ...msg(null, B) },
+      { id: "m4", kind: "balance_low", ...msg(null, A) },
+    ];
+    expect(unseenMessageIds(rows, A, [])).toEqual(["m1", "m2"]);
+    expect(unseenMessageIds(rows, A, [{ message_id: "m1", branch_id: A }, { message_id: "m2", branch_id: B }])).toEqual(["m2"]);
+  });
+
+  it("shows one grey tick until the branch opens the message, then who saw it and when", () => {
+    const direct = { id: "m1", ...msg(null, A) };
+    const all = { id: "m2", ...msg(null, null, true) };
+    const reads = [
+      { message_id: "m2", branch_id: B, read_at: "2026-12-07T12:00:00+00:00", voice_played_at: null },
+      { message_id: "m2", branch_id: A, read_at: "2026-12-07T11:00:00+00:00", voice_played_at: "2026-12-07T11:01:00+00:00" },
+    ];
+    expect(receiptSummary(direct, reads).seen).toBe(false);
+    expect(receiptSummary(all, reads).seenBy.map((r) => r.branch_id)).toEqual([A, B]);
+    const seenDirect = receiptSummary(direct, [{ message_id: "m1", branch_id: A, read_at: "2026-12-07T10:30:00+00:00", voice_played_at: null }]);
+    expect(seenDirect.seen).toBe(true);
+    expect(seenDirect.seenBy[0]?.read_at).toBe("2026-12-07T10:30:00+00:00");
   });
 });

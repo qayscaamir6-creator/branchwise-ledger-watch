@@ -17,3 +17,4 @@
 - [x] Branch accounts add and edit only their own branch's transactions (single in/out)
 - [x] Every branch sees live balances, target status and recent updates of all branches, read-only
 - [x] Only the Admin sends messages/announcements; branches read them with instant alerts
+- [x] Fariimaha: Admin voice notes and read receipts (✓ La diray / ✓✓ La arkay with time, voice played)

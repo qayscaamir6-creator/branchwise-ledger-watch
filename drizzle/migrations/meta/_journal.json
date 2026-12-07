@@ -71,6 +71,13 @@
       "when": 1796682705622,
       "tag": "0009_restrict_entry_edit_columns",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796685843656,
+      "tag": "0010_message_voice_notes_and_read_receipts",
+      "breakpoints": true
     }
   ]
 }

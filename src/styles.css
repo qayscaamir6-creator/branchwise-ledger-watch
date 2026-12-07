@@ -70,6 +70,7 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
+  --color-seen: var(--seen);
   --color-income: var(--income);
   --color-income-soft: var(--income-soft);
   --color-expense: var(--expense);
@@ -101,6 +102,7 @@
   --border: oklch(0.905 0.008 85);
   --input: oklch(0.89 0.009 85);
   --ring: oklch(0.46 0.115 162);
+  --seen: oklch(0.55 0.17 250);
   --income: oklch(0.48 0.135 155);
   --income-soft: oklch(0.955 0.032 155);
   --expense: oklch(0.55 0.195 25);

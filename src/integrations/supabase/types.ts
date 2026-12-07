@@ -128,6 +128,8 @@ export type Database = {
           recipient_branch_id: string | null
           sender_branch_id: string | null
           sender_user_id: string
+          voice_note_duration_sec: number | null
+          voice_note_path: string | null
         }
         ComputedFields: never
         Insert: {
@@ -142,6 +144,8 @@ export type Database = {
           recipient_branch_id?: string | null
           sender_branch_id?: string | null
           sender_user_id: string
+          voice_note_duration_sec?: number | null
+          voice_note_path?: string | null
         }
         Update: {
           attachment_name?: string | null
@@ -155,6 +159,8 @@ export type Database = {
           recipient_branch_id?: string | null
           sender_branch_id?: string | null
           sender_user_id?: string
+          voice_note_duration_sec?: number | null
+          voice_note_path?: string | null
         }
         Relationships: [
           {
@@ -176,6 +182,46 @@ export type Database = {
             columns: ["sender_branch_id"]
             isOneToOne: false
             referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      message_reads: {
+        Row: {
+          branch_id: string
+          message_id: string
+          read_at: string
+          read_by: string
+          voice_played_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          branch_id: string
+          message_id: string
+          read_at?: string
+          read_by: string
+          voice_played_at?: string | null
+        }
+        Update: {
+          branch_id?: string
+          message_id?: string
+          read_at?: string
+          read_by?: string
+          voice_played_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "message_reads_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "message_reads_message_id_fkey"
+            columns: ["message_id"]
+            isOneToOne: false
+            referencedRelation: "internal_messages"
             referencedColumns: ["id"]
           },
         ]
@@ -371,6 +417,8 @@ export type Database = {
         Args: { _branch_id: string; _user_id: string }
         Returns: boolean
       }
+      mark_messages_read: { Args: { _message_ids: string[] }; Returns: number }
+      mark_voice_played: { Args: { _message_id: string }; Returns: boolean }
       refresh_branch_balance_state: {
         Args: { _branch_id: string }
         Returns: undefined
