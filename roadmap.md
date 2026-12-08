@@ -1,5 +1,7 @@
 # Suldaan Smart Roadmap
 
+- [x] Refresh Admin homepage with signature-color icon navigation and compact financial summary cards; verify phone and desktop views.
+
 - [x] Add and verify Admin account password changes, employee deletion, and shop name editing.
 
 - [x] Core 8-branch + 1 Admin auth, accounting ledger, voice note recording/playback, and WhatsApp Business alert + webhook inbox
