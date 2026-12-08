@@ -17,6 +17,10 @@ export type BranchDto = {
   branch_number: number;
   name: string;
   target_amount: number;
+  /** Day-shift check-in deadline (HH:MM:SS, Somalia time). */
+  shift_start_time: string | null;
+  /** Night-shift check-in deadline. */
+  night_shift_start_time: string | null;
 };
 
 export type UserContextDto = {
@@ -58,7 +62,7 @@ export const getMyContext = createServerFn({ method: "GET" })
         ? { data: [] }
         : await supabase
             .from("branches")
-            .select("id, branch_number, name, target_amount")
+            .select("id, branch_number, name, target_amount, shift_start_time, night_shift_start_time")
             .order("branch_number");
 
     const list: BranchDto[] = (branches ?? []).map((b) => ({
@@ -66,6 +70,8 @@ export const getMyContext = createServerFn({ method: "GET" })
       branch_number: b.branch_number,
       name: b.name,
       target_amount: Number(b.target_amount) || 0,
+      shift_start_time: b.shift_start_time,
+      night_shift_start_time: b.night_shift_start_time,
     }));
     const assignedBranch = profile?.branch_id
       ? (list.find((b) => b.id === profile.branch_id) ?? null)

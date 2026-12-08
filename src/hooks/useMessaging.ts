@@ -118,6 +118,12 @@ export function useMessaging(ctx: UserContextDto) {
       .on("postgres_changes", { event: "*", schema: "public", table: "accounting_entries" }, refreshLedgers)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "message_reads" }, refreshReceipts)
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "message_reads" }, refreshReceipts)
+      .on("postgres_changes", { event: "*", schema: "public", table: "attendance_records" }, () => {
+        void queryClient.invalidateQueries({ queryKey: ["attendance"] });
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "staff_members" }, () => {
+        void queryClient.invalidateQueries({ queryKey: ["staff"] });
+      })
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "branches" }, () => {
         void queryClient.invalidateQueries({ queryKey: ["my-context"] });
       })

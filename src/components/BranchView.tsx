@@ -16,6 +16,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { VoiceRecorder, type RecordedAudio } from "./VoiceRecorder";
 import { BranchEntryRow } from "./BranchEntryRow";
 import { BranchesOverview } from "./BranchesOverview";
+import { AttendanceCard } from "./AttendanceCard";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { MessagesPanel, UnreadBadge } from "./MessagesPanel";
 import { useMessaging } from "@/hooks/useMessaging";
@@ -212,6 +213,8 @@ function AssignedBranchView({ ctx, branch, onSignOut }: BranchViewProps & { bran
             Hambalyo! Xisaabtaadu way ka badatay xadkii laga rabay 🎉
           </p>
         )}
+
+        <AttendanceCard branchId={branch.id} dayDeadline={branch.shift_start_time} nightDeadline={branch.night_shift_start_time} />
 
         <Tabs defaultValue="ledger" className="space-y-5">
           <TabsList className="grid w-full grid-cols-3">

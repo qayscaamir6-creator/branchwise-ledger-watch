@@ -87,6 +87,73 @@ export type Database = {
         }
         Relationships: []
       }
+      attendance_records: {
+        Row: {
+          branch_id: string
+          clock_in_at: string
+          clock_out_at: string | null
+          excused: boolean
+          excused_at: string | null
+          excused_by: string | null
+          id: string
+          is_late: boolean
+          late_minutes: number
+          shift: string
+          shift_start_time: string | null
+          staff_id: string | null
+          user_id: string
+          work_date: string
+        }
+        ComputedFields: never
+        Insert: {
+          branch_id: string
+          clock_in_at?: string
+          clock_out_at?: string | null
+          excused?: boolean
+          excused_at?: string | null
+          excused_by?: string | null
+          id?: string
+          is_late?: boolean
+          late_minutes?: number
+          shift?: string
+          shift_start_time?: string | null
+          staff_id?: string | null
+          user_id: string
+          work_date: string
+        }
+        Update: {
+          branch_id?: string
+          clock_in_at?: string
+          clock_out_at?: string | null
+          excused?: boolean
+          excused_at?: string | null
+          excused_by?: string | null
+          id?: string
+          is_late?: boolean
+          late_minutes?: number
+          shift?: string
+          shift_start_time?: string | null
+          staff_id?: string | null
+          user_id?: string
+          work_date?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "attendance_records_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "attendance_records_staff_id_fkey"
+            columns: ["staff_id"]
+            isOneToOne: false
+            referencedRelation: "staff_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       branches: {
         Row: {
           balance_state: string | null
@@ -94,6 +161,8 @@ export type Database = {
           created_at: string
           id: string
           name: string
+          night_shift_start_time: string
+          shift_start_time: string | null
           target_amount: number
         }
         ComputedFields: never
@@ -103,6 +172,8 @@ export type Database = {
           created_at?: string
           id?: string
           name: string
+          night_shift_start_time?: string
+          shift_start_time?: string | null
           target_amount?: number
         }
         Update: {
@@ -111,6 +182,8 @@ export type Database = {
           created_at?: string
           id?: string
           name?: string
+          night_shift_start_time?: string
+          shift_start_time?: string | null
           target_amount?: number
         }
         Relationships: []
@@ -281,6 +354,42 @@ export type Database = {
           },
         ]
       }
+      staff_members: {
+        Row: {
+          active: boolean
+          branch_id: string
+          created_at: string
+          full_name: string
+          id: string
+          shift: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          branch_id: string
+          created_at?: string
+          full_name: string
+          id?: string
+          shift?: string
+        }
+        Update: {
+          active?: boolean
+          branch_id?: string
+          created_at?: string
+          full_name?: string
+          id?: string
+          shift?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "staff_members_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_roles: {
         Row: {
           created_at: string
@@ -422,6 +531,64 @@ export type Database = {
       refresh_branch_balance_state: {
         Args: { _branch_id: string }
         Returns: undefined
+      }
+      set_attendance_excused: {
+        Args: { _excused: boolean; _record_id: string }
+        Returns: boolean
+      }
+      set_branch_shift_times: {
+        Args: { _branch_id: string; _day: string; _night: string }
+        Returns: boolean
+      }
+      staff_check_in: {
+        Args: { _shift: string; _staff_id: string }
+        Returns: {
+          branch_id: string
+          clock_in_at: string
+          clock_out_at: string | null
+          excused: boolean
+          excused_at: string | null
+          excused_by: string | null
+          id: string
+          is_late: boolean
+          late_minutes: number
+          shift: string
+          shift_start_time: string | null
+          staff_id: string | null
+          user_id: string
+          work_date: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "attendance_records"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      staff_check_out: {
+        Args: { _record_id: string }
+        Returns: {
+          branch_id: string
+          clock_in_at: string
+          clock_out_at: string | null
+          excused: boolean
+          excused_at: string | null
+          excused_by: string | null
+          id: string
+          is_late: boolean
+          late_minutes: number
+          shift: string
+          shift_start_time: string | null
+          staff_id: string | null
+          user_id: string
+          work_date: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "attendance_records"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
     }
     Enums: {

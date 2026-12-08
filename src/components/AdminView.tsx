@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { VoiceNotePlayer } from "./VoiceNotePlayer";
 import { AdminAccountsTab } from "./AdminAccountsTab";
+import { AdminAttendanceTab } from "./AdminAttendanceTab";
 import { MessagesPanel, UnreadBadge } from "./MessagesPanel";
 import { BranchBadge } from "./BranchBadge";
 import { branchColor } from "@/lib/branch-colors";
@@ -118,8 +119,9 @@ export function AdminView({ ctx, onSignOut }: AdminViewProps) {
         </section>
 
         <Tabs defaultValue="ledger" className="space-y-5">
-          <TabsList className="grid w-full grid-cols-3">
+          <TabsList className="grid h-auto w-full grid-cols-2 gap-1 sm:grid-cols-4">
             <TabsTrigger value="ledger">Xisaabaadka</TabsTrigger>
+            <TabsTrigger value="attendance">Xaadiriska</TabsTrigger>
             <TabsTrigger value="accounts">Akoonnada</TabsTrigger>
             <TabsTrigger value="messages" className="gap-1.5">
               Fariimaha
@@ -236,6 +238,10 @@ export function AdminView({ ctx, onSignOut }: AdminViewProps) {
                 </div>
               )}
             </section>
+          </TabsContent>
+
+          <TabsContent value="attendance">
+            <AdminAttendanceTab ctx={ctx} />
           </TabsContent>
 
           <TabsContent value="accounts">

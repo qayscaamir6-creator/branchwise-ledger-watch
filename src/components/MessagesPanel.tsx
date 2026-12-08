@@ -308,7 +308,7 @@ function ThreadView({
           messages.map((message) => {
             const incoming = thread.readOnly || isIncoming(message, viewerBranchId);
             const isSystem = isSystemAlert(message);
-            const isTransaction = message.kind === "transaction" || isSystem;
+            const isTransaction = message.kind === "transaction" || message.kind === "attendance_late" || isSystem;
             // What the Admin wrote is always navy, on the Admin's screen and on the branch's.
             const navy = tracksReadReceipts(message);
             const label = isSystem
