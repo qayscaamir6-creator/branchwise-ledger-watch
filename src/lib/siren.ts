@@ -6,9 +6,50 @@ let masterGain: GainNode | null = null;
 let playing = false;
 let burstTimer: number | null = null;
 
+const MUTE_KEY = "suldaan:alarm-muted";
+let muted: boolean | null = null;
+const listeners = new Set<() => void>();
+const notify = () => listeners.forEach((listener) => listener());
+
+export function subscribeSiren(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+export function isSirenPlaying(): boolean {
+  return playing;
+}
+
+/** The master switch is a per-device preference, so it lives in browser storage. */
+export function isSirenMuted(): boolean {
+  if (muted === null) {
+    if (typeof window === "undefined") return false;
+    try {
+      muted = window.localStorage.getItem(MUTE_KEY) === "1";
+    } catch {
+      muted = false;
+    }
+  }
+  return muted;
+}
+
+/** Muting silences a ringing alarm at once and blocks new ones until it is switched back on. */
+export function setSirenMuted(next: boolean): void {
+  muted = next;
+  try {
+    if (next) window.localStorage.setItem(MUTE_KEY, "1");
+    else window.localStorage.removeItem(MUTE_KEY);
+  } catch {
+    // Storage may be blocked; the switch still holds until the page is closed.
+  }
+  if (next) stopSirenAlarm();
+  notify();
+}
+
 export function startSirenAlarm(): void {
   if (typeof window === "undefined") return;
   stopSirenAlarm();
+  if (isSirenMuted()) return;
 
   const AudioContextCtor =
     window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
@@ -37,6 +78,7 @@ export function startSirenAlarm(): void {
     oscPrimary.start();
     oscHarmonic.start();
     playing = true;
+    notify();
 
     let high = false;
     const pulse = () => {
@@ -61,6 +103,7 @@ export function startSirenAlarm(): void {
 export function playSirenBurst(durationMs = 6000): void {
   if (typeof window === "undefined") return;
   startSirenAlarm();
+  if (!playing) return;
   burstTimer = window.setTimeout(() => {
     burstTimer = null;
     stopSirenAlarm();
@@ -68,6 +111,7 @@ export function playSirenBurst(durationMs = 6000): void {
 }
 
 export function stopSirenAlarm(): void {
+  const wasPlaying = playing;
   playing = false;
   if (burstTimer !== null) {
     window.clearTimeout(burstTimer);
@@ -91,4 +135,5 @@ export function stopSirenAlarm(): void {
   oscHarmonic = null;
   masterGain = null;
   audioCtx = null;
+  if (wasPlaying) notify();
 }

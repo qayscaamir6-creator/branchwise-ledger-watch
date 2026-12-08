@@ -51,3 +51,4 @@ use the editor.
 - A branch's username is derived from its name by account-rules.ts (usernameFromBranchName); branch creation and rename must pass validateBranchUsername so usernames stay unique and never equal "admin".
 - Branch accent colours are tokens --branch-N in src/styles.css, picked by branch_number through src/lib/branch-colors.ts (never by name, since names are editable); chat colours (navy, gold, chat-wallpaper) are tokens there too.
 - Key branch-welcome dismissal by the auth session_id in browser storage, not user ID or access token, so reloads/token refreshes do not repeat it and each new login does.
+- Alarm sound state (ringing, muted) lives only in src/lib/siren.ts and is read through useSiren; stop/mute controls change sound only, never the visual warnings, and the master mute is a per-device browser preference.
