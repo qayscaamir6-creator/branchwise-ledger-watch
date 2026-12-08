@@ -22,6 +22,9 @@ export type MessageRow = {
   voice_note_duration_sec: number | null;
   /** Set by the database: "Admin Guud" or "Maamulaha Shaqada • name" when an Admin wrote or caused the row. */
   sender_label?: string | null;
+  /** Set by the database when an Admin opens / plays a message a branch wrote. */
+  admin_read_at?: string | null;
+  admin_voice_played_at?: string | null;
 };
 
 type Routing = Pick<MessageRow, "sender_branch_id" | "recipient_branch_id" | "is_broadcast"> & { kind?: string };
@@ -42,7 +45,8 @@ export function threadKeyFor(message: Routing, viewerBranchId: string | null): s
     if (message.recipient_branch_id === null) return message.sender_branch_id;
     return INTER_BRANCH_THREAD;
   }
-  if (message.is_broadcast) return ADMIN_THREAD;
+  // The shared room (Madasha Guud) is the same conversation for every branch and the Admin.
+  if (message.is_broadcast) return BROADCAST_THREAD;
   const other =
     message.sender_branch_id === viewerBranchId ? message.recipient_branch_id : message.sender_branch_id;
   return other ?? ADMIN_THREAD;
@@ -85,13 +89,13 @@ export type OutgoingMessage = {
   hasVoice?: boolean;
 };
 
-/** Only the Admin (senderBranchId null) composes messages; branch accounts read them. */
+/**
+ * Everyone writes in the shared room. Privately, the Admin (senderBranchId null) writes to one branch and a
+ * branch writes to the Admin; a branch never writes privately to another branch.
+ */
 export function validateOutgoingMessage(
   message: OutgoingMessage,
 ): { ok: true } | { ok: false; reason: string } {
-  if (message.senderBranchId !== null) {
-    return { ok: false, reason: "Kaliya Admin-ka ayaa fariimo diri kara." };
-  }
   const body = message.body.trim();
   if (body.length === 0 && !message.hasAttachment && !message.hasVoice) {
     return { ok: false, reason: "Qor fariin, duub cod, ama ku lifaaq rasiid." };
@@ -105,6 +109,12 @@ export function validateOutgoingMessage(
     }
     return { ok: true };
   }
+  if (message.senderBranchId !== null) {
+    if (message.recipientBranchId !== null) {
+      return { ok: false, reason: "Meheraddu waxay u qori kartaa Madasha Guud ama Admin-ka oo keliya." };
+    }
+    return { ok: true };
+  }
   if (message.recipientBranchId === null) {
     return { ok: false, reason: "Dooro meheradda aad fariinta u dirayso." };
   }
@@ -112,7 +122,11 @@ export function validateOutgoingMessage(
 }
 
 export const MAX_VOICE_SECONDS = 600;
-export const MESSAGE_VOICE_FOLDER = "admin";
+
+/** Where a sender's chat voice notes live: the Admin folder, or the branch's own folder. */
+export function messageVoiceFolder(senderBranchId: string | null): string {
+  return senderBranchId === null ? "admin" : `${senderBranchId}/chat`;
+}
 
 /** One row per (message, branch): when that branch first opened the message and first played its voice note. */
 export type MessageReadRow = {
@@ -122,31 +136,59 @@ export type MessageReadRow = {
   voice_played_at: string | null;
 };
 
-/** Read receipts exist only for messages the Admin wrote; automatic alerts and ledger notices have none. */
-export function tracksReadReceipts(message: { kind?: string; sender_branch_id: string | null }): boolean {
-  return message.kind === "message" && message.sender_branch_id === null;
+/** Read receipts exist for every message a person wrote; automatic alerts and ledger notices have none. */
+export function tracksReadReceipts(message: { kind?: string }): boolean {
+  return message.kind === "message";
 }
 
-/** Admin messages addressed to this branch that it has not opened yet. */
+type ReceiptMessage = Pick<MessageRow, "id" | "kind" | "sender_branch_id" | "recipient_branch_id" | "is_broadcast"> & {
+  admin_read_at?: string | null;
+  admin_voice_played_at?: string | null;
+};
+
+/** Messages from the other side, addressed to this viewer (null = the Admin), that the viewer has not opened yet. */
 export function unseenMessageIds(
-  messages: ReadonlyArray<Pick<MessageRow, "id" | "kind" | "sender_branch_id" | "recipient_branch_id" | "is_broadcast">>,
-  branchId: string,
+  messages: ReadonlyArray<ReceiptMessage>,
+  viewerBranchId: string | null,
   reads: ReadonlyArray<Pick<MessageReadRow, "message_id" | "branch_id">>,
 ): string[] {
-  const seen = new Set(reads.filter((r) => r.branch_id === branchId).map((r) => r.message_id));
+  if (viewerBranchId === null) {
+    return messages
+      .filter((m) => tracksReadReceipts(m) && m.sender_branch_id !== null && !m.admin_read_at)
+      .map((m) => m.id);
+  }
+  const seen = new Set(reads.filter((r) => r.branch_id === viewerBranchId).map((r) => r.message_id));
   return messages
-    .filter((m) => tracksReadReceipts(m) && (m.is_broadcast || m.recipient_branch_id === branchId) && !seen.has(m.id))
+    .filter(
+      (m) =>
+        tracksReadReceipts(m) &&
+        m.sender_branch_id !== viewerBranchId &&
+        (m.is_broadcast || (m.sender_branch_id === null && m.recipient_branch_id === viewerBranchId)) &&
+        !seen.has(m.id),
+    )
     .map((m) => m.id);
 }
 
-/** What the Admin sees under a sent message: one grey tick until a branch opens it, then who saw it and when. */
+/** Who opened a message: branch_id null stands for the Admin. */
+export type SeenBy = { branch_id: string | null; read_at: string; voice_played_at: string | null };
+
+/** What the sender sees under a sent message: one grey tick until someone opens it, then who saw it and when. */
 export function receiptSummary(
-  message: Pick<MessageRow, "id" | "recipient_branch_id" | "is_broadcast">,
+  message: Omit<ReceiptMessage, "kind">,
   reads: ReadonlyArray<MessageReadRow>,
-): { seen: boolean; seenBy: MessageReadRow[] } {
-  const seenBy = reads
-    .filter((r) => r.message_id === message.id && (message.is_broadcast || r.branch_id === message.recipient_branch_id))
-    .sort((a, b) => Date.parse(a.read_at) - Date.parse(b.read_at));
+): { seen: boolean; seenBy: SeenBy[] } {
+  const seenBy: SeenBy[] = reads
+    .filter(
+      (r) =>
+        r.message_id === message.id &&
+        r.branch_id !== message.sender_branch_id &&
+        (message.is_broadcast || r.branch_id === message.recipient_branch_id),
+    )
+    .map((r) => ({ branch_id: r.branch_id, read_at: r.read_at, voice_played_at: r.voice_played_at }));
+  if (message.sender_branch_id !== null && message.admin_read_at) {
+    seenBy.push({ branch_id: null, read_at: message.admin_read_at, voice_played_at: message.admin_voice_played_at ?? null });
+  }
+  seenBy.sort((a, b) => Date.parse(a.read_at) - Date.parse(b.read_at));
   return { seen: seenBy.length > 0, seenBy };
 }
 

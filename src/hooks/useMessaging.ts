@@ -11,7 +11,7 @@ const ADMIN_ALARM_MS = 60_000;
 const BRANCH_ALARM_MS = 6000;
 
 const MESSAGE_COLUMNS =
-  "id, kind, sender_user_id, sender_branch_id, recipient_branch_id, is_broadcast, body, attachment_path, attachment_name, entry_id, created_at, voice_note_path, voice_note_duration_sec, sender_label";
+  "id, kind, sender_user_id, sender_branch_id, recipient_branch_id, is_broadcast, body, attachment_path, attachment_name, entry_id, created_at, voice_note_path, voice_note_duration_sec, sender_label, admin_read_at, admin_voice_played_at";
 
 export const ADMIN_NAME = "Maamulka (Admin)";
 
@@ -113,12 +113,14 @@ export function useMessaging(ctx: UserContextDto) {
             }
           } else if (shouldAlertViewer(row, viewerBranchId)) {
             playMessageChime();
-            const sender = nameOfRef.current(row.sender_branch_id);
+            const sender = row.sender_label ?? nameOfRef.current(row.sender_branch_id);
             const text = messagePreview(row) || "Fariin cusub";
             toast.info(`${sender}: ${text.slice(0, 120)}`);
           }
         },
       )
+      // An Admin opening a branch's message stamps the row, which is that message's read receipt.
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "internal_messages" }, refresh)
       // Every signed-in account sees all branches, so any ledger change refreshes every balance.
       .on("postgres_changes", { event: "*", schema: "public", table: "accounting_entries" }, refreshLedgers)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "message_reads" }, refreshReceipts)

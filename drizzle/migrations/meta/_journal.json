@@ -127,6 +127,13 @@
       "when": 1796701844458,
       "tag": "0017_co_admin_label_maamulaha_shaqada",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796708109768,
+      "tag": "0018_two_way_messaging",
+      "breakpoints": true
     }
   ]
 }

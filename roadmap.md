@@ -18,7 +18,7 @@
 ## Permissions and visibility (requested 7 Dec 2026)
 - [x] Branch accounts add and edit only their own branch's transactions (single in/out)
 - [x] Every branch sees live balances, target status and recent updates of all branches, read-only
-- [x] Only the Admin sends messages/announcements; branches read them with instant alerts
+- [x] Only the Admin sends messages/announcements — replaced on 8 Dec 2026 by two-way messaging below
 - [x] Fariimaha: Admin voice notes and read receipts (✓ La diray / ✓✓ La arkay with time, voice played)
 - [x] Username sign-in: branch name as username, 'admin' for the Admin, no email field in account creation
 - [x] Add and verify a celebratory branch welcome once per login, with logo, Somali greeting, and Bilaab Shaqada dismissal (phone/desktop, reload, and second password login).
@@ -27,3 +27,5 @@
 ## Second Admin / Maamulaha Shaqada (requested 8 Dec 2026)
 - [x] Second Admin account (username + password, no email) created by the Main Admin in Akoonnada; Main Admin protected; action log (Diiwaanka Falalka) and message tags per Admin
 - [x] Second Admin shown as 'MAAMULAHA SHAQADA & SHAQAALAHA' with golden 'Maamulaha Shaqada' badge; tags read 'Maamulaha Shaqada'; Admins can edit branch transactions
+## Madasha Wada-hadalka (requested 8 Dec 2026)
+- [x] Two-way messaging: every branch, the Admin and the Operations Manager send text, voice notes and receipts; shared room 'Madasha Guud (Shirkadda)' plus a private chat per branch with the Admin; sender badges in role/branch colours; read receipts both ways.
