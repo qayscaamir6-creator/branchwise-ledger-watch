@@ -20,6 +20,8 @@ import { AttendanceCard } from "./AttendanceCard";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { MessagesPanel, UnreadBadge } from "./MessagesPanel";
 import { useMessaging } from "@/hooks/useMessaging";
+import { useMessagesDeepLink } from "@/hooks/useMessagesDeepLink";
+import { PushBanner } from "./PushBanner";
 
 interface BranchViewProps {
   ctx: UserContextDto;
@@ -35,6 +37,7 @@ function AssignedBranchView({ ctx, branch, onSignOut }: BranchViewProps & { bran
   const queryClient = useQueryClient();
   const submitEntryFn = useServerFn(createAccountingEntry);
   const messaging = useMessaging(ctx);
+  const { tab, setTab, openThread, tabsRef } = useMessagesDeepLink("ledger");
 
   const today = new Date().toISOString().slice(0, 10);
   const [entryDate, setEntryDate] = useState(today);
@@ -173,6 +176,7 @@ function AssignedBranchView({ ctx, branch, onSignOut }: BranchViewProps & { bran
       </header>
 
       <main className="mx-auto max-w-2xl space-y-6 px-4 pt-5">
+        <PushBanner />
         <section className="grid grid-cols-3 gap-2.5">
           <div className="rounded-xl border border-border bg-card p-3">
             <p className="text-xs text-muted-foreground">Soo galay</p>
@@ -216,7 +220,8 @@ function AssignedBranchView({ ctx, branch, onSignOut }: BranchViewProps & { bran
 
         <AttendanceCard branchId={branch.id} dayDeadline={branch.shift_start_time} nightDeadline={branch.night_shift_start_time} />
 
-        <Tabs defaultValue="ledger" className="space-y-5">
+        <div ref={tabsRef} className="scroll-mt-28">
+        <Tabs value={tab} onValueChange={setTab} className="space-y-5">
           <TabsList className="grid w-full grid-cols-3">
             <TabsTrigger value="ledger">Xisaabta</TabsTrigger>
             <TabsTrigger value="branches">Meheradaha</TabsTrigger>
@@ -227,7 +232,7 @@ function AssignedBranchView({ ctx, branch, onSignOut }: BranchViewProps & { bran
           </TabsList>
 
           <TabsContent value="messages">
-            <MessagesPanel messaging={messaging} />
+            <MessagesPanel messaging={messaging} openThread={openThread} />
           </TabsContent>
 
           <TabsContent value="branches">
@@ -338,6 +343,7 @@ function AssignedBranchView({ ctx, branch, onSignOut }: BranchViewProps & { bran
         </section>
           </TabsContent>
         </Tabs>
+        </div>
       </main>
     </div>
   );

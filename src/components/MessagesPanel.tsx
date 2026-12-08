@@ -37,6 +37,8 @@ import { BranchBadge } from "./BranchBadge";
 
 interface MessagesPanelProps {
   messaging: Messaging;
+  /** Set when a tapped phone notification asks for one conversation. */
+  openThread?: { key: string; nonce: number } | null;
 }
 
 type ThreadItem = { key: string; title: string; hint: string; readOnly: boolean; branchNumber: number | null };
@@ -53,9 +55,13 @@ export function UnreadBadge({ count }: { count: number }) {
   );
 }
 
-export function MessagesPanel({ messaging }: MessagesPanelProps) {
+export function MessagesPanel({ messaging, openThread }: MessagesPanelProps) {
   const { isAdmin, viewerBranchId, branches, messages, isLoading, unreadByThread, markThreadRead } = messaging;
   const [selected, setSelected] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (openThread) setSelected(openThread.key);
+  }, [openThread]);
 
   const byThread = useMemo(() => {
     const map = new Map<string, MessageRow[]>();

@@ -17,6 +17,8 @@ import { MessagesPanel, UnreadBadge } from "./MessagesPanel";
 import { BranchBadge } from "./BranchBadge";
 import { branchColor } from "@/lib/branch-colors";
 import { useMessaging } from "@/hooks/useMessaging";
+import { useMessagesDeepLink } from "@/hooks/useMessagesDeepLink";
+import { PushBanner } from "./PushBanner";
 
 interface AdminViewProps {
   ctx: UserContextDto;
@@ -27,6 +29,7 @@ export function AdminView({ ctx, onSignOut }: AdminViewProps) {
   const queryClient = useQueryClient();
   const [selectedBranchId, setSelectedBranchId] = useState<string>("all");
   const messaging = useMessaging(ctx);
+  const { tab, setTab, openThread, tabsRef } = useMessagesDeepLink("ledger");
 
   const { data: entries = [], isLoading } = useQuery({
     queryKey: ["admin-all-entries"],
@@ -107,6 +110,7 @@ export function AdminView({ ctx, onSignOut }: AdminViewProps) {
       </header>
 
       <main className="mx-auto max-w-5xl space-y-6 px-4 pt-5">
+        <PushBanner />
         <section className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div className="rounded-xl border border-border bg-card p-4">
             <p className="text-xs font-medium text-muted-foreground">Wadarta Soo Gashay ({ctx.branches.length} Meheradood)</p>
@@ -128,7 +132,8 @@ export function AdminView({ ctx, onSignOut }: AdminViewProps) {
           </div>
         </section>
 
-        <Tabs defaultValue="ledger" className="space-y-5">
+        <div ref={tabsRef} className="scroll-mt-28">
+        <Tabs value={tab} onValueChange={setTab} className="space-y-5">
           <TabsList className="grid h-auto w-full grid-cols-2 gap-1 sm:grid-cols-5">
             <TabsTrigger value="ledger">Xisaabaadka</TabsTrigger>
             <TabsTrigger value="attendance">Xaadiriska</TabsTrigger>
@@ -234,9 +239,10 @@ export function AdminView({ ctx, onSignOut }: AdminViewProps) {
           </TabsContent>
 
           <TabsContent value="messages">
-            <MessagesPanel messaging={messaging} />
+            <MessagesPanel messaging={messaging} openThread={openThread} />
           </TabsContent>
         </Tabs>
+        </div>
       </main>
     </div>
   );

@@ -11,6 +11,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { displayLogin } from "@/lib/account-rules";
 import { BranchWelcome } from "@/components/BranchWelcome";
+import { removePushSubscription } from "@/lib/push.functions";
+import { currentPushEndpoint } from "@/lib/push-client";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -27,7 +29,18 @@ export const Route = createFileRoute("/")({
 });
 
 function SuldaanSmartHome() {
-  const { user, loading: authLoading, signOut, sessionId } = useAuth();
+  const { user, loading: authLoading, signOut: authSignOut, sessionId } = useAuth();
+  const removePush = useServerFn(removePushSubscription);
+  // A signed-out phone must stop receiving that account's notifications.
+  const signOut = async () => {
+    try {
+      const endpoint = await currentPushEndpoint();
+      if (endpoint) await removePush({ data: { endpoint } });
+    } catch {
+      // Signing out must not depend on the notification cleanup.
+    }
+    await authSignOut();
+  };
   const getContextFn = useServerFn(getMyContext);
 
   const { data: ctx, isLoading: ctxLoading, refetch } = useQuery({

@@ -205,6 +205,8 @@ export const createAccountingEntry = createServerFn({ method: "POST" })
     }
 
     // The database trigger on accounting_entries alerts the Admin through built-in messaging.
+    const { dispatchPendingPushes } = await import("./push.server");
+    await dispatchPendingPushes().catch((pushError: unknown) => console.error("[push] dispatch failed:", pushError));
     return { entry };
   });
 

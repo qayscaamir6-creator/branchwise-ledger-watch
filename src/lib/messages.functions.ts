@@ -69,6 +69,8 @@ export const sendInternalMessage = createServerFn({ method: "POST" })
       console.error("Failed to save internal message:", error);
       throw new Error("Dirista fariinta way fashilantay. Mar kale isku day.");
     }
+    const { dispatchPendingPushes } = await import("./push.server");
+    await dispatchPendingPushes().catch((pushError: unknown) => console.error("[push] dispatch failed:", pushError));
     return { message: row };
   });
 

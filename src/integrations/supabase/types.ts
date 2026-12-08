@@ -394,6 +394,53 @@ export type Database = {
           },
         ]
       }
+      push_dispatches: {
+        Row: {
+          claimed_at: string
+          message_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          claimed_at?: string
+          message_id: string
+        }
+        Update: {
+          claimed_at?: string
+          message_id?: string
+        }
+        Relationships: []
+      }
+      push_subscriptions: {
+        Row: {
+          auth: string
+          created_at: string
+          endpoint: string
+          id: string
+          p256dh: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          auth: string
+          created_at?: string
+          endpoint: string
+          id?: string
+          p256dh: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          auth?: string
+          created_at?: string
+          endpoint?: string
+          id?: string
+          p256dh?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       staff_members: {
         Row: {
           active: boolean
@@ -562,6 +609,33 @@ export type Database = {
           late_minutes: number
           work_date: string
         }[]
+      }
+      claim_pending_push_messages: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          admin_read_at: string | null
+          admin_voice_played_at: string | null
+          attachment_name: string | null
+          attachment_path: string | null
+          body: string
+          created_at: string
+          entry_id: string | null
+          id: string
+          is_broadcast: boolean
+          kind: string
+          recipient_branch_id: string | null
+          sender_branch_id: string | null
+          sender_label: string | null
+          sender_user_id: string
+          voice_note_duration_sec: number | null
+          voice_note_path: string | null
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "internal_messages"
+          isOneToOne: false
+          isSetofReturn: true
+        }
       }
       has_role: {
         Args: {

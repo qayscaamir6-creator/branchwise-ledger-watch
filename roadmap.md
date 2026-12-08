@@ -25,3 +25,6 @@
 ## Second Admin / Maamulaha Shaqada (requested 8 Dec 2026)
 - [x] Second Admin account (username + password, no email) created by the Main Admin in Akoonnada; Main Admin protected; action log (Diiwaanka Falalka) and message tags per Admin
 - [x] Second Admin shown as 'MAAMULAHA SHAQADA & SHAQAALAHA' with golden 'Maamulaha Shaqada' badge; tags read 'Maamulaha Shaqada'; Admins can edit branch transactions
+## Phone push notifications (requested 8 Dec 2026)
+- [x] Push for broadcast messages, direct messages and the low-balance alarm; 'Daar Ogeysiisyada' banner; tapping opens the conversation
+- [ ] Confirm delivery on a real phone — waits on the owner publishing and tapping 'Oggolow' on a phone

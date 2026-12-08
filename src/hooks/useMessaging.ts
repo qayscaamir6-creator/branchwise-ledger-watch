@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import type { UserContextDto } from "@/lib/accounting.functions";
 import { playMessageChime } from "@/lib/chime";
 import { BALANCE_LOW_KIND, countUnread, isSystemAlert, messagePreview, shouldAlertViewer, threadKeyFor, type MessageReadRow, type MessageRow } from "@/lib/messages";
+import { PUSH_KINDS } from "@/lib/push";
+import { dispatchPushes } from "@/lib/push.functions";
 import { playSirenBurst } from "@/lib/siren";
 
 const ADMIN_ALARM_MS = 60_000;
@@ -31,6 +34,9 @@ export function useMessaging(ctx: UserContextDto) {
   );
   const nameOfRef = useRef(nameOf);
   nameOfRef.current = nameOf;
+  const dispatchPushesFn = useServerFn(dispatchPushes);
+  const dispatchRef = useRef(dispatchPushesFn);
+  dispatchRef.current = dispatchPushesFn;
 
   const { data: messages = [], isLoading } = useQuery({
     queryKey: ["internal-messages", ctx.userId],
@@ -99,6 +105,8 @@ export function useMessaging(ctx: UserContextDto) {
           const row = payload.new as MessageRow;
           refresh();
           refreshAudit();
+          // Alerts written by database triggers have no server function behind them, so a live device asks for their phone notifications; the server sends each once.
+          if (PUSH_KINDS.includes(row.kind)) void dispatchRef.current().catch(() => undefined);
           if (row.kind === "transaction") refreshLedgers();
           if (isSystemAlert(row)) {
             void queryClient.invalidateQueries({ queryKey: ["my-context"] });
