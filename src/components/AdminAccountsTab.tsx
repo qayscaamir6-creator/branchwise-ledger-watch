@@ -1,11 +1,12 @@
 import { useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { KeyRound, Trash2, UserPlus } from "lucide-react";
+import { KeyRound, ShieldCheck, Trash2, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import {
   adminAssignBranch,
   adminCreateBranchAccount,
+  adminCreateCoAdmin,
   adminDeleteEmployeeAccount,
   adminListUsers,
   adminRenameBranch,
@@ -19,6 +20,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { adminLabelForRoles, canEditAccount, MAIN_ADMIN_ROLE, normalizeLoginUsername, validateCoAdminUsername } from "@/lib/account-rules";
 import { canDeleteAccount, displayLogin, usernameFromBranchName, validateBranchName, validateBranchUsername, validateNewPassword } from "@/lib/account-rules";
 
 type AccountSelection = { user_id: string; email: string; full_name: string };
@@ -35,6 +37,11 @@ export function AdminAccountsTab({ ctx }: AdminAccountsTabProps) {
   const renameBranchFn = useServerFn(adminRenameBranch);
   const updatePasswordFn = useServerFn(adminUpdateUserPassword);
   const deleteAccountFn = useServerFn(adminDeleteEmployeeAccount);
+  const createCoAdminFn = useServerFn(adminCreateCoAdmin);
+  const [coName, setCoName] = useState("");
+  const [coUsername, setCoUsername] = useState("");
+  const [coPassword, setCoPassword] = useState("");
+  const [creatingCo, setCreatingCo] = useState(false);
 
   const [fullName, setFullName] = useState("");
   const [password, setPassword] = useState("");
@@ -72,6 +79,29 @@ export function AdminAccountsTab({ ctx }: AdminAccountsTabProps) {
       toast.error(err instanceof Error ? err.message : "Samaynta akoonka way fashilantay.");
     } finally {
       setCreating(false);
+    }
+  };
+
+  const handleCreateCoAdmin = async (e: FormEvent) => {
+    e.preventDefault();
+    if (creatingCo) return;
+    const usernameCheck = validateCoAdminUsername(coUsername, ctx.branches.map((b) => b.name));
+    if (!usernameCheck.ok) { toast.error(usernameCheck.error); return; }
+    const passwordCheck = validateNewPassword(coPassword);
+    if (!passwordCheck.ok) { toast.error(passwordCheck.error); return; }
+    setCreatingCo(true);
+    try {
+      const created = await createCoAdminFn({ data: { username: coUsername, fullName: coName, password: coPassword } });
+      toast.success(`Maamulaha Shaqada waa la sameeyay. Username-ka gelitaanka: ${created.username}`);
+      setCoName("");
+      setCoUsername("");
+      setCoPassword("");
+      await queryClient.invalidateQueries({ queryKey: ["admin-users"] });
+      await queryClient.invalidateQueries({ queryKey: ["audit-log"] });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Samaynta Maamulaha Shaqada way fashilantay.");
+    } finally {
+      setCreatingCo(false);
     }
   };
 
@@ -151,7 +181,8 @@ export function AdminAccountsTab({ ctx }: AdminAccountsTabProps) {
       await deleteAccountFn({ data: { targetUserId: deleteAccount.user_id } });
       setDeleteAccount(null);
       await queryClient.invalidateQueries({ queryKey: ["admin-users"] });
-      toast.success("Akoonka shaqaalaha waa la tirtiray.");
+      await queryClient.invalidateQueries({ queryKey: ["audit-log"] });
+      toast.success("Akoonka waa la tirtiray.");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Tirtirista akoonka way fashilantay.");
     } finally { setDeleting(false); }
@@ -201,6 +232,45 @@ export function AdminAccountsTab({ ctx }: AdminAccountsTabProps) {
         </CardContent>
       </Card>
 
+      {ctx.isMainAdmin && (
+        <Card className="border-gold shadow-xs">
+          <CardHeader className="pb-3">
+            <CardTitle className="flex items-center gap-2 text-base">
+              <ShieldCheck className="h-4 w-4 shrink-0 text-primary" />
+              Samee Maamulaha Shaqada &amp; Shaqaalaha (Admin Labaad)
+            </CardTitle>
+            <p className="text-xs text-muted-foreground">
+              Maamulaha Shaqada wuxuu maamulaa shaqaalaha iyo Xaadiriska (cafinta ganaaxa $3), wuxuu saxaa xisaabaadka meheradaha, wuxuu diraa Fariimaha iyo codadka, wuxuuna damin karaa qaylada. Ma beddeli karo, mana tirtiri karo akoonka Admin Guud.
+            </p>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleCreateCoAdmin} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="coName">Magaca Maamulaha Shaqada</Label>
+                <Input id="coName" value={coName} onChange={(e) => setCoName(e.target.value)} placeholder="Tusaale: Axmed Cali" minLength={2} maxLength={80} required />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="coUsername">Username-ka gelitaanka</Label>
+                <Input id="coUsername" value={coUsername} onChange={(e) => setCoUsername(e.target.value)} placeholder="Tusaale: admin2" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={40} required />
+                {coUsername.trim() !== "" && (
+                  <p className="text-xs text-muted-foreground">Wuxuu ku gelayaa: <span className="font-semibold text-foreground">{normalizeLoginUsername(coUsername) || "—"}</span></p>
+                )}
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="coPass">Erayga sirta ah</Label>
+                <Input id="coPass" type="password" autoComplete="new-password" value={coPassword} onChange={(e) => setCoPassword(e.target.value)} placeholder="Ugu yaraan 6 xaraf" minLength={6} maxLength={72} required />
+              </div>
+              <div className="sm:col-span-2">
+                <Button type="submit" disabled={creatingCo} className="w-full gap-2 sm:w-auto">
+                  <ShieldCheck className="h-4 w-4" />
+                  {creatingCo ? "Waa la samaynayaa..." : "Samee Maamulaha Shaqada"}
+                </Button>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
+      )}
+
       <section className="space-y-3">
         <h2 className="text-base font-semibold">Akoonnada Diiwaangashan</h2>
         {isLoading ? (
@@ -212,11 +282,15 @@ export function AdminAccountsTab({ ctx }: AdminAccountsTabProps) {
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium text-foreground">{u.full_name || displayLogin(u.email)}</p>
                   <p className="truncate text-xs text-muted-foreground">
-                    {u.roles.includes("admin") ? `${displayLogin(u.email)} • Admin (username: admin)` : `Username: ${displayLogin(u.email)}`}
+                    {u.roles.includes(MAIN_ADMIN_ROLE)
+                      ? `${displayLogin(u.email)} • Admin Guud (username: admin)`
+                      : adminLabelForRoles(u.roles)
+                        ? `Maamulaha Shaqada • Username: ${displayLogin(u.email)}`
+                        : `Username: ${displayLogin(u.email)}`}
                   </p>
                 </div>
                 <div className="flex shrink-0 flex-wrap items-center gap-2">
-                {!u.roles.includes("admin") && (
+                {adminLabelForRoles(u.roles) === null && (
                   <Select value={u.branch_id ?? "none"} onValueChange={(val) => handleAssign(u.user_id, val)}>
                     <SelectTrigger className="w-full sm:w-44"><SelectValue /></SelectTrigger>
                     <SelectContent>
@@ -227,10 +301,12 @@ export function AdminAccountsTab({ ctx }: AdminAccountsTabProps) {
                     </SelectContent>
                   </Select>
                 )}
+                {canEditAccount({ actorUserId: ctx.userId, targetUserId: u.user_id, targetRoles: u.roles, actorIsMainAdmin: ctx.isMainAdmin }).allowed && (
                 <Button type="button" variant="outline" size="icon" title="Beddel erayga sirta ah" aria-label={`Beddel erayga sirta ah: ${displayLogin(u.email)}`} onClick={() => { setNewPassword(""); setConfirmPassword(""); setPasswordAccount(u); }}>
                   <KeyRound className="h-4 w-4" />
                 </Button>
-                {canDeleteAccount({ actorUserId: ctx.userId, targetUserId: u.user_id, targetRoles: u.roles }).allowed && (
+                )}
+                {canDeleteAccount({ actorUserId: ctx.userId, targetUserId: u.user_id, targetRoles: u.roles, actorIsMainAdmin: ctx.isMainAdmin }).allowed && (
                   <Button type="button" variant="outline" size="icon" className="text-destructive hover:text-destructive" title="Tirtir akoonka" aria-label={`Tirtir akoonka: ${displayLogin(u.email)}`} onClick={() => setDeleteAccount(u)}>
                     <Trash2 className="h-4 w-4" />
                   </Button>
@@ -319,9 +395,9 @@ export function AdminAccountsTab({ ctx }: AdminAccountsTabProps) {
       <AlertDialog open={deleteAccount !== null} onOpenChange={(open) => { if (!open && !deleting) setDeleteAccount(null); }}>
         <AlertDialogContent className="max-h-[90dvh] w-[calc(100%-2rem)] overflow-y-auto rounded-lg">
           <AlertDialogHeader>
-            <AlertDialogTitle>Tirtir akoonka shaqaalaha?</AlertDialogTitle>
+            <AlertDialogTitle>Tirtir akoonkan?</AlertDialogTitle>
             <AlertDialogDescription className="break-words">
-              {deleteAccount?.full_name || (deleteAccount ? displayLogin(deleteAccount.email) : "")}: Akoonkan mar dambe ma geli karo abka. Xisaabaadkii hore ee meheraddu way sii jirayaan. Tirtiristan lama soo celin karo.
+              {deleteAccount?.full_name || (deleteAccount ? displayLogin(deleteAccount.email) : "")}: Akoonkan mar dambe ma geli karo abka. Xisaabaadkii iyo diiwaannadii hore way sii jirayaan. Tirtiristan lama soo celin karo.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter className="gap-2">

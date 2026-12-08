@@ -164,7 +164,7 @@ function ThreadView({
   messaging: Messaging;
   onBack: (() => void) | null;
 }) {
-  const { isAdmin, viewerBranchId, nameOf, readReceipts, receiptsLoaded, branches } = messaging;
+  const { isAdmin, userId, viewerBranchId, nameOf, readReceipts, receiptsLoaded, branches } = messaging;
   const queryClient = useQueryClient();
   const sendFn = useServerFn(sendInternalMessage);
   const [body, setBody] = useState("");
@@ -311,13 +311,22 @@ function ThreadView({
             const isTransaction = message.kind === "transaction" || message.kind === "attendance_late" || isSystem;
             // What the Admin wrote is always navy, on the Admin's screen and on the branch's.
             const navy = tracksReadReceipts(message);
-            const label = isSystem
+            const baseLabel = isSystem
               ? "Ogeysiis toos ah"
               : thread.readOnly
               ? `${nameOf(message.sender_branch_id)} → ${nameOf(message.recipient_branch_id)}`
               : incoming
                 ? nameOf(message.sender_branch_id)
                 : "Adiga";
+            // Which Admin wrote it (Admin Guud / Maamulaha Shaqada) comes from the database, not from the viewer.
+            const adminTag = isSystem ? null : (message.sender_label ?? null);
+            const label = !adminTag
+              ? baseLabel
+              : navy
+                ? isAdmin && message.sender_user_id === userId
+                  ? `Adiga • ${adminTag}`
+                  : adminTag
+                : `${baseLabel} • ${adminTag}`;
             return (
               <div key={message.id} className={`flex flex-col ${incoming ? "items-start" : "items-end"}`}>
                 <div

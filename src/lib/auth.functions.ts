@@ -11,7 +11,7 @@ type SignInResult = { ok: true; accessToken: string; refreshToken: string } | { 
 
 /**
  * Username sign-in. The username is tried as <username>@suldaan.local, then against the accounts
- * the name stands for: "admin" means the Admin account(s), a branch name means the accounts assigned
+ * the name stands for: "admin" means the Main Admin account (a Second Admin signs in with its own username), a branch name means the accounts assigned
  * to that branch. Emails never leave the server; only a correct password returns a session.
  */
 export const signInWithUsername = createServerFn({ method: "POST" })
@@ -36,7 +36,7 @@ export const signInWithUsername = createServerFn({ method: "POST" })
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       let userIds: string[] = [];
       if (username === ADMIN_USERNAME) {
-        const { data: admins } = await supabaseAdmin.from("user_roles").select("user_id").eq("role", "admin").limit(MAX_CANDIDATES);
+        const { data: admins } = await supabaseAdmin.from("user_roles").select("user_id").eq("role", "main_admin").limit(MAX_CANDIDATES);
         userIds = (admins ?? []).map((r) => r.user_id);
       } else {
         const { data: branches } = await supabaseAdmin.from("branches").select("id, name");

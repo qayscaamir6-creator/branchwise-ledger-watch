@@ -24,16 +24,48 @@ export function validateBranchName(name: string): { ok: true; value: string } | 
   return { ok: true, value: trimmed };
 }
 
-export function canDeleteAccount(params: {
+export const MAIN_ADMIN_ROLE = "main_admin";
+export const MAIN_ADMIN_LABEL = "Admin Guud";
+export const CO_ADMIN_LABEL = "Maamulaha Shaqada";
+
+/** The Main Admin holds main_admin on top of admin; an admin without it is a Second Admin. */
+export function adminLabelForRoles(roles: readonly string[]): string | null {
+  if (roles.includes(MAIN_ADMIN_ROLE)) return MAIN_ADMIN_LABEL;
+  if (roles.includes("admin")) return CO_ADMIN_LABEL;
+  return null;
+}
+
+type AccountAction = {
   actorUserId: string;
   targetUserId: string;
   targetRoles: readonly string[];
-}): { allowed: true } | { allowed: false; reason: string } {
+  /** Left out means the actor is not the Main Admin. */
+  actorIsMainAdmin?: boolean;
+};
+
+/** Nobody deletes themselves or the Main Admin; only the Main Admin deletes a Second Admin. */
+export function canDeleteAccount(params: AccountAction): { allowed: true } | { allowed: false; reason: string } {
   if (params.actorUserId === params.targetUserId) {
     return { allowed: false, reason: "Ma tirtiri kartid akoonkaaga Admin." };
   }
-  if (params.targetRoles.includes("admin")) {
-    return { allowed: false, reason: "Ma tirtiri kartid akoon leh doorka Admin." };
+  if (params.targetRoles.includes(MAIN_ADMIN_ROLE)) {
+    return { allowed: false, reason: "Akoonka Admin Guud lama tirtiri karo." };
+  }
+  if (params.targetRoles.includes("admin") && params.actorIsMainAdmin !== true) {
+    return { allowed: false, reason: "Admin Guud oo keliya ayaa tirtiri kara akoon Admin ah." };
+  }
+  return { allowed: true };
+}
+
+/** Password and other changes: an Admin account is changed only by itself or by the Main Admin. */
+export function canEditAccount(params: AccountAction): { allowed: true } | { allowed: false; reason: string } {
+  const targetIsAdmin = params.targetRoles.includes("admin") || params.targetRoles.includes(MAIN_ADMIN_ROLE);
+  if (!targetIsAdmin || params.actorUserId === params.targetUserId) return { allowed: true };
+  if (params.targetRoles.includes(MAIN_ADMIN_ROLE)) {
+    return { allowed: false, reason: "Akoonka Admin Guud waxaa beddeli kara isaga oo keliya." };
+  }
+  if (params.actorIsMainAdmin !== true) {
+    return { allowed: false, reason: "Admin Guud oo keliya ayaa beddeli kara akoon Admin ah." };
   }
   return { allowed: true };
 }
@@ -80,6 +112,27 @@ export function validateBranchUsername(
   }
   if (otherBranchNames.some((name) => usernameFromBranchName(name) === username)) {
     return { ok: false, error: "Meherad kale ayaa leh username-kan; dooro magac ka duwan." };
+  }
+  return { ok: true, username };
+}
+
+/** A Second Admin's username must be usable and must not be "admin" or any branch's username. */
+export function validateCoAdminUsername(
+  input: string,
+  branchNames: readonly string[],
+): { ok: true; username: string } | { ok: false; error: string } {
+  const username = normalizeLoginUsername(input);
+  if (username.length < 3) {
+    return { ok: false, error: "Username-ku waa inuu leeyahay ugu yaraan 3 xaraf ama tiro." };
+  }
+  if (username.length > 30) {
+    return { ok: false, error: "Username-ku aad buu u dheer yahay (ugu badnaan 30 xaraf)." };
+  }
+  if (username === ADMIN_USERNAME) {
+    return { ok: false, error: "Magaca 'admin' waxaa leh Admin Guud; dooro magac kale (tusaale: admin2)." };
+  }
+  if (branchNames.some((name) => usernameFromBranchName(name) === username)) {
+    return { ok: false, error: "Meherad ayaa leh username-kan; dooro magac ka duwan." };
   }
   return { ok: true, username };
 }

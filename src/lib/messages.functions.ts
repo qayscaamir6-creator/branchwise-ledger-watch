@@ -4,7 +4,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { MAX_MESSAGE_LENGTH, MAX_VOICE_SECONDS, MESSAGE_VOICE_FOLDER, receiptFolder, validateOutgoingMessage } from "./messages";
 
 const MESSAGE_COLUMNS =
-  "id, kind, sender_user_id, sender_branch_id, recipient_branch_id, is_broadcast, body, attachment_path, attachment_name, entry_id, created_at, voice_note_path, voice_note_duration_sec";
+  "id, kind, sender_user_id, sender_branch_id, recipient_branch_id, is_broadcast, body, attachment_path, attachment_name, entry_id, created_at, voice_note_path, voice_note_duration_sec, sender_label";
 
 export const sendInternalMessage = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

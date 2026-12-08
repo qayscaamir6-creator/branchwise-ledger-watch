@@ -1,17 +1,18 @@
 import { StopAlarmBar } from "@/components/AlarmControls";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { LogOut, Trash2 } from "lucide-react";
+import { LogOut } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import suldaanLogo from "@/assets/suldaan-smart-logo.jpg.asset.json";
 import type { UserContextDto } from "@/lib/accounting.functions";
-import { balanceStatus, computeTotals, formatEntryDate, formatMoney } from "@/lib/format";
+import { balanceStatus, computeTotals, formatMoney } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { VoiceNotePlayer } from "./VoiceNotePlayer";
+import { BranchEntryRow } from "./BranchEntryRow";
 import { AdminAccountsTab } from "./AdminAccountsTab";
 import { AdminAttendanceTab } from "./AdminAttendanceTab";
+import { AdminAuditTab } from "./AdminAuditTab";
 import { MessagesPanel, UnreadBadge } from "./MessagesPanel";
 import { BranchBadge } from "./BranchBadge";
 import { branchColor } from "@/lib/branch-colors";
@@ -69,6 +70,7 @@ export function AdminView({ ctx, onSignOut }: AdminViewProps) {
     }
     toast.success("Xisaabta waa la tirtiray.");
     await queryClient.invalidateQueries({ queryKey: ["admin-all-entries"] });
+    await queryClient.invalidateQueries({ queryKey: ["audit-log"] });
   };
 
   return (
@@ -82,8 +84,16 @@ export function AdminView({ ctx, onSignOut }: AdminViewProps) {
               className="h-12 w-12 shrink-0 rounded-xl border border-border object-cover sm:h-14 sm:w-14"
             />
             <div className="min-w-0">
-              <h1 className="text-xl font-extrabold uppercase tracking-tight text-primary sm:text-2xl">SULDAAN SMART • ADMIN</h1>
+              <h1 className={`font-extrabold uppercase leading-tight tracking-tight text-primary sm:text-2xl ${ctx.isMainAdmin ? "text-xl" : "text-base"}`}>
+                {ctx.isMainAdmin ? "SULDAAN SMART • ADMIN" : "SULDAAN SMART • MAAMULAHA SHAQADA & SHAQAALAHA"}
+              </h1>
               <p className="text-[11px] font-semibold uppercase leading-tight tracking-wide text-muted-foreground sm:text-xs">XISAABAADKA SHIRKADDA SULDAAN ONLINE BUSINESS</p>
+              {ctx.adminLabel && (
+                <p className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[11px] font-semibold text-foreground" data-testid="admin-label">
+                  <span className={`whitespace-nowrap rounded-md px-2 py-0.5 ${ctx.isMainAdmin ? "bg-navy text-navy-foreground" : "border border-gold bg-gold-soft text-xs font-bold text-gold-foreground shadow-xs"}`}>{ctx.isMainAdmin ? ctx.adminLabel : `⭐ ${ctx.adminLabel}`}</span>
+                  {ctx.fullName ? <span className="min-w-0 truncate text-muted-foreground">{ctx.fullName}</span> : null}
+                </p>
+              )}
             </div>
           </div>
           <Button variant="ghost" size="sm" onClick={onSignOut} className="gap-1.5 text-muted-foreground">
@@ -119,7 +129,7 @@ export function AdminView({ ctx, onSignOut }: AdminViewProps) {
         </section>
 
         <Tabs defaultValue="ledger" className="space-y-5">
-          <TabsList className="grid h-auto w-full grid-cols-2 gap-1 sm:grid-cols-4">
+          <TabsList className="grid h-auto w-full grid-cols-2 gap-1 sm:grid-cols-5">
             <TabsTrigger value="ledger">Xisaabaadka</TabsTrigger>
             <TabsTrigger value="attendance">Xaadiriska</TabsTrigger>
             <TabsTrigger value="accounts">Akoonnada</TabsTrigger>
@@ -127,6 +137,7 @@ export function AdminView({ ctx, onSignOut }: AdminViewProps) {
               Fariimaha
               <UnreadBadge count={messaging.unreadTotal} />
             </TabsTrigger>
+            <TabsTrigger value="audit" className="col-span-2 sm:col-span-1">Diiwaanka Falalka</TabsTrigger>
           </TabsList>
 
           <TabsContent value="ledger" className="space-y-5">
@@ -196,45 +207,15 @@ export function AdminView({ ctx, onSignOut }: AdminViewProps) {
                 </div>
               ) : (
                 <div className="space-y-2.5">
-                  {visibleEntries.map((entry) => {
-                    const bName = branchMap.get(entry.branch_id)?.name ?? "Meherad";
-                    const inc = Number(entry.income);
-                    const exp = Number(entry.expense);
-                    return (
-                      <div key={entry.id} className="rounded-xl border border-border bg-card p-3.5">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex items-center gap-2">
-                            <span className="rounded-md bg-accent px-2 py-0.5 text-xs font-semibold text-accent-foreground">
-                              {bName}
-                            </span>
-                            <span className="text-xs text-muted-foreground">{formatEntryDate(entry.entry_date)}</span>
-                          </div>
-                          <div className="flex items-center gap-3">
-                            <span className="text-sm font-semibold tabular-nums text-income">
-                              +{formatMoney(inc, ctx.currencyCode)}
-                            </span>
-                            <span className="text-sm font-semibold tabular-nums text-expense">
-                              -{formatMoney(exp, ctx.currencyCode)}
-                            </span>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              className="h-7 w-7 text-muted-foreground hover:text-destructive"
-                              onClick={() => handleDeleteEntry(entry.id)}
-                              aria-label="Tirtir xisaabta"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </Button>
-                          </div>
-                        </div>
-                        {entry.notes && <p className="mt-1.5 text-sm text-foreground">{entry.notes}</p>}
-                        {entry.voice_note_path && (
-                          <VoiceNotePlayer path={entry.voice_note_path} durationSec={entry.voice_note_duration_sec} />
-                        )}
-                      </div>
-                    );
-                  })}
+                  {visibleEntries.map((entry) => (
+                    <BranchEntryRow
+                      key={entry.id}
+                      entry={entry}
+                      currencyCode={ctx.currencyCode}
+                      branchName={branchMap.get(entry.branch_id)?.name ?? "Meherad"}
+                      onDelete={() => handleDeleteEntry(entry.id)}
+                    />
+                  ))}
                 </div>
               )}
             </section>
@@ -246,6 +227,10 @@ export function AdminView({ ctx, onSignOut }: AdminViewProps) {
 
           <TabsContent value="accounts">
             <AdminAccountsTab ctx={ctx} />
+          </TabsContent>
+
+          <TabsContent value="audit">
+            <AdminAuditTab />
           </TabsContent>
 
           <TabsContent value="messages">

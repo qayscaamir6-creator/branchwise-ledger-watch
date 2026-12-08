@@ -35,7 +35,7 @@ use the editor.
 - Keep currency, totals, and target arithmetic in shared browser-safe helpers so server and UI use identical calculations.
 - Use private branch-scoped voice storage and short-lived signed playback URLs to prevent cross-branch access.
 - Keep siren generation browser-only and stop audio on correction or unmount to avoid orphaned sound.
-- Account password changes and deletion require authenticated server-side admin validation; deletion must fail closed on role-read errors and never remove an admin or the caller, preserving ledger history.
+- Account password changes and deletion need server-side admin validation, failing closed on role-read errors, per account-rules.ts (canDeleteAccount, canEditAccount): never delete the caller or Main Admin; admin accounts only by the Main Admin; keep ledger history.
 - Keep account validation in browser-safe account-rules helpers so account forms and privileged actions share validation rules.
 - Built-in messaging replaces the external WhatsApp API: keep routing, unread and validation rules in browser-safe src/lib/messages.ts so UI and server agree.
 - Message rows are insert-only and only the Admin may insert them (RLS, server function and messages.ts all enforce it); ledger-entry and entry-edit alerts come from database triggers so direct writes still notify the Admin.
@@ -54,3 +54,5 @@ use the editor.
 - Alarm sound state (ringing) lives only in src/lib/siren.ts and is read through useSiren; the alarm has no mute or pre-emptive off switch, and the turn-off button (Admin view only) changes sound only, never the visual warnings.
 - Attendance rows (attendance_records, one per staff member per shift per work day in Africa/Mogadishu time) are written only by the staff_check_in / staff_check_out / set_attendance_excused database functions so times and lateness are server-decided; staff_members is Admin-managed (deactivate, never delete, to keep history); the late penalty and monthly maths live in browser-safe src/lib/attendance.ts, and attendance/staff realtime shares the useMessaging channel.
 - Attendance deadline comparisons use attendance_shift_timing in the database with exact timestamps and no grace period; isolated SQL regression cases protect deadline and overnight boundaries.
+- Main Admin = main_admin + admin roles; Second Admin = admin only, so admin policies cover both and only Main-Admin-only actions check main_admin; username "admin" resolves to main_admin only.
+- Actor tags come from the database (admin_label): admin_audit_log is written only by triggers and service-role log_admin_action, and a trigger overwrites internal_messages.sender_label, so callers cannot pick their tag.

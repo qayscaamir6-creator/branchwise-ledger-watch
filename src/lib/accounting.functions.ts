@@ -1,9 +1,16 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/integrations/supabase/types";
 import { canEditEntry, checkTargetAmount, formatMoney } from "./format";
 import {
+  adminLabelForRoles,
   canDeleteAccount,
+  canEditAccount,
+  displayLogin,
+  validateCoAdminUsername,
+  MAIN_ADMIN_ROLE,
   loginEmailFor,
   validateBranchUsername,
   MAX_BRANCH_NAME_LENGTH,
@@ -28,21 +35,71 @@ export type UserContextDto = {
   email: string;
   fullName: string;
   role: "admin" | "branch" | "unassigned";
+  /** True only for the Main Admin (Admin Guud); a Second Admin has role "admin" with this false. */
+  isMainAdmin: boolean;
+  /** "Admin Guud" or "Maamulaha Shaqada" for admins, otherwise null. */
+  adminLabel: string | null;
   branch: BranchDto | null;
   branches: BranchDto[];
   currencyCode: string;
 };
+
+type AuthedContext = { supabase: SupabaseClient<Database>; userId: string };
+
+/** Role checks run as the signed-in caller, never through the admin client. */
+async function readAdminActor(context: AuthedContext): Promise<{ isAdmin: boolean; isMainAdmin: boolean }> {
+  const [{ data: isAdmin }, { data: isMain }] = await Promise.all([
+    context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" }),
+    context.supabase.rpc("has_role", { _user_id: context.userId, _role: MAIN_ADMIN_ROLE }),
+  ]);
+  return { isAdmin: Boolean(isAdmin), isMainAdmin: Boolean(isAdmin) && Boolean(isMain) };
+}
+
+/** Fails closed: an unreadable role list stops the action. */
+async function readTargetRoles(context: AuthedContext, targetUserId: string): Promise<string[]> {
+  const { data, error } = await context.supabase.from("user_roles").select("role").eq("user_id", targetUserId);
+  if (error) throw new Error("Doorka akoonka lama xaqiijin karo. Mar kale isku day.");
+  return (data ?? []).map((r) => r.role);
+}
+
+async function describeAccount(context: AuthedContext, targetUserId: string): Promise<string> {
+  const { data } = await context.supabase
+    .from("profiles")
+    .select("email, full_name")
+    .eq("user_id", targetUserId)
+    .maybeSingle();
+  if (!data) return "Akoon";
+  const login = displayLogin(data.email);
+  return data.full_name ? `${data.full_name} (${login})` : login;
+}
+
+/** The database decides the actor's label (Admin Guud / Maamulaha Shaqada); a failed log never undoes the action. */
+async function logAdminAction(actorUserId: string, action: string, details: string): Promise<void> {
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await supabaseAdmin.rpc("log_admin_action", {
+      _actor: actorUserId,
+      _action: action,
+      _details: details,
+    });
+    if (error) console.error("Failed to write audit log:", error.message);
+  } catch (err) {
+    console.error("Failed to write audit log:", err);
+  }
+}
 
 export const getMyContext = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<UserContextDto> => {
     const { supabase, userId } = context;
 
-    const [{ data: isAdmin }, { data: isBranch }, { data: profile }] = await Promise.all([
+    const [{ data: isAdmin }, { data: isBranch }, { data: profile }, { data: isMain }] = await Promise.all([
       supabase.rpc("has_role", { _user_id: userId, _role: "admin" }),
       supabase.rpc("has_role", { _user_id: userId, _role: "branch" }),
       supabase.from("profiles").select("email, full_name, branch_id").eq("user_id", userId).maybeSingle(),
+      supabase.rpc("has_role", { _user_id: userId, _role: MAIN_ADMIN_ROLE }),
     ]);
+    const isMainAdmin = Boolean(isAdmin) && Boolean(isMain);
 
     const role: "admin" | "branch" | "unassigned" = isAdmin
       ? "admin"
@@ -82,6 +139,8 @@ export const getMyContext = createServerFn({ method: "GET" })
       email: profile?.email ?? "",
       fullName: profile?.full_name ?? "",
       role,
+      isMainAdmin,
+      adminLabel: role === "admin" ? adminLabelForRoles(isMainAdmin ? ["admin", MAIN_ADMIN_ROLE] : ["admin"]) : null,
       branch: assignedBranch,
       branches: list,
       currencyCode: settings?.currency_code ?? "USD",
@@ -310,6 +369,7 @@ export const adminCreateBranchAccount = createServerFn({ method: "POST" })
       .upsert({ user_id: newUserId, role: "branch" }, { onConflict: "user_id,role" });
 
     if (roleErr) throw new Error(roleErr.message);
+    await logAdminAction(context.userId, "Akoon meherad la sameeyay", `${branch.name} — ${data.fullName} (${usernameCheck.username})`);
     return { ok: true, userId: newUserId, username: usernameCheck.username };
   });
 
@@ -357,6 +417,12 @@ export const adminAssignBranch = createServerFn({ method: "POST" })
     });
     if (!isAdmin) throw new Error("Kaliya Admin ayaa meherad u xiri kara akoon.");
 
+    const targetRoles = await readTargetRoles(context, data.targetUserId);
+    if (adminLabelForRoles(targetRoles) !== null) {
+      throw new Error("Akoon Admin ah laguma xiri karo meherad.");
+    }
+    const account = await describeAccount(context, data.targetUserId);
+
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     await supabaseAdmin
       .from("profiles")
@@ -374,6 +440,7 @@ export const adminAssignBranch = createServerFn({ method: "POST" })
         .eq("user_id", data.targetUserId)
         .eq("role", "branch");
     }
+    await logAdminAction(context.userId, "Meheradda akoonka la beddelay", account);
     return { ok: true };
   });
 
@@ -388,11 +455,18 @@ export const adminUpdateUserPassword = createServerFn({ method: "POST" })
       .parse(data),
   )
   .handler(async ({ data, context }) => {
-    const { data: isAdmin } = await context.supabase.rpc("has_role", {
-      _user_id: context.userId,
-      _role: "admin",
+    const actor = await readAdminActor(context);
+    if (!actor.isAdmin) throw new Error("Kaliya Admin ayaa beddeli kara erayga sirta ah.");
+
+    const targetRoles = await readTargetRoles(context, data.targetUserId);
+    const check = canEditAccount({
+      actorUserId: context.userId,
+      targetUserId: data.targetUserId,
+      targetRoles,
+      actorIsMainAdmin: actor.isMainAdmin,
     });
-    if (!isAdmin) throw new Error("Kaliya Admin ayaa beddeli kara erayga sirta ah.");
+    if (!check.allowed) throw new Error(check.reason);
+    const account = await describeAccount(context, data.targetUserId);
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { error } = await supabaseAdmin.auth.admin.updateUserById(data.targetUserId, {
@@ -402,6 +476,7 @@ export const adminUpdateUserPassword = createServerFn({ method: "POST" })
     if (error) {
       throw new Error(error.message || "Beddelista erayga sirta ah way fashilantay.");
     }
+    await logAdminAction(context.userId, "Eray sir ah la beddelay", account);
     return { ok: true };
   });
 
@@ -415,33 +490,86 @@ export const adminDeleteEmployeeAccount = createServerFn({ method: "POST" })
       .parse(data),
   )
   .handler(async ({ data, context }) => {
-    const { data: isAdmin } = await context.supabase.rpc("has_role", {
-      _user_id: context.userId,
-      _role: "admin",
-    });
-    if (!isAdmin) throw new Error("Kaliya Admin ayaa tirtiri kara akoonka shaqaalaha.");
+    const actor = await readAdminActor(context);
+    if (!actor.isAdmin) throw new Error("Kaliya Admin ayaa tirtiri kara akoonka shaqaalaha.");
 
-    const { data: targetRolesRows, error: rolesError } = await context.supabase
-      .from("user_roles")
-      .select("role")
-      .eq("user_id", data.targetUserId);
-
-    if (rolesError) throw new Error("Doorka akoonka lama xaqiijin karo. Mar kale isku day.");
-
-    const targetRoles = (targetRolesRows ?? []).map((r) => r.role);
+    const targetRoles = await readTargetRoles(context, data.targetUserId);
     const check = canDeleteAccount({
       actorUserId: context.userId,
       targetUserId: data.targetUserId,
       targetRoles,
+      actorIsMainAdmin: actor.isMainAdmin,
     });
     if (!check.allowed) {
       throw new Error(check.reason);
     }
+    const account = await describeAccount(context, data.targetUserId);
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { error } = await supabaseAdmin.auth.admin.deleteUser(data.targetUserId);
     if (error) {
       throw new Error(error.message || "Tirtirista akoonka way fashilantay.");
     }
+    await logAdminAction(
+      context.userId,
+      adminLabelForRoles(targetRoles) ? "Akoon Maamulaha Shaqada la tirtiray" : "Akoon la tirtiray",
+      account,
+    );
     return { ok: true };
+  });
+
+/** Only the Main Admin creates a Second Admin: full admin access, without the main_admin role. */
+export const adminCreateCoAdmin = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) =>
+    z
+      .object({
+        username: z.string().trim().min(1).max(60),
+        fullName: z.string().trim().min(2).max(80),
+        password: z.string().min(MIN_PASSWORD_LENGTH).max(MAX_PASSWORD_LENGTH),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data, context }) => {
+    const actor = await readAdminActor(context);
+    if (!actor.isMainAdmin) throw new Error("Admin Guud oo keliya ayaa samayn kara Maamulaha Shaqada.");
+
+    const { data: branches } = await context.supabase.from("branches").select("name");
+    const usernameCheck = validateCoAdminUsername(data.username, (branches ?? []).map((b) => b.name));
+    if (!usernameCheck.ok) throw new Error(usernameCheck.error);
+    const loginEmail = loginEmailFor(usernameCheck.username);
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: created, error: createErr } = await supabaseAdmin.auth.admin.createUser({
+      email: loginEmail,
+      password: data.password,
+      email_confirm: true,
+      user_metadata: { full_name: data.fullName },
+    });
+    if (createErr || !created.user) {
+      if (/already|registered|exists/i.test(createErr?.message ?? "")) {
+        throw new Error(`Username-ka '${usernameCheck.username}' hore ayaa loo isticmaalay; dooro mid kale.`);
+      }
+      throw new Error(createErr?.message ?? "Samaynta akoonka way fashilantay.");
+    }
+
+    const newUserId = created.user.id;
+    await supabaseAdmin.from("profiles").upsert({
+      user_id: newUserId,
+      email: loginEmail,
+      full_name: data.fullName,
+      branch_id: null,
+      updated_at: new Date().toISOString(),
+    });
+    const { error: roleErr } = await supabaseAdmin
+      .from("user_roles")
+      .upsert({ user_id: newUserId, role: "admin" }, { onConflict: "user_id,role" });
+    if (roleErr) {
+      // Without the role the account would be a dead login; remove it so the username can be reused.
+      await supabaseAdmin.auth.admin.deleteUser(newUserId);
+      throw new Error("Doorka Maamulaha Shaqada lama siin karin. Mar kale isku day.");
+    }
+
+    await logAdminAction(context.userId, "Maamulaha Shaqada la sameeyay", `${data.fullName} (${usernameCheck.username})`);
+    return { ok: true, userId: newUserId, username: usernameCheck.username };
   });

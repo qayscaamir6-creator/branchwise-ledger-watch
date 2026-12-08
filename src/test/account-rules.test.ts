@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  adminLabelForRoles,
+  canEditAccount,
+  validateCoAdminUsername,
   canDeleteAccount,
   displayLogin,
   loginEmailFor,
@@ -17,6 +20,26 @@ describe("Admin account management rules", () => {
   });
   it("never allows deleting another admin", () => {
     expect(canDeleteAccount({ actorUserId: "owner", targetUserId: "other", targetRoles: ["branch", "admin"] }).allowed).toBe(false);
+  });
+  it("tags admins as Admin Guud or Maamulaha Shaqada", () => {
+    expect(adminLabelForRoles(["admin", "main_admin"])).toBe("Admin Guud");
+    expect(adminLabelForRoles(["admin"])).toBe("Maamulaha Shaqada");
+    expect(adminLabelForRoles(["branch"])).toBeNull();
+  });
+  it("protects the Main Admin from the Second Admin", () => {
+    const main = ["admin", "main_admin"];
+    expect(canDeleteAccount({ actorUserId: "co", targetUserId: "owner", targetRoles: main }).allowed).toBe(false);
+    expect(canEditAccount({ actorUserId: "co", targetUserId: "owner", targetRoles: main }).allowed).toBe(false);
+    expect(canEditAccount({ actorUserId: "owner", targetUserId: "owner", targetRoles: main, actorIsMainAdmin: true }).allowed).toBe(true);
+    expect(canDeleteAccount({ actorUserId: "owner", targetUserId: "co", targetRoles: ["admin"], actorIsMainAdmin: true }).allowed).toBe(true);
+    expect(canEditAccount({ actorUserId: "co", targetUserId: "employee", targetRoles: ["branch"] }).allowed).toBe(true);
+    expect(canEditAccount({ actorUserId: "co", targetUserId: "co2", targetRoles: ["admin"] }).allowed).toBe(false);
+  });
+  it("a Second Admin username cannot be 'admin' or a branch's username", () => {
+    expect(validateCoAdminUsername("Admin 2", ["Buundo"])).toEqual({ ok: true, username: "admin2" });
+    expect(validateCoAdminUsername("ADMIN", []).ok).toBe(false);
+    expect(validateCoAdminUsername("buundo", ["Buundo"]).ok).toBe(false);
+    expect(validateCoAdminUsername("a", []).ok).toBe(false);
   });
   it("accepts passwords between 6 and 72 characters without trimming", () => {
     expect(validateNewPassword("12345").ok).toBe(false);

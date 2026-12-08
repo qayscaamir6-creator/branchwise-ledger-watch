@@ -22,3 +22,6 @@
 - [x] Add and verify a celebratory branch welcome once per login, with logo, Somali greeting, and Bilaab Shaqada dismissal (phone/desktop, reload, and second password login).
 - [x] Xaadiriska (revised 8 Dec): Admin-managed staff list per branch/shift, day (11:00) and night (23:00) deadlines editable by Admin, 'Iska Xaadiiri' check-in on the shared branch phone with server time, 'Daahay ⏰' + $3 penalty, Admin tab with staff management, daily live log, monthly per-staff summary and waive.
 - [x] Verify official attendance deadlines with no grace period, shared-phone check-in, monthly penalties, waivers and Admin shift editing.
+## Second Admin / Maamulaha Shaqada (requested 8 Dec 2026)
+- [x] Second Admin account (username + password, no email) created by the Main Admin in Akoonnada; Main Admin protected; action log (Diiwaanka Falalka) and message tags per Admin
+- [x] Second Admin shown as 'MAAMULAHA SHAQADA & SHAQAALAHA' with golden 'Maamulaha Shaqada' badge; tags read 'Maamulaha Shaqada'; Admins can edit branch transactions

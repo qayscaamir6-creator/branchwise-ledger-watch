@@ -65,6 +65,37 @@ export type Database = {
           },
         ]
       }
+      admin_audit_log: {
+        Row: {
+          action: string
+          actor_label: string
+          actor_name: string
+          actor_user_id: string
+          created_at: string
+          details: string
+          id: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          actor_label: string
+          actor_name?: string
+          actor_user_id: string
+          created_at?: string
+          details?: string
+          id?: string
+        }
+        Update: {
+          action?: string
+          actor_label?: string
+          actor_name?: string
+          actor_user_id?: string
+          created_at?: string
+          details?: string
+          id?: string
+        }
+        Relationships: []
+      }
       app_settings: {
         Row: {
           admin_whatsapp_phone: string
@@ -200,6 +231,7 @@ export type Database = {
           kind: string
           recipient_branch_id: string | null
           sender_branch_id: string | null
+          sender_label: string | null
           sender_user_id: string
           voice_note_duration_sec: number | null
           voice_note_path: string | null
@@ -216,6 +248,7 @@ export type Database = {
           kind?: string
           recipient_branch_id?: string | null
           sender_branch_id?: string | null
+          sender_label?: string | null
           sender_user_id: string
           voice_note_duration_sec?: number | null
           voice_note_path?: string | null
@@ -231,6 +264,7 @@ export type Database = {
           kind?: string
           recipient_branch_id?: string | null
           sender_branch_id?: string | null
+          sender_label?: string | null
           sender_user_id?: string
           voice_note_duration_sec?: number | null
           voice_note_path?: string | null
@@ -514,6 +548,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      admin_label: { Args: { _user_id: string }; Returns: string }
       attendance_shift_timing: {
         Args: { _deadline: string; _shift: string; _timestamp: string }
         Returns: {
@@ -533,6 +568,10 @@ export type Database = {
       is_branch_member: {
         Args: { _branch_id: string; _user_id: string }
         Returns: boolean
+      }
+      log_admin_action: {
+        Args: { _action: string; _actor: string; _details: string }
+        Returns: undefined
       }
       mark_messages_read: { Args: { _message_ids: string[] }; Returns: number }
       mark_voice_played: { Args: { _message_id: string }; Returns: boolean }
@@ -600,7 +639,7 @@ export type Database = {
       }
     }
     Enums: {
-      app_role: "admin" | "branch"
+      app_role: "admin" | "branch" | "main_admin"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -728,7 +767,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      app_role: ["admin", "branch"],
+      app_role: ["admin", "branch", "main_admin"],
     },
   },
 } as const

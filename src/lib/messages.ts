@@ -20,6 +20,8 @@ export type MessageRow = {
   created_at: string;
   voice_note_path: string | null;
   voice_note_duration_sec: number | null;
+  /** Set by the database: "Admin Guud" or "Maamulaha Shaqada • name" when an Admin wrote or caused the row. */
+  sender_label?: string | null;
 };
 
 type Routing = Pick<MessageRow, "sender_branch_id" | "recipient_branch_id" | "is_broadcast"> & { kind?: string };

@@ -11,7 +11,7 @@ const ADMIN_ALARM_MS = 60_000;
 const BRANCH_ALARM_MS = 6000;
 
 const MESSAGE_COLUMNS =
-  "id, kind, sender_user_id, sender_branch_id, recipient_branch_id, is_broadcast, body, attachment_path, attachment_name, entry_id, created_at, voice_note_path, voice_note_duration_sec";
+  "id, kind, sender_user_id, sender_branch_id, recipient_branch_id, is_broadcast, body, attachment_path, attachment_name, entry_id, created_at, voice_note_path, voice_note_duration_sec, sender_label";
 
 export const ADMIN_NAME = "Maamulka (Admin)";
 
@@ -81,7 +81,11 @@ export function useMessaging(ctx: UserContextDto) {
     const refreshReceipts = () => {
       void queryClient.invalidateQueries({ queryKey: ["message-read-receipts"] });
     };
+    const refreshAudit = () => {
+      void queryClient.invalidateQueries({ queryKey: ["audit-log"] });
+    };
     const refreshLedgers = () => {
+      refreshAudit();
       void queryClient.invalidateQueries({ queryKey: ["admin-all-entries"] });
       void queryClient.invalidateQueries({ queryKey: ["branch-entries"] });
       void queryClient.invalidateQueries({ queryKey: ["all-branch-entries"] });
@@ -94,6 +98,7 @@ export function useMessaging(ctx: UserContextDto) {
         (payload) => {
           const row = payload.new as MessageRow;
           refresh();
+          refreshAudit();
           if (row.kind === "transaction") refreshLedgers();
           if (isSystemAlert(row)) {
             void queryClient.invalidateQueries({ queryKey: ["my-context"] });
@@ -120,12 +125,15 @@ export function useMessaging(ctx: UserContextDto) {
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "message_reads" }, refreshReceipts)
       .on("postgres_changes", { event: "*", schema: "public", table: "attendance_records" }, () => {
         void queryClient.invalidateQueries({ queryKey: ["attendance"] });
+        refreshAudit();
       })
       .on("postgres_changes", { event: "*", schema: "public", table: "staff_members" }, () => {
         void queryClient.invalidateQueries({ queryKey: ["staff"] });
+        refreshAudit();
       })
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "branches" }, () => {
         void queryClient.invalidateQueries({ queryKey: ["my-context"] });
+        refreshAudit();
       })
       .subscribe((status) => {
         if (status === "SUBSCRIBED") {
@@ -176,6 +184,7 @@ export function useMessaging(ctx: UserContextDto) {
 
   return {
     isAdmin,
+    userId: ctx.userId,
     viewerBranchId,
     branches,
     nameOf,

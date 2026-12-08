@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Pencil } from "lucide-react";
+import { Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { updateAccountingEntry } from "@/lib/accounting.functions";
 import { formatEntryDate, formatMoney } from "@/lib/format";
@@ -21,8 +21,17 @@ export type BranchEntry = {
   voice_note_duration_sec: number | null;
 };
 
-/** One of the branch's own transactions, with an inline form to correct it. */
-export function BranchEntryRow({ entry, currencyCode }: { entry: BranchEntry; currencyCode: string }) {
+interface BranchEntryRowProps {
+  entry: BranchEntry;
+  currencyCode: string;
+  /** Shown on the Admin's list, where entries of every branch are mixed. */
+  branchName?: string;
+  /** Admin only: the database refuses deletion for branch accounts. */
+  onDelete?: () => void;
+}
+
+/** A transaction with an inline form to correct it: a branch's own, or any branch's for an Admin. */
+export function BranchEntryRow({ entry, currencyCode, branchName, onDelete }: BranchEntryRowProps) {
   const queryClient = useQueryClient();
   const updateFn = useServerFn(updateAccountingEntry);
   const [editing, setEditing] = useState(false);
@@ -40,6 +49,8 @@ export function BranchEntryRow({ entry, currencyCode }: { entry: BranchEntry; cu
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["branch-entries"] }),
         queryClient.invalidateQueries({ queryKey: ["all-branch-entries"] }),
+        queryClient.invalidateQueries({ queryKey: ["admin-all-entries"] }),
+        queryClient.invalidateQueries({ queryKey: ["audit-log"] }),
       ]);
     },
     onError: (err) => {
@@ -72,7 +83,12 @@ export function BranchEntryRow({ entry, currencyCode }: { entry: BranchEntry; cu
   return (
     <div className="rounded-xl border border-border bg-card p-3.5">
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
-        <span className="truncate text-xs font-medium text-muted-foreground">{formatEntryDate(entry.entry_date)}</span>
+        <span className="flex min-w-0 items-center gap-2">
+          {branchName && (
+            <span className="truncate rounded-md bg-accent px-2 py-0.5 text-xs font-semibold text-accent-foreground">{branchName}</span>
+          )}
+          <span className="truncate text-xs font-medium text-muted-foreground">{formatEntryDate(entry.entry_date)}</span>
+        </span>
         <div className="flex shrink-0 items-center gap-2.5 text-sm font-semibold tabular-nums">
           <span className="text-income">+{formatMoney(inc, currencyCode)}</span>
           <span className="text-expense">-{formatMoney(exp, currencyCode)}</span>
@@ -86,6 +102,18 @@ export function BranchEntryRow({ entry, currencyCode }: { entry: BranchEntry; cu
               aria-label="Sax xisaabta"
             >
               <Pencil className="h-3.5 w-3.5" />
+            </Button>
+          )}
+          {!editing && onDelete && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="h-7 w-7 text-muted-foreground hover:text-destructive"
+              onClick={onDelete}
+              aria-label="Tirtir xisaabta"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
             </Button>
           )}
         </div>
