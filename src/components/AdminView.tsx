@@ -1,4 +1,4 @@
-import { AlarmToggle, StopAlarmBar } from "@/components/AlarmControls";
+import { StopAlarmBar } from "@/components/AlarmControls";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { LogOut, Trash2 } from "lucide-react";
@@ -91,7 +91,6 @@ export function AdminView({ ctx, onSignOut }: AdminViewProps) {
           </Button>
         </div>
         <div className="mx-auto max-w-5xl">
-          <AlarmToggle />
           <StopAlarmBar />
         </div>
       </header>

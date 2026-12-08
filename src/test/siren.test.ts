@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { isSirenMuted, isSirenPlaying, setSirenMuted, startSirenAlarm, stopSirenAlarm } from "@/lib/siren";
+import { isSirenPlaying, playSirenBurst, startSirenAlarm, stopSirenAlarm } from "@/lib/siren";
 
 const param = { setValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() };
 class FakeAudioContext {
@@ -15,11 +15,9 @@ class FakeAudioContext {
 describe("alarm sound controls", () => {
   beforeEach(() => {
     vi.stubGlobal("AudioContext", FakeAudioContext);
-    setSirenMuted(false);
   });
   afterEach(() => {
     stopSirenAlarm();
-    setSirenMuted(false);
     vi.unstubAllGlobals();
   });
 
@@ -30,15 +28,13 @@ describe("alarm sound controls", () => {
     expect(isSirenPlaying()).toBe(false);
   });
 
-  it("the master switch silences a ringing alarm and blocks new ones until switched back on", () => {
-    startSirenAlarm();
-    setSirenMuted(true);
-    expect(isSirenPlaying()).toBe(false);
-    startSirenAlarm();
-    expect(isSirenPlaying()).toBe(false);
-    expect(isSirenMuted()).toBe(true);
-    setSirenMuted(false);
-    startSirenAlarm();
+  it("rings automatically for the whole burst when no one turns it off", () => {
+    vi.useFakeTimers();
+    playSirenBurst(60_000);
+    vi.advanceTimersByTime(59_000);
     expect(isSirenPlaying()).toBe(true);
+    vi.advanceTimersByTime(2000);
+    expect(isSirenPlaying()).toBe(false);
+    vi.useRealTimers();
   });
 });

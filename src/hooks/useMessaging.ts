@@ -7,6 +7,9 @@ import { playMessageChime } from "@/lib/chime";
 import { BALANCE_LOW_KIND, countUnread, isSystemAlert, messagePreview, shouldAlertViewer, threadKeyFor, type MessageReadRow, type MessageRow } from "@/lib/messages";
 import { playSirenBurst } from "@/lib/siren";
 
+const ADMIN_ALARM_MS = 60_000;
+const BRANCH_ALARM_MS = 6000;
+
 const MESSAGE_COLUMNS =
   "id, kind, sender_user_id, sender_branch_id, recipient_branch_id, is_broadcast, body, attachment_path, attachment_name, entry_id, created_at, voice_note_path, voice_note_duration_sec";
 
@@ -96,7 +99,8 @@ export function useMessaging(ctx: UserContextDto) {
             void queryClient.invalidateQueries({ queryKey: ["my-context"] });
             refreshLedgers();
             if (row.kind === BALANCE_LOW_KIND) {
-              playSirenBurst();
+              // The Admin has a turn-off button, so the alarm rings long enough to be noticed; a branch has none.
+              playSirenBurst(isAdmin ? ADMIN_ALARM_MS : BRANCH_ALARM_MS);
               toast.error(row.body, { duration: 10_000 });
             } else {
               playMessageChime();

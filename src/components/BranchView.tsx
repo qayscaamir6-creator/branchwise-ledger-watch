@@ -1,4 +1,3 @@
-import { StopAlarmBar, StopAlarmButton } from "@/components/AlarmControls";
 import { useEffect, useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -170,9 +169,6 @@ function AssignedBranchView({ ctx, branch, onSignOut }: BranchViewProps & { bran
             Ka bax
           </Button>
         </div>
-        <div className="mx-auto max-w-2xl">
-          <StopAlarmBar />
-        </div>
       </header>
 
       <main className="mx-auto max-w-2xl space-y-6 px-4 pt-5">
@@ -209,7 +205,6 @@ function AssignedBranchView({ ctx, branch, onSignOut }: BranchViewProps & { bran
               Xadka: {formatMoney(branch.target_amount, ctx.currencyCode)} • Waxaa dhiman{" "}
               {formatMoney(branch.target_amount - totals.net, ctx.currencyCode)}
             </p>
-            <StopAlarmButton className="mt-2.5 w-full" />
           </div>
         )}
         {status === "above" && (
@@ -269,7 +264,6 @@ function AssignedBranchView({ ctx, branch, onSignOut }: BranchViewProps & { bran
                     </p>
                   </div>
                 </div>
-                <StopAlarmButton className="w-full" />
               </div>
             )}
             <form onSubmit={handleSubmit} className="space-y-4">
