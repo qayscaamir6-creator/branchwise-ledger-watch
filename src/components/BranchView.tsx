@@ -1,5 +1,4 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { RefreshAppButton } from "@/components/RefreshAppButton";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { AlertTriangle, LogOut, Send } from "lucide-react";
@@ -166,13 +165,10 @@ function AssignedBranchView({ ctx, branch, onSignOut }: BranchViewProps & { bran
               <p className="text-[11px] font-semibold uppercase leading-tight tracking-wide text-muted-foreground sm:text-xs">XISAABAADKA SHIRKADDA SULDAAN ONLINE BUSINESS</p>
             </div>
           </div>
-          <div className="flex shrink-0 items-center">
-            <RefreshAppButton />
-            <Button variant="ghost" size="sm" onClick={onSignOut} className="gap-1.5 px-2 text-muted-foreground">
-              <LogOut className="h-4 w-4" />
-              Ka bax
-            </Button>
-          </div>
+          <Button variant="ghost" size="sm" onClick={onSignOut} className="gap-1.5 text-muted-foreground">
+            <LogOut className="h-4 w-4" />
+            Ka bax
+          </Button>
         </div>
       </header>
 

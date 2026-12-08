@@ -221,8 +221,6 @@ export type Database = {
       }
       internal_messages: {
         Row: {
-          admin_read_at: string | null
-          admin_voice_played_at: string | null
           attachment_name: string | null
           attachment_path: string | null
           body: string
@@ -240,8 +238,6 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
-          admin_read_at?: string | null
-          admin_voice_played_at?: string | null
           attachment_name?: string | null
           attachment_path?: string | null
           body?: string
@@ -258,8 +254,6 @@ export type Database = {
           voice_note_path?: string | null
         }
         Update: {
-          admin_read_at?: string | null
-          admin_voice_played_at?: string | null
           attachment_name?: string | null
           attachment_path?: string | null
           body?: string

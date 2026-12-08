@@ -86,20 +86,9 @@
   --color-whatsapp-soft: var(--whatsapp-soft);
   --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
   --font-display: "Space Grotesk", "DM Sans", ui-sans-serif, system-ui, sans-serif;
-  --color-admin-on-color: var(--admin-on-color);
 }
 
 :root {
-  --admin-emerald: oklch(0.46 0.14 158);
-  --admin-emerald-bright: oklch(0.57 0.16 158);
-  --admin-blue: oklch(0.48 0.21 264);
-  --admin-amber: oklch(0.51 0.14 52);
-  --admin-purple: oklch(0.43 0.21 305);
-  --admin-slate: oklch(0.32 0.05 260);
-  --admin-coral: oklch(0.59 0.18 26);
-  --admin-on-color: oklch(0.99 0.004 160);
-  --admin-summary-shadow: 0 4px 14px oklch(0.3 0.07 158 / 6%);
-  --admin-nav-shadow: 0 4px 10px oklch(0.2 0.03 260 / 12%);
   --radius: 0.75rem;
   --background: oklch(0.984 0.004 85);
   --foreground: oklch(0.185 0.015 160);
@@ -161,9 +150,6 @@
 }
 
 .dark {
-  --admin-blue: oklch(0.48 0.19 264);
-  --admin-amber: oklch(0.48 0.12 52);
-  --admin-purple: oklch(0.45 0.18 305);
   color-scheme: dark;
   --background: oklch(0.129 0.042 264.695);
   --foreground: oklch(0.984 0.003 247.858);
@@ -215,58 +201,6 @@
     font-family: var(--font-display);
   }
 }
-
-/* Admin-only navigation and summary treatments; shared tabs keep their existing style. */
-.admin-nav-ledger { --section-color: var(--admin-emerald); }
-.admin-nav-attendance { --section-color: var(--admin-blue); }
-.admin-nav-messages { --section-color: var(--admin-amber); }
-.admin-nav-accounts { --section-color: var(--admin-purple); }
-.admin-nav-audit { --section-color: var(--admin-slate); }
-.admin-navigation .admin-nav-item {
-  min-width: 0;
-  height: 76px;
-  flex-direction: column;
-  gap: 7px;
-  padding: 10px 5px;
-  border: 1px solid color-mix(in srgb, var(--section-color) 22%, var(--border));
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--section-color) 9%, var(--card));
-  color: color-mix(in srgb, var(--section-color) 85%, var(--foreground));
-  font-size: 12px;
-  font-weight: 700;
-  white-space: normal;
-  line-height: 1.25;
-  text-align: center;
-}
-.admin-navigation .admin-nav-item > svg { width: 21px; height: 21px; flex-shrink: 0; }
-.admin-navigation .admin-nav-item:hover {
-  background: color-mix(in srgb, var(--section-color) 16%, var(--card));
-}
-.admin-navigation .admin-nav-item[data-state="active"] {
-  background: var(--section-color);
-  color: var(--admin-on-color);
-  border-color: var(--section-color);
-  box-shadow: var(--admin-nav-shadow);
-}
-.admin-navigation .admin-nav-item:focus-visible { outline: 2px solid var(--section-color); outline-offset: 3px; }
-.admin-summary { min-width: 0; box-shadow: var(--admin-summary-shadow); }
-.admin-summary-income {
-  background: color-mix(in srgb, var(--admin-emerald) 3%, var(--card));
-  border-color: color-mix(in srgb, var(--admin-emerald) 25%, var(--border));
-}
-.admin-summary-income .admin-summary-icon { background: var(--income-soft); color: var(--income); }
-.admin-summary-expense {
-  background: color-mix(in srgb, var(--admin-coral) 5%, var(--card));
-  border-color: color-mix(in srgb, var(--admin-coral) 25%, var(--border));
-}
-.admin-summary-expense .admin-summary-icon { background: var(--expense-soft); color: var(--expense); }
-.admin-summary-net {
-  background: linear-gradient(120deg, var(--admin-emerald), var(--admin-emerald-bright));
-  color: var(--admin-on-color);
-  border-color: var(--admin-emerald);
-}
-.admin-summary-net .admin-summary-icon { background: color-mix(in oklch, var(--admin-on-color) 18%, transparent); }
-.dark .admin-navigation .admin-nav-item:not([data-state="active"]) { color: color-mix(in oklch, var(--section-color) 30%, var(--foreground)); }
 
 /* Soft tinted chat background with a subtle diamond-and-dot pattern */
 @utility chat-wallpaper {

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, Check, CheckCheck, FileText, Loader2, Mic, Paperclip, Receipt, Send, Trash2, Users, Volume2, X } from "lucide-react";
+import { ArrowLeft, Check, CheckCheck, FileText, Loader2, Megaphone, Mic, Paperclip, Receipt, Send, Trash2, Volume2, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { getMessageVoiceUrl, getReceiptUrl, sendInternalMessage } from "@/lib/messages.functions";
@@ -17,7 +17,7 @@ import {
   formatMessageTime,
   isIncoming,
   MAX_VOICE_SECONDS,
-  messageVoiceFolder,
+  MESSAGE_VOICE_FOLDER,
   messagePreview,
   receiptFolder,
   receiptSummary,
@@ -34,7 +34,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { formatDuration } from "@/lib/format";
 import { VoiceRecorder, type RecordedAudio } from "./VoiceRecorder";
 import { BranchBadge } from "./BranchBadge";
-import { branchColor } from "@/lib/branch-colors";
 
 interface MessagesPanelProps {
   messaging: Messaging;
@@ -70,17 +69,10 @@ export function MessagesPanel({ messaging }: MessagesPanelProps) {
   }, [messages, viewerBranchId]);
 
   const threads = useMemo<ThreadItem[]>(() => {
-    const room: ThreadItem = {
-      key: BROADCAST_THREAD,
-      title: "Madasha Guud (Shirkadda)",
-      hint: "Admin-ka iyo dhammaan meheradaha halkan ayay ku wada hadlaan",
-      readOnly: false,
-      branchNumber: null,
-    };
     if (isAdmin) {
       const list: ThreadItem[] = [
-        room,
-        ...branches.map((b) => ({ key: b.id, title: b.name, hint: "Wada-hadal gaar ah — weli fariin ma jirto", readOnly: false, branchNumber: b.branch_number })),
+        { key: BROADCAST_THREAD, title: "Dhammaan Meheradaha", hint: "Ogeysiis guud oo wada gaara", readOnly: false, branchNumber: null },
+        ...branches.map((b) => ({ key: b.id, title: b.name, hint: "Weli fariin ma jirto", readOnly: false, branchNumber: b.branch_number })),
       ];
       if (byThread.has(INTER_BRANCH_THREAD)) {
         list.push({
@@ -93,10 +85,11 @@ export function MessagesPanel({ messaging }: MessagesPanelProps) {
       }
       return list;
     }
-    return [room, { key: ADMIN_THREAD, title: ADMIN_NAME, hint: "Wada-hadal gaar ah oo adiga iyo Admin-ka", readOnly: false, branchNumber: null }];
+    return [{ key: ADMIN_THREAD, title: ADMIN_NAME, hint: "Weli fariin ma jirto", readOnly: false, branchNumber: null }];
   }, [isAdmin, branches, byThread]);
 
-  const selectedKey = selected;
+  // A branch has one conversation: what the Admin sends. It opens straight away.
+  const selectedKey = isAdmin ? selected : ADMIN_THREAD;
   const active = selectedKey ? (threads.find((t) => t.key === selectedKey) ?? null) : null;
   const activeUnread = active ? (unreadByThread[active.key] ?? 0) : 0;
 
@@ -114,17 +107,14 @@ export function MessagesPanel({ messaging }: MessagesPanelProps) {
         thread={active}
         messages={byThread.get(active.key) ?? []}
         messaging={messaging}
-        onBack={() => setSelected(null)}
+        onBack={isAdmin ? () => setSelected(null) : null}
       />
     );
   }
 
   return (
     <section className="space-y-2.5">
-      <div>
-        <h2 className="text-base font-semibold text-foreground">Madasha Wada-hadalka</h2>
-        <p className="text-xs text-muted-foreground">Qor, duub cod ama ku lifaaq rasiid — qof walba wuu jawaabi karaa.</p>
-      </div>
+      <h2 className="text-base font-semibold text-foreground">Fariimaha</h2>
       <ul className="space-y-2">
         {threads.map((thread) => {
           const list = byThread.get(thread.key) ?? [];
@@ -140,13 +130,8 @@ export function MessagesPanel({ messaging }: MessagesPanelProps) {
                 {thread.branchNumber !== null ? (
                   <BranchBadge branchNumber={thread.branchNumber} name={thread.title} />
                 ) : (
-                  <span
-                    aria-hidden
-                    className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${
-                      thread.key === BROADCAST_THREAD ? "bg-gold text-gold-foreground" : "bg-navy text-navy-foreground"
-                    }`}
-                  >
-                    {thread.key === BROADCAST_THREAD ? <Users className="h-4 w-4" /> : <span className="text-sm font-bold">A</span>}
+                  <span aria-hidden className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gold-soft text-gold-foreground">
+                    <Megaphone className="h-4 w-4" />
                   </span>
                 )}
                 <div className="min-w-0">
@@ -196,9 +181,9 @@ function ThreadView({
     return () => document.removeEventListener("visibilitychange", update);
   }, []);
 
-  // Whoever has this conversation open on screen has seen the other side's messages in it.
+  // A branch that has this conversation open on screen has seen the Admin's messages in it.
   useEffect(() => {
-    if (thread.readOnly || !receiptsLoaded || !pageVisible) return;
+    if (isAdmin || !viewerBranchId || !receiptsLoaded || !pageVisible) return;
     const ids = unseenMessageIds(messages, viewerBranchId, readReceipts).filter((id) => !requestedSeenRef.current.has(id));
     if (ids.length === 0) return;
     for (const id of ids) requestedSeenRef.current.add(id);
@@ -209,9 +194,8 @@ function ThreadView({
         return;
       }
       void queryClient.invalidateQueries({ queryKey: ["message-read-receipts"] });
-      if (isAdmin) void queryClient.invalidateQueries({ queryKey: ["internal-messages"] });
     });
-  }, [isAdmin, thread.readOnly, viewerBranchId, receiptsLoaded, pageVisible, messages, readReceipts, queryClient]);
+  }, [isAdmin, viewerBranchId, receiptsLoaded, pageVisible, messages, readReceipts, queryClient]);
 
   const clearAudio = () => {
     if (audio?.previewUrl) URL.revokeObjectURL(audio.previewUrl);
@@ -224,7 +208,7 @@ function ThreadView({
     endRef.current?.scrollIntoView({ block: "nearest" });
   }, [messages.length]);
 
-  const isBroadcast = thread.key === BROADCAST_THREAD;
+  const isBroadcast = isAdmin && thread.key === BROADCAST_THREAD;
   const recipientBranchId = isBroadcast || thread.key === ADMIN_THREAD ? null : thread.key;
 
   const handlePickFile = (picked: File | undefined) => {
@@ -268,7 +252,7 @@ function ThreadView({
       let voicePath: string | null = null;
       if (audio) {
         const ext = audio.mimeType.includes("mp4") ? "m4a" : audio.mimeType.includes("ogg") ? "ogg" : "webm";
-        const path = `${messageVoiceFolder(viewerBranchId)}/${crypto.randomUUID()}.${ext}`;
+        const path = `${MESSAGE_VOICE_FOLDER}/${crypto.randomUUID()}.${ext}`;
         const { error: uploadErr } = await supabase.storage
           .from("voice-notes")
           .upload(path, audio.blob, { contentType: audio.mimeType, upsert: false });
@@ -309,12 +293,10 @@ function ThreadView({
         )}
         <div className="min-w-0">
           <h2 className="truncate text-sm font-semibold text-foreground">{thread.title}</h2>
-          {isBroadcast && <p className="truncate text-xs text-muted-foreground">Admin-ka iyo dhammaan meheradaha ayaa arka waxa halkan lagu qoro</p>}
+          {isBroadcast && <p className="truncate text-xs text-muted-foreground">Fariintani waxay gaaraysaa dhammaan meheradaha</p>}
           {thread.readOnly && <p className="truncate text-xs text-muted-foreground">Akhris keliya</p>}
-          {!isBroadcast && !thread.readOnly && (
-            <p className="truncate text-xs text-muted-foreground">
-              {isAdmin ? "Wada-hadal gaar ah: Admin-ka iyo meheraddan" : "Wada-hadal gaar ah: adiga iyo Admin-ka"}
-            </p>
+          {!isAdmin && (
+            <p className="truncate text-xs text-muted-foreground">Akhris keliya — fariimaha Admin-ka ayaa dira</p>
           )}
         </div>
       </div>
@@ -327,30 +309,27 @@ function ThreadView({
             const incoming = thread.readOnly || isIncoming(message, viewerBranchId);
             const isSystem = isSystemAlert(message);
             const isTransaction = message.kind === "transaction" || message.kind === "attendance_late" || isSystem;
-            const isPerson = tracksReadReceipts(message);
-            // What the Admin wrote is always navy, on every screen.
-            const navy = isPerson && message.sender_branch_id === null;
-            const senderBranch = message.sender_branch_id ? branches.find((b) => b.id === message.sender_branch_id) : undefined;
-            // Which Admin wrote or caused it (Admin Guud / Maamulaha Shaqada) comes from the database, not from the viewer.
-            const adminTag = isSystem ? null : (message.sender_label ?? null);
-            const noticeLabel = isSystem
+            // What the Admin wrote is always navy, on the Admin's screen and on the branch's.
+            const navy = tracksReadReceipts(message);
+            const baseLabel = isSystem
               ? "Ogeysiis toos ah"
-              : `${nameOf(message.sender_branch_id)}${adminTag ? ` • ${adminTag}` : ""}`;
-            const isMine = isPerson && message.sender_user_id === userId;
+              : thread.readOnly
+              ? `${nameOf(message.sender_branch_id)} → ${nameOf(message.recipient_branch_id)}`
+              : incoming
+                ? nameOf(message.sender_branch_id)
+                : "Adiga";
+            // Which Admin wrote it (Admin Guud / Maamulaha Shaqada) comes from the database, not from the viewer.
+            const adminTag = isSystem ? null : (message.sender_label ?? null);
+            const label = !adminTag
+              ? baseLabel
+              : navy
+                ? isAdmin && message.sender_user_id === userId
+                  ? `Adiga • ${adminTag}`
+                  : adminTag
+                : `${baseLabel} • ${adminTag}`;
             return (
-              <div key={message.id} data-testid="chat-message" className={`flex flex-col ${incoming ? "items-start" : "items-end"}`}>
-                {isPerson && (
-                  <SenderBadge
-                    adminTag={navy ? (adminTag ?? "Admin") : null}
-                    branchName={navy ? null : nameOf(message.sender_branch_id)}
-                    branchNumber={senderBranch?.branch_number ?? null}
-                    recipient={thread.readOnly ? nameOf(message.recipient_branch_id) : null}
-                    isMine={isMine}
-                    alignEnd={!incoming}
-                  />
-                )}
+              <div key={message.id} className={`flex flex-col ${incoming ? "items-start" : "items-end"}`}>
                 <div
-                  style={isPerson && !navy && senderBranch ? { borderColor: branchColor(senderBranch.branch_number) } : undefined}
                   className={`max-w-[85%] rounded-2xl px-3 py-2 text-sm ${
                     message.kind === BALANCE_LOW_KIND
                       ? "border-2 border-expense bg-expense-soft text-foreground"
@@ -360,22 +339,21 @@ function ThreadView({
                           ? "border border-gold bg-gold-soft text-gold-foreground shadow-xs"
                           : navy
                             ? "bg-navy text-navy-foreground shadow-sm"
-                            : "border-2 border-border bg-card text-foreground shadow-xs"
+                            : "border border-border bg-card text-foreground shadow-xs"
                   }`}
                 >
-                  {!isPerson && (
-                    <p className={`mb-0.5 flex items-center gap-1 text-[11px] font-semibold ${isSystem ? "text-muted-foreground" : "text-gold-foreground/80"}`}>
-                      {!isSystem && <Receipt className="h-3 w-3 shrink-0" />}
-                      <span>{noticeLabel}</span>
-                    </p>
-                  )}
+                  <p className={`mb-0.5 flex items-center gap-1 text-[11px] font-semibold ${isSystem ? "text-muted-foreground" : isTransaction ? "text-gold-foreground/80" : navy ? "text-navy-foreground/80" : "text-muted-foreground"}`}>
+                    {isTransaction && !isSystem && <Receipt className="h-3 w-3 shrink-0" />}
+                    {message.is_broadcast && <Megaphone className="h-3 w-3 shrink-0" />}
+                    <span>{label}{message.is_broadcast ? " • Ogeysiis guud" : ""}</span>
+                  </p>
                   {message.body && <p className="whitespace-pre-line break-words">{message.body}</p>}
                   {message.voice_note_path && (
                     <MessageVoiceNote
                       messageId={message.id}
                       durationSec={message.voice_note_duration_sec}
                       onDark={navy}
-                      trackPlay={isPerson && incoming && !thread.readOnly}
+                      trackPlay={!isAdmin && tracksReadReceipts(message)}
                     />
                   )}
                   {message.attachment_path && (
@@ -385,7 +363,7 @@ function ThreadView({
                     {formatMessageTime(message.created_at)}
                   </p>
                 </div>
-                {isPerson && !incoming && (
+                {isAdmin && tracksReadReceipts(message) && (
                   <ReadReceiptLine message={message} reads={readReceipts} nameOf={nameOf} branchCount={branches.length} />
                 )}
               </div>
@@ -395,7 +373,7 @@ function ThreadView({
         <div ref={endRef} />
       </div>
 
-      {!thread.readOnly && (
+      {isAdmin && !thread.readOnly && (
         <form onSubmit={handleSend} className="space-y-2 border-t border-border p-3">
           {file && (
             <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-lg bg-accent px-2.5 py-1.5 text-xs text-accent-foreground">
@@ -450,44 +428,6 @@ function ThreadView({
         </form>
       )}
     </section>
-  );
-}
-
-/** Who wrote a message: a role chip for an Admin, the branch's own colour chip for a branch. */
-function SenderBadge({
-  adminTag,
-  branchName,
-  branchNumber,
-  recipient,
-  isMine,
-  alignEnd,
-}: {
-  adminTag: string | null;
-  branchName: string | null;
-  branchNumber: number | null;
-  recipient: string | null;
-  isMine: boolean;
-  alignEnd: boolean;
-}) {
-  const [role = "", ...rest] = (adminTag ?? "").split(" • ");
-  const person = rest.join(" • ");
-  const isManager = role.startsWith("Maamulaha");
-  return (
-    <p className={`mb-1 flex max-w-[85%] flex-wrap items-center gap-1.5 text-[11px] font-semibold text-foreground ${alignEnd ? "justify-end" : ""}`} data-testid="sender-badge">
-      {adminTag ? (
-        <span className={`rounded-full px-2 py-0.5 ${isManager ? "bg-gold text-gold-foreground" : "bg-navy text-navy-foreground"}`}>{role}</span>
-      ) : (
-        <span
-          style={branchNumber !== null ? { backgroundColor: branchColor(branchNumber) } : undefined}
-          className={`rounded-full px-2 py-0.5 ${branchNumber !== null ? "text-branch-foreground" : "bg-muted text-muted-foreground"}`}
-        >
-          {branchName}
-        </span>
-      )}
-      {person && <span className="text-muted-foreground">{person}</span>}
-      {recipient && <span className="text-muted-foreground">→ {recipient}</span>}
-      {isMine && <span className="text-muted-foreground">(Adiga)</span>}
-    </p>
   );
 }
 
@@ -569,7 +509,7 @@ function ReadReceiptLine({
       </p>
       {message.is_broadcast &&
         seenBy.map((row) => (
-          <p key={row.branch_id ?? "admin"} className="tabular-nums">
+          <p key={row.branch_id} className="tabular-nums">
             {nameOf(row.branch_id)} • {formatMessageTime(row.read_at)}
             {row.voice_played_at ? ` • 🎧 ${formatMessageTime(row.voice_played_at)}` : ""}
           </p>

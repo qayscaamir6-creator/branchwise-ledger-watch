@@ -1,8 +1,7 @@
 import { StopAlarmBar } from "@/components/AlarmControls";
-import { RefreshAppButton } from "@/components/RefreshAppButton";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowDownLeft, ArrowUpRight, Clock3, LogOut, MessageSquare, ShieldCheck, Users, Wallet } from "lucide-react";
+import { LogOut } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import suldaanLogo from "@/assets/suldaan-smart-logo.jpg.asset.json";
@@ -97,13 +96,10 @@ export function AdminView({ ctx, onSignOut }: AdminViewProps) {
               )}
             </div>
           </div>
-          <div className="flex shrink-0 items-center">
-            <RefreshAppButton />
-            <Button variant="ghost" size="sm" onClick={onSignOut} className="gap-1.5 px-2 text-muted-foreground">
-              <LogOut className="h-4 w-4" />
-              Ka bax
-            </Button>
-          </div>
+          <Button variant="ghost" size="sm" onClick={onSignOut} className="gap-1.5 text-muted-foreground">
+            <LogOut className="h-4 w-4" />
+            Ka bax
+          </Button>
         </div>
         <div className="mx-auto max-w-5xl">
           <StopAlarmBar />
@@ -111,49 +107,37 @@ export function AdminView({ ctx, onSignOut }: AdminViewProps) {
       </header>
 
       <main className="mx-auto max-w-5xl space-y-6 px-4 pt-5">
-        <section aria-label="Soo koobidda xisaabaadka" className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-          <div className="admin-summary admin-summary-income rounded-lg border p-3.5">
-            <div className="mb-2.5 flex items-center justify-between">
-              <span className="admin-summary-icon flex h-8 w-8 items-center justify-center rounded-lg"><ArrowDownLeft className="h-4 w-4" aria-hidden="true" /></span>
-              <span className="text-[10px] font-semibold text-muted-foreground">{ctx.branches.length} Meheradood</span>
-            </div>
-            <p className="text-xs font-medium text-muted-foreground">Wadarta Soo Gashay</p>
-            <p className="mt-1 break-words text-xl font-bold tabular-nums text-income sm:text-2xl">
+        <section className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="rounded-xl border border-border bg-card p-4">
+            <p className="text-xs font-medium text-muted-foreground">Wadarta Soo Gashay ({ctx.branches.length} Meheradood)</p>
+            <p className="mt-1 text-2xl font-bold tabular-nums text-income">
               {formatMoney(grandTotals.income, ctx.currencyCode)}
             </p>
           </div>
-          <div className="admin-summary admin-summary-expense rounded-lg border p-3.5">
-            <div className="mb-2.5 flex items-center justify-between">
-              <span className="admin-summary-icon flex h-8 w-8 items-center justify-center rounded-lg"><ArrowUpRight className="h-4 w-4" aria-hidden="true" /></span>
-              <span className="text-[10px] font-semibold text-muted-foreground">{ctx.branches.length} Meheradood</span>
-            </div>
-            <p className="text-xs font-medium text-muted-foreground">Wadarta Baxday</p>
-            <p className="mt-1 break-words text-xl font-bold tabular-nums text-expense sm:text-2xl">
+          <div className="rounded-xl border border-border bg-card p-4">
+            <p className="text-xs font-medium text-muted-foreground">Wadarta Baxday ({ctx.branches.length} Meheradood)</p>
+            <p className="mt-1 text-2xl font-bold tabular-nums text-expense">
               {formatMoney(grandTotals.expense, ctx.currencyCode)}
             </p>
           </div>
-          <div className="admin-summary admin-summary-net col-span-2 rounded-lg border p-3.5 sm:col-span-1">
-            <div className="mb-2.5 flex items-center justify-between">
-              <span className="admin-summary-icon flex h-8 w-8 items-center justify-center rounded-lg"><Wallet className="h-4 w-4" aria-hidden="true" /></span>
-              <span className="text-[10px] font-semibold">SULDAAN SMART</span>
-            </div>
-            <p className="text-xs font-medium">Isku Darka Guud (Haraaga)</p>
-            <p className="mt-1 break-words text-2xl font-bold tabular-nums">
+          <div className="rounded-xl border border-primary/25 bg-accent/50 p-4">
+            <p className="text-xs font-medium text-accent-foreground">Isku Darka Guud (Haraaga)</p>
+            <p className="mt-1 text-2xl font-bold tabular-nums text-foreground">
               {formatMoney(grandTotals.net, ctx.currencyCode)}
             </p>
           </div>
         </section>
 
         <Tabs defaultValue="ledger" className="space-y-5">
-          <TabsList aria-label="Qaybaha maamulka" className="admin-navigation grid h-auto w-full grid-cols-3 gap-2 bg-transparent p-0 sm:grid-cols-5">
-            <TabsTrigger value="ledger" className="admin-nav-item admin-nav-ledger"><Wallet aria-hidden="true" /><span>Xisaabaadka</span></TabsTrigger>
-            <TabsTrigger value="attendance" className="admin-nav-item admin-nav-attendance"><Clock3 aria-hidden="true" /><span>Xaadiriska</span></TabsTrigger>
-            <TabsTrigger value="messages" className="admin-nav-item admin-nav-messages">
-              <MessageSquare aria-hidden="true" />
-              <span className="flex items-center gap-1">Fariimaha <UnreadBadge count={messaging.unreadTotal} /></span>
+          <TabsList className="grid h-auto w-full grid-cols-2 gap-1 sm:grid-cols-5">
+            <TabsTrigger value="ledger">Xisaabaadka</TabsTrigger>
+            <TabsTrigger value="attendance">Xaadiriska</TabsTrigger>
+            <TabsTrigger value="accounts">Akoonnada</TabsTrigger>
+            <TabsTrigger value="messages" className="gap-1.5">
+              Fariimaha
+              <UnreadBadge count={messaging.unreadTotal} />
             </TabsTrigger>
-            <TabsTrigger value="accounts" className="admin-nav-item admin-nav-accounts"><Users aria-hidden="true" /><span>Akoonnada</span></TabsTrigger>
-            <TabsTrigger value="audit" className="admin-nav-item admin-nav-audit col-span-2 sm:col-span-1"><ShieldCheck aria-hidden="true" /><span>Diiwaanka Falalka</span></TabsTrigger>
+            <TabsTrigger value="audit" className="col-span-2 sm:col-span-1">Diiwaanka Falalka</TabsTrigger>
           </TabsList>
 
           <TabsContent value="ledger" className="space-y-5">
