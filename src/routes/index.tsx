@@ -10,6 +10,7 @@ import { BranchView } from "@/components/BranchView";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { displayLogin } from "@/lib/account-rules";
+import { BranchWelcome } from "@/components/BranchWelcome";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -26,7 +27,7 @@ export const Route = createFileRoute("/")({
 });
 
 function SuldaanSmartHome() {
-  const { user, loading: authLoading, signOut } = useAuth();
+  const { user, loading: authLoading, signOut, sessionId } = useAuth();
   const getContextFn = useServerFn(getMyContext);
 
   const { data: ctx, isLoading: ctxLoading, refetch } = useQuery({
@@ -83,5 +84,10 @@ function SuldaanSmartHome() {
     return <AdminView ctx={ctx} onSignOut={signOut} />;
   }
 
-  return <BranchView ctx={ctx} onSignOut={signOut} />;
+  return (
+    <>
+      <BranchView ctx={ctx} onSignOut={signOut} />
+      {ctx.branch && <BranchWelcome branchName={ctx.branch.name} sessionId={sessionId} />}
+    </>
+  );
 }

@@ -19,3 +19,4 @@
 - [x] Only the Admin sends messages/announcements; branches read them with instant alerts
 - [x] Fariimaha: Admin voice notes and read receipts (✓ La diray / ✓✓ La arkay with time, voice played)
 - [x] Username sign-in: branch name as username, 'admin' for the Admin, no email field in account creation
+- [x] Add and verify a celebratory branch welcome once per login, with logo, Somali greeting, and Bilaab Shaqada dismissal (phone/desktop, reload, and second password login).

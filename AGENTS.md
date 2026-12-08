@@ -50,3 +50,4 @@ use the editor.
 - Sign-in is by username through the public signInWithUsername server function (src/lib/auth.functions.ts): it resolves the name to <username>@suldaan.local, the Admin account(s) for "admin", or the accounts assigned to the branch with that name, signs in server-side and returns only session tokens, so account emails never reach anonymous clients.
 - A branch's username is derived from its name by account-rules.ts (usernameFromBranchName); branch creation and rename must pass validateBranchUsername so usernames stay unique and never equal "admin".
 - Branch accent colours are tokens --branch-N in src/styles.css, picked by branch_number through src/lib/branch-colors.ts (never by name, since names are editable); chat colours (navy, gold, chat-wallpaper) are tokens there too.
+- Key branch-welcome dismissal by the auth session_id in browser storage, not user ID or access token, so reloads/token refreshes do not repeat it and each new login does.

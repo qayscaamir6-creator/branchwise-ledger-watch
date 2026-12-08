@@ -210,3 +210,39 @@
   background-size: 44px 44px, 44px 44px, 22px 22px;
   background-position: 0 0, 22px 22px, 11px 11px;
 }
+
+/* A short celebration, not a looping distraction while the employee works. */
+.welcome-confetti i {
+  position: absolute;
+  top: -12px;
+  left: calc(var(--piece) * 7%);
+  width: 6px;
+  height: 12px;
+  background: var(--gold);
+  animation: welcome-confetti 2.4s ease-out both;
+  animation-delay: calc(var(--piece) * 65ms);
+}
+.welcome-confetti i:nth-child(3n) { background: var(--navy-foreground); }
+.welcome-confetti i:nth-child(3n + 1) { background: var(--income); }
+.welcome-confetti i:nth-child(1) { --piece: 1; }
+.welcome-confetti i:nth-child(2) { --piece: 2; }
+.welcome-confetti i:nth-child(3) { --piece: 3; }
+.welcome-confetti i:nth-child(4) { --piece: 4; }
+.welcome-confetti i:nth-child(5) { --piece: 5; }
+.welcome-confetti i:nth-child(6) { --piece: 6; }
+.welcome-confetti i:nth-child(7) { --piece: 7; }
+.welcome-confetti i:nth-child(8) { --piece: 8; }
+.welcome-confetti i:nth-child(9) { --piece: 9; }
+.welcome-confetti i:nth-child(10) { --piece: 10; }
+.welcome-confetti i:nth-child(11) { --piece: 11; }
+.welcome-confetti i:nth-child(12) { --piece: 12; }
+.welcome-confetti i:nth-child(13) { --piece: 13; }
+.welcome-confetti i:nth-child(14) { --piece: 14; }
+@keyframes welcome-confetti {
+  from { transform: translateY(0) rotate(0); opacity: 1; }
+  to { transform: translateY(230px) rotate(260deg); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .welcome-confetti i { animation: none; top: calc(var(--piece) * 13px); transform: rotate(25deg); }
+  .branch-welcome { animation: none !important; transition: none !important; }
+}
