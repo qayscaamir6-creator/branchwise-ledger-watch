@@ -199,14 +199,17 @@ function AssignedBranchView({ ctx, branch, onSignOut }: BranchViewProps & { bran
         </section>
 
         {status === "below" && (
-          <p role="status" className="rounded-xl border-2 border-expense bg-expense-soft px-3 py-2 text-sm font-semibold text-expense">
-            🚨 Haraagaagu wuu ka hooseeyaa xadka laga rabo ({formatMoney(branch.target_amount, ctx.currencyCode)}). Waxaa dhiman{" "}
-            {formatMoney(branch.target_amount - totals.net, ctx.currencyCode)}.
-          </p>
+          <div role="alert" data-testid="below-target-alert" className="alert-flash rounded-xl border-2 border-expense bg-expense px-3 py-3 text-expense-foreground">
+            <p className="text-base font-extrabold">🚨 DIGNIIN: Xisaabtaadu way ka yaraatay xadkii laga rabay!</p>
+            <p className="mt-1 text-sm font-semibold tabular-nums">
+              Xadka: {formatMoney(branch.target_amount, ctx.currencyCode)} • Waxaa dhiman{" "}
+              {formatMoney(branch.target_amount - totals.net, ctx.currencyCode)}
+            </p>
+          </div>
         )}
         {status === "above" && (
-          <p role="status" className="rounded-xl border-2 border-income bg-income-soft px-3 py-2 text-sm font-semibold text-income">
-            Hambalyo! Xisaabtaadu way ka badatay xadkii loo baahnaa 🎉
+          <p role="status" data-testid="above-target-banner" className="rounded-xl border-2 border-income bg-income-soft px-3 py-3 text-base font-bold text-income">
+            Hambalyo! Xisaabtaadu way ka badatay xadkii laga rabay 🎉
           </p>
         )}
 

@@ -81,6 +81,7 @@
   --color-income-soft: var(--income-soft);
   --color-expense: var(--expense);
   --color-expense-soft: var(--expense-soft);
+  --color-expense-foreground: var(--expense-foreground);
   --color-whatsapp: var(--whatsapp);
   --color-whatsapp-soft: var(--whatsapp-soft);
   --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
@@ -130,6 +131,7 @@
   --income-soft: oklch(0.955 0.032 155);
   --expense: oklch(0.55 0.195 25);
   --expense-soft: oklch(0.96 0.028 25);
+  --expense-foreground: oklch(0.99 0.005 25);
   --whatsapp: oklch(0.52 0.15 150);
   --whatsapp-soft: oklch(0.95 0.038 150);
   --chart-1: oklch(0.48 0.135 155);
@@ -245,4 +247,14 @@
 @media (prefers-reduced-motion: reduce) {
   .welcome-confetti i { animation: none; top: calc(var(--piece) * 13px); transform: rotate(25deg); }
   .branch-welcome { animation: none !important; transition: none !important; }
+}
+
+/* Below-target alarm banner: flashes red until the balance is corrected. */
+.alert-flash { animation: alert-flash 0.9s steps(2, jump-none) infinite; }
+@keyframes alert-flash {
+  from { background: var(--expense); box-shadow: 0 0 0 0 transparent; }
+  to { background: oklch(0.42 0.17 25); box-shadow: 0 0 0 4px var(--expense-soft); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .alert-flash { animation: none; }
 }

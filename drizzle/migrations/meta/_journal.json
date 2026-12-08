@@ -78,6 +78,13 @@
       "when": 1796685843656,
       "tag": "0010_message_voice_notes_and_read_receipts",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796688723113,
+      "tag": "0011_balance_alert_wording",
+      "breakpoints": true
     }
   ]
 }
