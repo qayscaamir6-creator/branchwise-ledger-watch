@@ -108,3 +108,24 @@ export async function registerPwa(): Promise<void> {
     // Ignore registration failures
   }
 }
+/**
+ * Loads the newest version of the app: drops the cached copies of old pages and
+ * files, asks the browser for the newest offline worker, then reloads the page.
+ * Sign-in lives in browser storage, which is left untouched, so the user stays signed in.
+ */
+export async function refreshApp(): Promise<void> {
+  if (typeof window === "undefined") return;
+  try {
+    if ("caches" in window) {
+      const names = await window.caches.keys();
+      await Promise.allSettled(names.map((name) => window.caches.delete(name)));
+    }
+    if ("serviceWorker" in navigator) {
+      const registrations = await navigator.serviceWorker.getRegistrations();
+      await Promise.allSettled(registrations.map((reg) => reg.update()));
+    }
+  } catch {
+    // Reload anyway: the network-first page load still brings the newest version.
+  }
+  window.location.reload();
+}

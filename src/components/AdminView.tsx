@@ -1,4 +1,5 @@
 import { StopAlarmBar } from "@/components/AlarmControls";
+import { RefreshAppButton } from "@/components/RefreshAppButton";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDownLeft, ArrowUpRight, Clock3, LogOut, MessageSquare, ShieldCheck, Users, Wallet } from "lucide-react";
@@ -96,10 +97,13 @@ export function AdminView({ ctx, onSignOut }: AdminViewProps) {
               )}
             </div>
           </div>
-          <Button variant="ghost" size="sm" onClick={onSignOut} className="gap-1.5 text-muted-foreground">
-            <LogOut className="h-4 w-4" />
-            Ka bax
-          </Button>
+          <div className="flex shrink-0 items-center">
+            <RefreshAppButton />
+            <Button variant="ghost" size="sm" onClick={onSignOut} className="gap-1.5 px-2 text-muted-foreground">
+              <LogOut className="h-4 w-4" />
+              Ka bax
+            </Button>
+          </div>
         </div>
         <div className="mx-auto max-w-5xl">
           <StopAlarmBar />
