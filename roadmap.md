@@ -21,3 +21,4 @@
 - [x] Username sign-in: branch name as username, 'admin' for the Admin, no email field in account creation
 - [x] Add and verify a celebratory branch welcome once per login, with logo, Somali greeting, and Bilaab Shaqada dismissal (phone/desktop, reload, and second password login).
 - [x] Xaadiriska (revised 8 Dec): Admin-managed staff list per branch/shift, day (11:00) and night (23:00) deadlines editable by Admin, 'Iska Xaadiiri' check-in on the shared branch phone with server time, 'Daahay ⏰' + $3 penalty, Admin tab with staff management, daily live log, monthly per-staff summary and waive.
+- [x] Verify official attendance deadlines with no grace period, shared-phone check-in, monthly penalties, waivers and Admin shift editing.

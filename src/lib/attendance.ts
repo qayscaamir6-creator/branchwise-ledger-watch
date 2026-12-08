@@ -62,15 +62,17 @@ export function summarizeAttendance(
   for (const row of rows) {
     const summary = row.staff_id ? out[row.staff_id] : undefined;
     if (!summary || !row.staff_id) continue;
-    days[row.staff_id]!.add(row.work_date);
+    days[row.staff_id]?.add(row.work_date);
     if (row.is_late) {
       if (row.excused) summary.excusedCount += 1;
       else summary.lateCount += 1;
     }
   }
   for (const id of staffIds) {
-    out[id]!.daysWorked = days[id]!.size;
-    out[id]!.deduction = out[id]!.lateCount * LATE_PENALTY_USD;
+    const summary = out[id];
+    if (!summary) continue;
+    summary.daysWorked = days[id]?.size ?? 0;
+    summary.deduction = summary.lateCount * LATE_PENALTY_USD;
   }
   return out;
 }

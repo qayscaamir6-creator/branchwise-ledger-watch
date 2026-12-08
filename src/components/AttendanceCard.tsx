@@ -160,7 +160,7 @@ export function AttendanceCard({ branchId, dayDeadline, nightDeadline }: Attenda
         <DialogContent className="max-h-[90dvh] w-[calc(100%-2rem)] overflow-y-auto rounded-lg">
           <DialogHeader>
             <DialogTitle>Iska Xaadiiri</DialogTitle>
-            <DialogDescription>Dooro magacaaga iyo galinkaaga, kadibna riix "Xaadiri Hadda". Waqtiga nidaamka ayaa qoraya.</DialogDescription>
+            <DialogDescription>Dooro magacaaga iyo galinkaaga, kadibna riix "Xaadiiri Hadda". Waqtiga nidaamka ayaa qoraya.</DialogDescription>
           </DialogHeader>
           {staff.length === 0 ? (
             <p className="rounded-lg bg-muted px-3 py-3 text-sm text-muted-foreground">
@@ -186,7 +186,7 @@ export function AttendanceCard({ branchId, dayDeadline, nightDeadline }: Attenda
                 </select>
               </div>
               <Button type="button" size="lg" className="h-14 w-full text-base font-bold" disabled={busy || !staffId} onClick={checkIn}>
-                {busy ? "Waa la qorayaa..." : "Xaadiri Hadda"}
+                {busy ? "Waa la qorayaa..." : "Xaadiiri Hadda"}
               </Button>
             </div>
           )}

@@ -514,6 +514,14 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      attendance_shift_timing: {
+        Args: { _deadline: string; _shift: string; _timestamp: string }
+        Returns: {
+          is_late: boolean
+          late_minutes: number
+          work_date: string
+        }[]
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
