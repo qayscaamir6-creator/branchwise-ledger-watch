@@ -373,7 +373,7 @@ export function AdminAttendanceTab({ ctx }: { ctx: UserContextDto }) {
               <div key={b.id} className="space-y-2 rounded-lg border border-border bg-card p-3">
                 <p className="flex min-w-0 items-center gap-1.5 text-sm font-semibold">
                   <BranchBadge branchNumber={b.branch_number} name={b.name} size="sm" />
-                  <span className="truncate" style={{ color: branchColor(b.branch_number) }}>{b.name}</span>
+                  <span className="min-w-0 break-words" style={{ color: branchColor(b.branch_number) }}>{b.name}</span>
                 </p>
                 <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-end gap-2">
                   <div className="space-y-1">

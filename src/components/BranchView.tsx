@@ -5,7 +5,7 @@ import suldaanLogo from "@/assets/suldaan-smart-logo.jpg.asset.json";
 import type { UserContextDto } from "@/lib/accounting.functions";
 import { balanceStatus, computeTotals, formatMoney } from "@/lib/format";
 import { Button } from "@/components/ui/button";
-import { BranchEntryRow } from "./BranchEntryRow";
+import { DailyLedger } from "./DailyLedger";
 import { BranchesOverview } from "./BranchesOverview";
 import { AttendanceCard } from "./AttendanceCard";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -37,7 +37,7 @@ function AssignedBranchView({ ctx, branch, onSignOut }: BranchViewProps & { bran
     queryFn: async () => {
       const { data, error } = await supabase
         .from("accounting_entries")
-        .select("id, entry_date, income, expense, notes, voice_note_path, voice_note_duration_sec, created_at")
+        .select("id, branch_id, entry_date, income, expense, notes, voice_note_path, voice_note_duration_sec, created_at, shift")
         .eq("branch_id", branch.id)
         .order("entry_date", { ascending: false })
         .order("created_at", { ascending: false })
@@ -64,7 +64,7 @@ function AssignedBranchView({ ctx, branch, onSignOut }: BranchViewProps & { bran
               className="h-12 w-12 shrink-0 rounded-xl border border-border object-cover sm:h-14 sm:w-14"
             />
             <div className="min-w-0">
-              <h1 className="truncate text-xl font-extrabold uppercase tracking-tight text-primary sm:text-2xl">SULDAAN SMART • {branch.name}</h1>
+              <h1 className="break-words text-xl leading-tight font-extrabold uppercase tracking-tight text-primary sm:text-2xl">SULDAAN SMART • {branch.name}</h1>
               <p className="text-[11px] font-semibold uppercase leading-tight tracking-wide text-muted-foreground sm:text-xs">XISAABAADKA SHIRKADDA SULDAAN ONLINE BUSINESS</p>
             </div>
           </div>
@@ -118,8 +118,8 @@ function AssignedBranchView({ ctx, branch, onSignOut }: BranchViewProps & { bran
           <TabsContent value="ledger" className="space-y-6">
             <ReconciliationSheet ctx={ctx} />
             <section className="space-y-3">
-              <h2 className="text-base font-semibold text-foreground">Diiwaankii Hore</h2>
-              {entries.map((entry) => <BranchEntryRow key={entry.id} entry={entry} currencyCode={ctx.currencyCode} />)}
+              <h2 className="text-base font-semibold text-foreground">Diiwaanka Maalinlaha ah</h2>
+              <DailyLedger ctx={ctx} branchId={branch.id} entries={entries} isLoading={isLoading} />
             </section>
           </TabsContent>
         </Tabs>

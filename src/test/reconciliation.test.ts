@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildDailyReport, canWriteClosing, closingDifference, effectiveBalance, formatDifference, latestClosings, profitSummary, sheetDeficits, sheetTotals, type SheetRow } from "@/lib/reconciliation";
+import { buildDailyReport, canWriteClosing, capitalSplit, groupLedgerByDay, closingDifference, effectiveBalance, formatDifference, latestClosings, profitSummary, sheetDeficits, sheetTotals, type SheetRow } from "@/lib/reconciliation";
 
 const targets: [string, number][] = [["Suldaan", 1000], ["Buundo", 200], ["888Star", 500], ["BetWinner", 600], ["WinWin", 200], ["MelBet", 200], ["Suld DBBet", 110]];
 const sheet = (closings: Record<string, number | null> = {}): SheetRow[] =>
@@ -59,5 +59,34 @@ describe("Shaxda Xisaabta Maalinlaha ah", () => {
     expect(canWriteClosing(false, "WinWin", "Suldaan")).toBe(false);
     expect(canWriteClosing(false, null, "Suldaan")).toBe(false);
     expect(canWriteClosing(true, null, "Suldaan")).toBe(true);
+  });
+});
+
+describe("Wadarta Maalin Kasta Hoosteeda", () => {
+  it("takes the surplus above the base capital as profit: $1,150 on $1,000 leaves $150 profit and $1,000 capital", () => {
+    expect(capitalSplit(1150, 1000)).toEqual({ incomeTotal: 1150, profit: 150, remaining: 1000 });
+  });
+
+  it("takes no profit at or below the base capital", () => {
+    expect(capitalSplit(1000, 1000)).toEqual({ incomeTotal: 1000, profit: 0, remaining: 1000 });
+    expect(capitalSplit(940, 1000)).toEqual({ incomeTotal: 940, profit: 0, remaining: 940 });
+  });
+
+  it("gives every day its own footer, newest day first, with profit counted per branch", () => {
+    const branches = [{ id: "suldaan", target_amount: 1000 }, { id: "winwin", target_amount: 200 }];
+    const closing = (branch_id: string, closing_date: string, closing_balance: number, target_amount: number) =>
+      ({ id: `${branch_id}-${closing_date}`, branch_id, closing_date, closing_balance, target_amount, notes: "", shift: "day" });
+    const days = groupLedgerByDay({
+      branches,
+      closings: [closing("winwin", "2026-12-09", 190, 200), closing("suldaan", "2026-12-09", 1150, 1000), closing("suldaan", "2026-12-08", 1000, 1000)],
+      entries: [{ id: "old", branch_id: "winwin", entry_date: "2026-12-07", income: 260, expense: 10 }],
+    });
+    expect(days.map((day) => day.date)).toEqual(["2026-12-09", "2026-12-08", "2026-12-07"]);
+    expect(days[0]?.branches.map((b) => b.branchId)).toEqual(["suldaan", "winwin"]);
+    // WinWin's $10 shortfall does not cancel Suldaan's $150 profit.
+    expect(days[0]?.summary).toEqual({ incomeTotal: 1340, profit: 150, remaining: 1190 });
+    expect(days[1]?.summary).toEqual({ incomeTotal: 1000, profit: 0, remaining: 1000 });
+    // A day from before the closings uses its ledger entries against the current target.
+    expect(days[2]?.summary).toEqual({ incomeTotal: 250, profit: 50, remaining: 200 });
   });
 });

@@ -24,6 +24,7 @@ export type Database = {
           id: string
           income: number
           notes: string
+          shift: string | null
           submitted_by: string
           voice_note_duration_sec: number | null
           voice_note_path: string | null
@@ -38,6 +39,7 @@ export type Database = {
           id?: string
           income?: number
           notes?: string
+          shift?: string | null
           submitted_by: string
           voice_note_duration_sec?: number | null
           voice_note_path?: string | null
@@ -51,6 +53,7 @@ export type Database = {
           id?: string
           income?: number
           notes?: string
+          shift?: string | null
           submitted_by?: string
           voice_note_duration_sec?: number | null
           voice_note_path?: string | null
@@ -227,6 +230,7 @@ export type Database = {
           created_at: string
           id: string
           notes: string
+          shift: string | null
           submitted_by: string
           target_amount: number
           updated_at: string
@@ -239,6 +243,7 @@ export type Database = {
           created_at?: string
           id?: string
           notes?: string
+          shift?: string | null
           submitted_by: string
           target_amount?: number
           updated_at?: string
@@ -250,6 +255,7 @@ export type Database = {
           created_at?: string
           id?: string
           notes?: string
+          shift?: string | null
           submitted_by?: string
           target_amount?: number
           updated_at?: string
@@ -668,6 +674,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      active_work_shift: {
+        Args: { _at: string; _branch_id: string }
+        Returns: string
+      }
       admin_label: { Args: { _user_id: string }; Returns: string }
       attendance_shift_timing: {
         Args: { _deadline: string; _shift: string; _timestamp: string }
@@ -725,6 +735,7 @@ export type Database = {
           created_at: string
           id: string
           notes: string
+          shift: string | null
           submitted_by: string
           target_amount: number
           updated_at: string
@@ -753,6 +764,10 @@ export type Database = {
       set_branch_shift_times: {
         Args: { _branch_id: string; _day: string; _night: string }
         Returns: boolean
+      }
+      shift_for_time: {
+        Args: { _at: string; _day: string; _night: string }
+        Returns: string
       }
       staff_check_in: {
         Args: { _shift: string; _staff_id: string }

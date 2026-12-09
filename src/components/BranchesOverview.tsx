@@ -74,7 +74,7 @@ export function BranchesOverview({ branches, ownBranchId, currencyCode }: Branch
               >
                 <p className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-1.5 text-sm font-semibold">
                   <BranchBadge branchNumber={branch.branch_number} name={branch.name} size="sm" />
-                  <span className="truncate" style={{ color: branchColor(branch.branch_number) }}>
+                  <span className="min-w-0 break-words" style={{ color: branchColor(branch.branch_number) }}>
                     {branch.name}
                     {branch.id === ownBranchId && <span className="font-medium text-muted-foreground"> (adiga)</span>}
                   </span>
@@ -112,7 +112,7 @@ export function BranchesOverview({ branches, ownBranchId, currencyCode }: Branch
                 className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-xl border border-border bg-card px-3 py-2.5"
               >
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-foreground">{nameById.get(entry.branch_id) ?? "Meherad"}</p>
+                  <p className="break-words text-sm font-semibold text-foreground">{nameById.get(entry.branch_id) ?? "Meherad"}</p>
                   <p className="text-[11px] text-muted-foreground">{formatEntryDate(entry.entry_date)}</p>
                 </div>
                 <div className="shrink-0 text-right text-xs font-semibold tabular-nums">

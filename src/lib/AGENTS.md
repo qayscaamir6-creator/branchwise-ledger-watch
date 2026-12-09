@@ -7,3 +7,5 @@
 - Daily reconciliation uses daily_closings (one branch/date, RLS own-branch writes or Admin) and daily_reports (Admin-set daily commission); keep difference, deficit and report maths in browser-safe reconciliation.ts so every view agrees.
 - Current branch balance is the newest daily closing, falling back to the old ledger sum only until the first closing; refresh_branch_balance_state uses the same rule so visual warnings and pushed alerts agree.
 - Daily closings and daily report realtime share useMessaging, never a second channel, so all screens refresh together.
+- A transaction's work shift (daily_closings.shift, accounting_entries.shift) is set only by database triggers through active_work_shift (open attendance check-in at the branch, else the branch's shift hours), so senders cannot choose it; an Admin correction keeps the sender's shift.
+- The per-day ledger footer (total, profit above base capital, remaining capital) comes from groupLedgerByDay / capitalSplit in reconciliation.ts, counted per branch against the closing's target snapshot, so Admin and branch views agree.

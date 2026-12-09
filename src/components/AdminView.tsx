@@ -8,7 +8,7 @@ import suldaanLogo from "@/assets/suldaan-smart-logo.jpg.asset.json";
 import type { UserContextDto } from "@/lib/accounting.functions";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { BranchEntryRow } from "./BranchEntryRow";
+import { DailyLedger } from "./DailyLedger";
 import { AdminAccountsTab } from "./AdminAccountsTab";
 import { AdminAttendanceTab } from "./AdminAttendanceTab";
 import { AdminAuditTab } from "./AdminAuditTab";
@@ -34,7 +34,7 @@ export function AdminView({ ctx, onSignOut }: AdminViewProps) {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("accounting_entries")
-        .select("id, branch_id, entry_date, income, expense, notes, voice_note_path, voice_note_duration_sec, created_at")
+        .select("id, branch_id, entry_date, income, expense, notes, voice_note_path, voice_note_duration_sec, created_at, shift")
         .order("entry_date", { ascending: false })
         .order("created_at", { ascending: false })
         .limit(500);
@@ -120,25 +120,7 @@ export function AdminView({ ctx, onSignOut }: AdminViewProps) {
                   ? "Dhammaan Diiwaanka Xisaabaadka"
                   : `Diiwaanka ${branchMap.get(selectedBranchId)?.name ?? ""}`}
               </h2>
-              {isLoading ? (
-                <p className="text-sm text-muted-foreground">Waa la soo dejinayaa...</p>
-              ) : visibleEntries.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
-                  Weli wax xisaab ah laguma soo dirin.
-                </div>
-              ) : (
-                <div className="space-y-2.5">
-                  {visibleEntries.map((entry) => (
-                    <BranchEntryRow
-                      key={entry.id}
-                      entry={entry}
-                      currencyCode={ctx.currencyCode}
-                      branchName={branchMap.get(entry.branch_id)?.name ?? "Meherad"}
-                      onDelete={() => handleDeleteEntry(entry.id)}
-                    />
-                  ))}
-                </div>
-              )}
+              <DailyLedger ctx={ctx} entries={visibleEntries} isLoading={isLoading} onDeleteEntry={(id) => void handleDeleteEntry(id)} />
             </section>
           </TabsContent>
 

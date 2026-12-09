@@ -35,3 +35,6 @@
 - [x] Profit box: TOTAL PROFIT, Masaariifta / Commission-ka Shaqaalaha input, Faa'iidada Nadiifta ah.
 - [x] Deficit alarm: light-red rows, banner 'DIGNIIN 🚨: Lacag ayaa ka dhiman xisaabta!' listing missing amounts, siren on 'Soo dir xisaabta'.
 - [x] Taariikhda + Faahfaahin fields and 'Koobi garee Warbixinta (Copy)' button after submission.
+## Wadarta Maalin Kasta Hoosteeda (requested 9 Dec 2026)
+- [x] Every transaction is tagged with the active work shift (Galinka Hore / Galinka Habeenka) from attendance, decided by the database.
+- [x] Daily summary footer under each day's submitted entries for Admin and branches: Income Guud, Faa'iidada Laga Jaray, Raasamaalka Soo Hadhay; full branch names no longer cut off.

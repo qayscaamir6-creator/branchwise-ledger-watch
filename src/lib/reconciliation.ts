@@ -113,3 +113,73 @@ export function buildDailyReport(input: { date: string; rows: ReadonlyArray<Shee
 export function canWriteClosing(isAdmin: boolean, ownBranchId: string | null, rowBranchId: string): boolean {
   return isAdmin || (ownBranchId !== null && ownBranchId === rowBranchId);
 }
+
+/** Splits a day's total (capital + profit) at the base capital: anything above the target is profit. */
+export function capitalSplit(incomeTotal: number, target: number) {
+  const income = Number.isFinite(incomeTotal) ? round2(incomeTotal) : 0;
+  const base = Number.isFinite(target) && target > 0 ? target : 0;
+  const profit = round2(Math.max(0, income - base));
+  return { incomeTotal: income, profit, remaining: round2(income - profit) };
+}
+
+export type LedgerClosing = ClosingRow & { id: string; target_amount: number; notes: string; shift: string | null };
+export type LedgerEntry = { id: string; branch_id: string; entry_date: string; income: number | string; expense: number | string };
+
+export type DayBranch<C extends LedgerClosing, E extends LedgerEntry> = {
+  branchId: string;
+  closing: C | null;
+  entries: E[];
+  incomeTotal: number;
+  profit: number;
+  remaining: number;
+};
+export type LedgerDay<C extends LedgerClosing, E extends LedgerEntry> = {
+  date: string;
+  branches: DayBranch<C, E>[];
+  summary: { incomeTotal: number; profit: number; remaining: number };
+};
+
+/**
+ * Groups everything a day's staff sent, newest day first, with the daily footer figures.
+ * A branch's total for a day is its closing balance, or the sum of its older ledger entries when the day has no closing;
+ * profit is taken per branch against the target that applied (the closing's snapshot, else the current target).
+ */
+export function groupLedgerByDay<C extends LedgerClosing, E extends LedgerEntry>(input: {
+  closings: ReadonlyArray<C>;
+  entries: ReadonlyArray<E>;
+  /** Branch ids in display order with their current targets. */
+  branches: ReadonlyArray<{ id: string; target_amount: number }>;
+}): LedgerDay<C, E>[] {
+  const days = new Map<string, Map<string, { closing: C | null; entries: E[] }>>();
+  const slot = (date: string, branchId: string) => {
+    let day = days.get(date);
+    if (!day) days.set(date, (day = new Map()));
+    let item = day.get(branchId);
+    if (!item) day.set(branchId, (item = { closing: null, entries: [] }));
+    return item;
+  };
+  for (const closing of input.closings) slot(closing.closing_date, closing.branch_id).closing = closing;
+  for (const entry of input.entries) slot(entry.entry_date, entry.branch_id).entries.push(entry);
+
+  const order = new Map(input.branches.map((branch, index) => [branch.id, index]));
+  const targets = new Map(input.branches.map((branch) => [branch.id, branch.target_amount]));
+  return [...days.entries()]
+    .sort(([a], [b]) => (a < b ? 1 : a > b ? -1 : 0))
+    .map(([date, day]) => {
+      const branches = [...day.entries()]
+        .sort(([a], [b]) => (order.get(a) ?? 999) - (order.get(b) ?? 999))
+        .map(([branchId, item]) => {
+          const total = item.closing
+            ? Number(item.closing.closing_balance)
+            : item.entries.reduce((sum, entry) => sum + (Number(entry.income) || 0) - (Number(entry.expense) || 0), 0);
+          const target = item.closing ? Number(item.closing.target_amount) : (targets.get(branchId) ?? 0);
+          return { branchId, closing: item.closing, entries: item.entries, ...capitalSplit(total, target) };
+        });
+      const summary = {
+        incomeTotal: round2(branches.reduce((sum, b) => sum + b.incomeTotal, 0)),
+        profit: round2(branches.reduce((sum, b) => sum + b.profit, 0)),
+        remaining: round2(branches.reduce((sum, b) => sum + b.remaining, 0)),
+      };
+      return { date, branches, summary };
+    });
+}

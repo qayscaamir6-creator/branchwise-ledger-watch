@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { VoiceNotePlayer } from "./VoiceNotePlayer";
+import { ShiftTag } from "./BranchBadge";
 
 export type BranchEntry = {
   id: string;
@@ -19,6 +20,7 @@ export type BranchEntry = {
   notes: string;
   voice_note_path: string | null;
   voice_note_duration_sec: number | null;
+  shift?: string | null;
 };
 
 interface BranchEntryRowProps {
@@ -83,11 +85,12 @@ export function BranchEntryRow({ entry, currencyCode, branchName, onDelete }: Br
   return (
     <div className="rounded-xl border border-border bg-card p-3.5">
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
-        <span className="flex min-w-0 items-center gap-2">
+        <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
           {branchName && (
-            <span className="truncate rounded-md bg-accent px-2 py-0.5 text-xs font-semibold text-accent-foreground">{branchName}</span>
+            <span className="whitespace-nowrap rounded-md bg-accent px-2 py-0.5 text-xs font-semibold text-accent-foreground">{branchName}</span>
           )}
-          <span className="truncate text-xs font-medium text-muted-foreground">{formatEntryDate(entry.entry_date)}</span>
+          <span className="text-xs font-medium tabular-nums text-muted-foreground">{formatEntryDate(entry.entry_date)}</span>
+          <ShiftTag shift={entry.shift} />
         </span>
         <div className="flex shrink-0 items-center gap-2.5 text-sm font-semibold tabular-nums">
           <span className="text-income">+{formatMoney(inc, currencyCode)}</span>
