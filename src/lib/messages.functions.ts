@@ -1,10 +1,10 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { MAX_MESSAGE_LENGTH, MAX_VOICE_SECONDS, MESSAGE_VOICE_FOLDER, receiptFolder, validateOutgoingMessage } from "./messages";
+import { MAX_MESSAGE_LENGTH, MAX_VOICE_SECONDS, messageVoiceFolder, receiptFolder, validateOutgoingMessage } from "./messages";
 
 const MESSAGE_COLUMNS =
-  "id, kind, sender_user_id, sender_branch_id, recipient_branch_id, is_broadcast, body, attachment_path, attachment_name, entry_id, created_at, voice_note_path, voice_note_duration_sec, sender_label";
+  "id, kind, sender_user_id, sender_branch_id, recipient_branch_id, is_broadcast, body, attachment_path, attachment_name, entry_id, created_at, voice_note_path, voice_note_duration_sec, sender_label, admin_read_at, admin_voice_played_at";
 
 export const sendInternalMessage = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -25,10 +25,20 @@ export const sendInternalMessage = createServerFn({ method: "POST" })
     const { supabase, userId } = context;
 
     const { data: isAdmin, error: roleError } = await supabase.rpc("has_role", { _user_id: userId, _role: "admin" });
-    if (roleError || !isAdmin) {
-      throw new Error("Kaliya Admin-ka ayaa fariimo diri kara.");
+    if (roleError) throw new Error("Ogolaanshaha lama xaqiijin karo. Mar kale isku day.");
+    // The Admin writes as head office (null); a branch account writes as its own branch. RLS enforces both.
+    let senderBranchId: string | null = null;
+    if (!isAdmin) {
+      const { data: profile, error: profileError } = await supabase
+        .from("profiles")
+        .select("branch_id")
+        .eq("user_id", userId)
+        .maybeSingle();
+      if (profileError || !profile?.branch_id) {
+        throw new Error("Akoonkaagu meherad kuma xirna, fariin ma diri kartid.");
+      }
+      senderBranchId = profile.branch_id;
     }
-    const senderBranchId: string | null = null;
 
     const check = validateOutgoingMessage({
       senderBranchId,
@@ -41,11 +51,11 @@ export const sendInternalMessage = createServerFn({ method: "POST" })
     if (!check.ok) throw new Error(check.reason);
 
     if (data.attachmentPath && !data.attachmentPath.startsWith(`${receiptFolder(senderBranchId)}/`)) {
-      throw new Error("Rasiidka lama aqbalin: wuxuu ka baxsan yahay kaydka Admin-ka.");
+      throw new Error("Rasiidka lama aqbalin: wuxuu ka baxsan yahay kaydkaaga.");
     }
 
-    if (data.voicePath && !data.voicePath.startsWith(`${MESSAGE_VOICE_FOLDER}/`)) {
-      throw new Error("Codka lama aqbalin: wuxuu ka baxsan yahay kaydka Admin-ka.");
+    if (data.voicePath && !data.voicePath.startsWith(`${messageVoiceFolder(senderBranchId)}/`)) {
+      throw new Error("Codka lama aqbalin: wuxuu ka baxsan yahay kaydkaaga.");
     }
 
     const { data: row, error } = await supabase
@@ -54,7 +64,7 @@ export const sendInternalMessage = createServerFn({ method: "POST" })
         kind: "message",
         sender_user_id: userId,
         sender_branch_id: senderBranchId,
-        recipient_branch_id: data.isBroadcast ? null : data.recipientBranchId,
+        recipient_branch_id: data.isBroadcast || senderBranchId !== null ? null : data.recipientBranchId,
         is_broadcast: data.isBroadcast,
         body: data.body.trim(),
         attachment_path: data.attachmentPath,

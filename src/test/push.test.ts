@@ -34,7 +34,7 @@ function row(overrides: Partial<MessageRow>): MessageRow {
 describe("who gets a phone notification", () => {
   it("sends a broadcast to every branch but not back to the Admin who wrote it", () => {
     const message = row({ is_broadcast: true });
-    expect(pushPayloadFor(message, buundo, names)?.title).toContain("Ogeysiis guud");
+    expect(pushPayloadFor(message, buundo, names)?.title).toContain("Madasha Guud");
     expect(pushPayloadFor(message, winwin, names)).not.toBeNull();
     expect(pushPayloadFor(message, admin, names)).toBeNull();
   });
@@ -153,5 +153,14 @@ describe("web push encryption", () => {
 
     expect(plain[plain.length - 1]).toBe(2);
     expect(new TextDecoder().decode(plain.slice(0, -1))).toBe(text);
+  });
+});
+
+describe("Madasha Guud phone notifications", () => {
+  it("a branch's message in the shared room reaches the other branches and the Admin, not the branch that wrote it", () => {
+    const message = row({ sender_user_id: "writer", sender_branch_id: BUUNDO, is_broadcast: true, sender_label: null });
+    expect(pushPayloadFor(message, winwin, names)?.title).toContain("Madasha Guud");
+    expect(parsePushOpen(pushPayloadFor(message, admin, names)?.url ?? "")).toBe("broadcast");
+    expect(pushPayloadFor(message, { ...buundo, userId: "writer" }, names)).toBeNull();
   });
 });

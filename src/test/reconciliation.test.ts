@@ -1,0 +1,53 @@
+import { describe, expect, it } from "vitest";
+import { buildDailyReport, closingDifference, effectiveBalance, formatDifference, latestClosings, profitSummary, sheetDeficits, sheetTotals, type SheetRow } from "@/lib/reconciliation";
+
+const targets: [string, number][] = [["Suldaan", 1000], ["Buundo", 200], ["888Star", 500], ["BetWinner", 600], ["WinWin", 200], ["MelBet", 200], ["Suld DBBet", 110]];
+const sheet = (closings: Record<string, number | null> = {}): SheetRow[] =>
+  targets.map(([name, target]) => ({ branchId: name, name, target, closing: name in closings ? (closings[name] ?? null) : target }));
+
+describe("Shaxda Xisaabta Maalinlaha ah", () => {
+  it("the seven targets add up to $2,810", () => {
+    expect(sheetTotals(sheet()).targetTotal).toBe(2810);
+  });
+
+  it("shows the difference as +$6, $0 or -$1 (Wuu dhiman yahay)", () => {
+    expect(formatDifference(closingDifference(1006, 1000))).toBe("+$6");
+    expect(formatDifference(closingDifference(200, 200))).toBe("$0");
+    expect(formatDifference(closingDifference(199, 200))).toBe("-$1 (Wuu dhiman yahay)");
+  });
+
+  it("raises the alarm when one row is short, listing the exact missing amount", () => {
+    expect(sheetDeficits(sheet())).toEqual([]);
+    expect(sheetDeficits(sheet({ WinWin: 199, Suldaan: 1006 }))).toEqual([{ name: "WinWin", missing: 1 }]);
+  });
+
+  it("raises the alarm when WADARTA GUUD is below $2,810", () => {
+    const deficits = sheetDeficits(sheet({ WinWin: 150, Suldaan: 1006 }));
+    expect(deficits).toEqual([{ name: "WinWin", missing: 50 }, { name: "WADARTA GUUD", missing: 44 }]);
+    // a row not filled in yet is not a shortage
+    expect(sheetDeficits(sheet({ WinWin: null }))).toEqual([]);
+  });
+
+  it("total profit counts only rows above target, and commission comes off it", () => {
+    const rows = sheet({ Suldaan: 1006, Buundo: 230, WinWin: 199 });
+    expect(sheetTotals(rows).net).toBe(35);
+    expect(profitSummary(rows, 10)).toEqual({ totalProfit: 36, commission: 10, netProfit: 26 });
+  });
+
+  it("a branch's balance is its newest closing, else the old ledger total", () => {
+    const latest = latestClosings([
+      { branch_id: "a", closing_date: "2026-12-08", closing_balance: 150 },
+      { branch_id: "a", closing_date: "2026-12-09", closing_balance: 199 },
+    ]);
+    expect(effectiveBalance(latest.get("a"), 900)).toBe(199);
+    expect(effectiveBalance(latest.get("b"), 900)).toBe(900);
+  });
+
+  it("the copied report lists every account, the totals and the missing amounts", () => {
+    const text = buildDailyReport({ date: "2026-12-09", rows: sheet({ WinWin: 199 }), commission: 0, notes: "Salaan" });
+    expect(text).toContain("Taariikhda: 09/12/2026");
+    expect(text).toContain("WinWin: $199 (Laga rabo $200) → -$1 (Wuu dhiman yahay)");
+    expect(text).toContain("WADARTA GUUD*: $2,809 (Laga rabo $2,810)");
+    expect(text).toContain("Faahfaahin: Salaan");
+  });
+});

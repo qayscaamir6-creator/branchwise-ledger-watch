@@ -28,3 +28,10 @@
 ## Phone push notifications (requested 8 Dec 2026)
 - [x] Push for broadcast messages, direct messages and the low-balance alarm; 'Daar Ogeysiisyada' banner; tapping opens the conversation
 - [ ] Confirm delivery on a real phone — waits on the owner publishing and tapping 'Oggolow' on a phone
+## Madasha Guud (requested 8 Dec 2026)
+- [ ] Restore the shared room 'Madasha Guud' where all branches and Admins write (text, voice, receipts), private Admin↔branch chats, sender badges, two-way read receipts; push notifications follow the same routing.
+## Shaxda Xisaabta Maalinlaha ah (requested 9 Dec 2026)
+- [ ] Replace income/expense inputs with a 4-column reconciliation table (Meheradda / Akoonka, Raasamaalka Laga Rabo, Xisaabta Xidhitaanka (Maanta), Isbeddelka) with WADARTA GUUD row and green/grey/red difference styling.
+- [ ] Profit box: TOTAL PROFIT, Masaariifta / Commission-ka Shaqaalaha input, Faa'iidada Nadiifta ah.
+- [ ] Deficit alarm: light-red rows, banner 'DIGNIIN 🚨: Lacag ayaa ka dhiman xisaabta!' listing missing amounts, siren on 'Soo dir xisaabta'.
+- [ ] Taariikhda + Faahfaahin fields and 'Koobi garee Warbixinta (Copy)' button after submission.

@@ -1,0 +1,336 @@
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Copy, Send } from "lucide-react";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import type { UserContextDto } from "@/lib/accounting.functions";
+import { formatEntryDate } from "@/lib/format";
+import {
+  buildDailyReport,
+  closingDifference,
+  differenceStatus,
+  formatDifference,
+  formatSheetMoney,
+  profitSummary,
+  sheetDeficits,
+  sheetTotals,
+  TOTAL_ROW_NAME,
+  type SheetRow,
+} from "@/lib/reconciliation";
+import { playSirenBurst } from "@/lib/siren";
+import { useDailyClosings } from "@/hooks/useDailyClosings";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+
+interface ReconciliationSheetProps {
+  ctx: UserContextDto;
+}
+
+function parseAmount(text: string): number | null {
+  if (text.trim() === "") return null;
+  const value = Number(text);
+  return Number.isFinite(value) && value >= 0 ? value : Number.NaN;
+}
+
+function DifferenceCell({ difference }: { difference: number | null }) {
+  if (difference === null) return <span className="text-muted-foreground">—</span>;
+  const status = differenceStatus(difference);
+  if (status === "above") return <span className="font-semibold text-income">{formatDifference(difference)}</span>;
+  if (status === "equal") return <span className="text-muted-foreground">$0</span>;
+  return (
+    <span className="font-extrabold text-expense">
+      {formatSheetMoney(difference)}{" "}
+      <span className="mt-0.5 inline-block rounded-sm bg-expense px-1 py-0.5 text-[10px] font-bold leading-none text-expense-foreground">
+        ⚠ Wuu dhiman yahay
+      </span>
+    </span>
+  );
+}
+
+/** The daily reconciliation table: target capital, today's closing balance and the difference for every branch. */
+export function ReconciliationSheet({ ctx }: ReconciliationSheetProps) {
+  const queryClient = useQueryClient();
+  const isAdmin = ctx.role === "admin";
+  const ownBranchId = ctx.branch?.id ?? null;
+  const canEdit = (branchId: string) => isAdmin || branchId === ownBranchId;
+  const { closings } = useDailyClosings();
+
+  const today = new Date().toISOString().slice(0, 10);
+  const [date, setDate] = useState(today);
+  const [inputs, setInputs] = useState<Record<string, string>>({});
+  const [notes, setNotes] = useState("");
+  const [commissionText, setCommissionText] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
+
+  const savedForDate = useMemo(() => closings.filter((row) => row.closing_date === date), [closings, date]);
+  const savedSignature = savedForDate.map((row) => `${row.branch_id}:${row.closing_balance}:${row.notes}`).sort().join("|");
+
+  // Saved figures for the chosen date fill the sheet, so a correction starts from what was sent.
+  useEffect(() => {
+    const next: Record<string, string> = {};
+    for (const row of savedForDate) next[row.branch_id] = String(row.closing_balance);
+    setInputs(next);
+    const ownNote = savedForDate.find((row) => (isAdmin ? row.notes : row.branch_id === ownBranchId))?.notes;
+    setNotes(ownNote ?? "");
+    setSubmitted(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [date, savedSignature]);
+
+  const { data: report } = useQuery({
+    queryKey: ["daily-report", date],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("daily_reports").select("commission").eq("report_date", date).maybeSingle();
+      if (error) throw error;
+      return { commission: Number(data?.commission ?? 0) };
+    },
+  });
+  const savedCommission = report?.commission ?? 0;
+  useEffect(() => {
+    setCommissionText(savedCommission > 0 ? String(savedCommission) : "");
+  }, [savedCommission, date]);
+
+  const rows: SheetRow[] = ctx.branches.map((branch) => {
+    const parsed = parseAmount(inputs[branch.id] ?? "");
+    return { branchId: branch.id, name: branch.name, target: branch.target_amount, closing: parsed === null || Number.isNaN(parsed) ? null : parsed };
+  });
+  const totals = sheetTotals(rows);
+  const deficits = sheetDeficits(rows);
+  const commissionValue = isAdmin ? (parseAmount(commissionText) ?? 0) : savedCommission;
+  const profit = profitSummary(rows, Number.isNaN(commissionValue) ? 0 : commissionValue);
+  const totalShort = deficits.some((item) => item.name === TOTAL_ROW_NAME);
+
+  const saveTarget = async (branchId: string, text: string, current: number) => {
+    const value = Number(text);
+    if (text.trim() === "" || !Number.isFinite(value) || value < 0) {
+      toast.error("Geli raasamaal sax ah.");
+      return;
+    }
+    if (value === current) return;
+    const { error } = await supabase.from("branches").update({ target_amount: value }).eq("id", branchId);
+    if (error) {
+      toast.error("Raasamaalka lama kaydin. Mar kale isku day.");
+      return;
+    }
+    toast.success("Raasamaalka laga rabo waa la beddelay.");
+    await queryClient.invalidateQueries({ queryKey: ["my-context"] });
+  };
+
+  const handleSubmit = async (event: FormEvent) => {
+    event.preventDefault();
+    const toSave: { branch_id: string; closing_date: string; closing_balance: number; notes: string; submitted_by: string }[] = [];
+    for (const branch of ctx.branches) {
+      if (!canEdit(branch.id)) continue;
+      const parsed = parseAmount(inputs[branch.id] ?? "");
+      if (parsed === null) continue;
+      if (Number.isNaN(parsed)) {
+        toast.error(`${branch.name}: geli tiro sax ah (oo aan ka yarayn eber).`);
+        return;
+      }
+      toSave.push({ branch_id: branch.id, closing_date: date, closing_balance: parsed, notes: notes.trim(), submitted_by: ctx.userId });
+    }
+    if (toSave.length === 0) {
+      toast.error("Geli xisaabta xidhitaanka ee maanta.");
+      return;
+    }
+    if (isAdmin && Number.isNaN(parseAmount(commissionText) ?? 0)) {
+      toast.error("Commission-ka: geli tiro sax ah.");
+      return;
+    }
+    // The alarm starts inside the tap so phones allow the sound.
+    if (deficits.length > 0) playSirenBurst(6000);
+
+    setSubmitting(true);
+    try {
+      const { error } = await supabase.from("daily_closings").upsert(toSave, { onConflict: "branch_id,closing_date" });
+      if (error) throw new Error(error.message);
+      if (isAdmin) {
+        const { error: reportError } = await supabase
+          .from("daily_reports")
+          .upsert({ report_date: date, commission: parseAmount(commissionText) ?? 0, updated_by: ctx.userId }, { onConflict: "report_date" });
+        if (reportError) throw new Error(reportError.message);
+      }
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["daily-closings"] }),
+        queryClient.invalidateQueries({ queryKey: ["daily-report"] }),
+        queryClient.invalidateQueries({ queryKey: ["my-context"] }),
+        queryClient.invalidateQueries({ queryKey: ["audit-log"] }),
+      ]);
+      setSubmitted(true);
+      if (deficits.length > 0) toast.error("Xisaabta waa la diray — 🚨 lacag ayaa ka dhiman!", { duration: 8000 });
+      else toast.success("Xisaabta waa la diray, Admin-kana waa la ogeysiiyay.");
+    } catch (err) {
+      toast.error(err instanceof Error && err.message ? err.message : "Dirista xisaabta way fashilantay.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleCopy = async () => {
+    const text = buildDailyReport({ date, rows, commission: profit.commission, notes });
+    try {
+      await navigator.clipboard.writeText(text);
+      toast.success("Warbixinta waa la koobiyeeyay — ku dheji WhatsApp.");
+    } catch {
+      toast.error("Koobiyeynta way fashilantay.");
+    }
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-4" data-testid="reconciliation-sheet">
+      {deficits.length > 0 && (
+        <div role="alert" data-testid="deficit-banner" className="alert-flash rounded-xl border-2 border-expense bg-expense px-3 py-3 text-expense-foreground">
+          <p className="text-base font-extrabold">DIGNIIN 🚨: Lacag ayaa ka dhiman xisaabta!</p>
+          <ul className="mt-1 space-y-0.5 text-sm font-semibold tabular-nums">
+            {deficits.map((item) => (
+              <li key={item.name}>
+                {item.name}: waxaa dhiman {formatSheetMoney(item.missing)}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <div className="overflow-hidden rounded-xl border border-border bg-card shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-2.5">
+          <h2 className="text-base font-bold text-foreground">Shaxda Xisaabta Maalinlaha ah</h2>
+          <span className="text-xs font-semibold tabular-nums text-muted-foreground">{formatEntryDate(date)}</span>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[340px] border-collapse text-sm tabular-nums">
+            <thead>
+              <tr className="bg-muted text-left text-[10px] font-bold uppercase leading-tight tracking-wide text-muted-foreground sm:text-xs">
+                <th scope="col" className="px-2 py-2 sm:px-3">Meheradda / Akoonka</th>
+                <th scope="col" className="px-1.5 py-2 text-right sm:px-3">Raasamaalka Laga Rabo (Target)</th>
+                <th scope="col" className="px-1.5 py-2 text-right sm:px-3">Xisaabta Xidhitaanka (Maanta)</th>
+                <th scope="col" className="px-2 py-2 text-right sm:px-3">Isbeddelka (Profit / Loss)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row) => {
+                const difference = row.closing === null ? null : closingDifference(row.closing, row.target);
+                const short = difference !== null && difference < 0;
+                const editable = canEdit(row.branchId);
+                return (
+                  <tr key={row.branchId} data-row={row.name} data-short={short} className={`border-t border-border ${short ? "bg-expense-soft" : ""}`}>
+                    <th scope="row" className="px-2 py-2 text-left font-semibold text-foreground sm:px-3">
+                      {row.name}
+                      {!isAdmin && row.branchId === ownBranchId && <span className="block text-[10px] font-medium text-muted-foreground">(adiga)</span>}
+                    </th>
+                    <td className="px-1.5 py-2 text-right sm:px-3">
+                      {isAdmin ? (
+                        <Input
+                          key={`${row.branchId}-${row.target}`}
+                          type="number"
+                          inputMode="decimal"
+                          min="0"
+                          step="0.01"
+                          defaultValue={row.target}
+                          aria-label={`Raasamaalka laga rabo: ${row.name}`}
+                          onBlur={(e) => void saveTarget(row.branchId, e.target.value, row.target)}
+                          className="ml-auto h-9 w-20 px-2 text-right"
+                        />
+                      ) : (
+                        formatSheetMoney(row.target)
+                      )}
+                    </td>
+                    <td className="px-1.5 py-2 text-right sm:px-3">
+                      {editable ? (
+                        <Input
+                          type="number"
+                          inputMode="decimal"
+                          min="0"
+                          step="0.01"
+                          placeholder="0"
+                          value={inputs[row.branchId] ?? ""}
+                          aria-label={`Xisaabta xidhitaanka: ${row.name}`}
+                          onChange={(e) => {
+                            setSubmitted(false);
+                            setInputs((prev) => ({ ...prev, [row.branchId]: e.target.value }));
+                          }}
+                          className="ml-auto h-9 w-24 px-2 text-right font-semibold"
+                        />
+                      ) : row.closing === null ? (
+                        <span className="text-muted-foreground">—</span>
+                      ) : (
+                        formatSheetMoney(row.closing)
+                      )}
+                    </td>
+                    <td className="px-2 py-2 text-right sm:px-3" data-testid={`difference-${row.name}`}>
+                      <DifferenceCell difference={difference} />
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+            <tfoot>
+              <tr data-row={TOTAL_ROW_NAME} className={`border-t-2 border-foreground/30 font-extrabold text-foreground ${totalShort ? "bg-expense-soft" : "bg-muted"}`}>
+                <th scope="row" className="px-2 py-2.5 text-left sm:px-3">{TOTAL_ROW_NAME}</th>
+                <td className="px-1.5 py-2.5 text-right sm:px-3">{formatSheetMoney(totals.targetTotal)}</td>
+                <td className="px-1.5 py-2.5 text-right sm:px-3">{formatSheetMoney(totals.closingTotal)}</td>
+                <td className="px-2 py-2.5 text-right sm:px-3" data-testid="difference-total">
+                  <DifferenceCell difference={rows.some((row) => row.closing !== null) ? totals.net : null} />
+                </td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </div>
+
+      <section className="space-y-2.5 rounded-xl border border-border bg-card p-3 shadow-xs">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
+          <p className="text-sm font-bold text-foreground">TOTAL PROFIT (Faa'iidada Guud)</p>
+          <p className="text-base font-extrabold tabular-nums text-income" data-testid="total-profit">{formatSheetMoney(profit.totalProfit)}</p>
+        </div>
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
+          <Label htmlFor="commission" className="text-sm font-medium text-foreground">Masaariifta / Commission-ka Shaqaalaha</Label>
+          {isAdmin ? (
+            <Input
+              id="commission"
+              type="number"
+              inputMode="decimal"
+              min="0"
+              step="0.01"
+              placeholder="0"
+              value={commissionText}
+              onChange={(e) => setCommissionText(e.target.value)}
+              className="h-9 w-24 px-2 text-right tabular-nums"
+            />
+          ) : (
+            <p className="text-sm font-semibold tabular-nums text-expense">-{formatSheetMoney(profit.commission)}</p>
+          )}
+        </div>
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-t border-border pt-2.5">
+          <p className="text-sm font-bold text-foreground">Faa'iidada Nadiifta ah (Net Profit)</p>
+          <p className={`text-lg font-extrabold tabular-nums ${profit.netProfit < 0 ? "text-expense" : "text-foreground"}`} data-testid="net-profit">
+            {formatSheetMoney(profit.netProfit)}
+          </p>
+        </div>
+        {!isAdmin && <p className="text-[11px] text-muted-foreground">Commission-ka waxaa dejiya Admin-ka.</p>}
+      </section>
+
+      <div className="space-y-3">
+        <div className="space-y-1.5">
+          <Label htmlFor="sheet-date">Taariikhda</Label>
+          <Input id="sheet-date" type="date" value={date} max={today} onChange={(e) => e.target.value && setDate(e.target.value)} />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="sheet-notes">Faahfaahin</Label>
+          <Textarea id="sheet-notes" value={notes} maxLength={2000} rows={2} onChange={(e) => setNotes(e.target.value)} placeholder="Faahfaahin dheeraad ah (ikhtiyaari)" />
+        </div>
+        <Button type="submit" disabled={submitting} className="h-11 w-full gap-2 text-base font-bold">
+          <Send className="h-4 w-4" />
+          {submitting ? "Waa la dirayaa..." : "Soo dir xisaabta"}
+        </Button>
+        {submitted && (
+          <Button type="button" variant="outline" onClick={() => void handleCopy()} className="h-11 w-full gap-2">
+            <Copy className="h-4 w-4" />
+            Koobi garee Warbixinta (Copy)
+          </Button>
+        )}
+      </div>
+    </form>
+  );
+}

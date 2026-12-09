@@ -219,6 +219,73 @@ export type Database = {
         }
         Relationships: []
       }
+      daily_closings: {
+        Row: {
+          branch_id: string
+          closing_balance: number
+          closing_date: string
+          created_at: string
+          id: string
+          notes: string
+          submitted_by: string
+          target_amount: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          branch_id: string
+          closing_balance: number
+          closing_date?: string
+          created_at?: string
+          id?: string
+          notes?: string
+          submitted_by: string
+          target_amount?: number
+          updated_at?: string
+        }
+        Update: {
+          branch_id?: string
+          closing_balance?: number
+          closing_date?: string
+          created_at?: string
+          id?: string
+          notes?: string
+          submitted_by?: string
+          target_amount?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "daily_closings_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      daily_reports: {
+        Row: {
+          commission: number
+          report_date: string
+          updated_at: string
+          updated_by: string
+        }
+        ComputedFields: never
+        Insert: {
+          commission?: number
+          report_date: string
+          updated_at?: string
+          updated_by: string
+        }
+        Update: {
+          commission?: number
+          report_date?: string
+          updated_at?: string
+          updated_by?: string
+        }
+        Relationships: []
+      }
       internal_messages: {
         Row: {
           admin_read_at: string | null

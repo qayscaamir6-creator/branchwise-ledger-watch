@@ -85,7 +85,7 @@ export function pushPayloadFor(
     ? (branchName(message.sender_branch_id) ?? "Meherad")
     : message.sender_label?.trim() || "Maamulka (Admin)";
   return {
-    title: message.is_broadcast ? `📢 ${sender} • Ogeysiis guud` : `💬 ${sender}`,
+    title: message.is_broadcast ? `📢 ${sender} • Madasha Guud` : `💬 ${sender}`,
     body: (messagePreview(message) || "Fariin cusub").slice(0, MAX_PUSH_BODY),
     url,
     tag,
