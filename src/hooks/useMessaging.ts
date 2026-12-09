@@ -107,7 +107,10 @@ export function useMessaging(ctx: UserContextDto) {
           refreshAudit();
           // Alerts written by database triggers have no server function behind them, so a live device asks for their phone notifications; the server sends each once.
           if (PUSH_KINDS.includes(row.kind)) void dispatchRef.current().catch(() => undefined);
-          if (row.kind === "transaction") refreshLedgers();
+          if (row.kind === "transaction") {
+            refreshLedgers();
+            void queryClient.invalidateQueries({ queryKey: ["daily-closings"] });
+          }
           if (isSystemAlert(row)) {
             void queryClient.invalidateQueries({ queryKey: ["my-context"] });
             refreshLedgers();
@@ -129,6 +132,13 @@ export function useMessaging(ctx: UserContextDto) {
       )
       // An Admin opening a branch's message stamps the row, which is that message's read receipt.
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "internal_messages" }, refresh)
+      .on("postgres_changes", { event: "*", schema: "public", table: "daily_closings" }, () => {
+        void queryClient.invalidateQueries({ queryKey: ["daily-closings"] });
+        refreshAudit();
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "daily_reports" }, () => {
+        void queryClient.invalidateQueries({ queryKey: ["daily-report"] });
+      })
       // Every signed-in account sees all branches, so any ledger change refreshes every balance.
       .on("postgres_changes", { event: "*", schema: "public", table: "accounting_entries" }, refreshLedgers)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "message_reads" }, refreshReceipts)

@@ -141,6 +141,20 @@
       "when": 1796842690711,
       "tag": "0019_daily_reconciliation_sheet",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796849148149,
+      "tag": "0020_daily_reconciliation_live_updates",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796849331922,
+      "tag": "0021_latest_daily_closing_read",
+      "breakpoints": true
     }
   ]
 }

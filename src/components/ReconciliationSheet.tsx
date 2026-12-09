@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy, Send } from "lucide-react";
 import { toast } from "sonner";
@@ -7,6 +7,7 @@ import type { UserContextDto } from "@/lib/accounting.functions";
 import { formatEntryDate } from "@/lib/format";
 import {
   buildDailyReport,
+  canWriteClosing,
   closingDifference,
   differenceStatus,
   formatDifference,
@@ -17,8 +18,10 @@ import {
   TOTAL_ROW_NAME,
   type SheetRow,
 } from "@/lib/reconciliation";
-import { playSirenBurst } from "@/lib/siren";
-import { useDailyClosings } from "@/hooks/useDailyClosings";
+import { playSirenBurst, stopSirenAlarm } from "@/lib/siren";
+import type { DailyClosing } from "@/hooks/useDailyClosings";
+import { useServerFn } from "@tanstack/react-start";
+import { dispatchPushes } from "@/lib/push.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -54,8 +57,8 @@ export function ReconciliationSheet({ ctx }: ReconciliationSheetProps) {
   const queryClient = useQueryClient();
   const isAdmin = ctx.role === "admin";
   const ownBranchId = ctx.branch?.id ?? null;
-  const canEdit = (branchId: string) => isAdmin || branchId === ownBranchId;
-  const { closings } = useDailyClosings();
+  const canEdit = (branchId: string) => canWriteClosing(isAdmin, ownBranchId, branchId);
+  const dispatchPushesFn = useServerFn(dispatchPushes);
 
   const today = new Date().toISOString().slice(0, 10);
   const [date, setDate] = useState(today);
@@ -65,14 +68,27 @@ export function ReconciliationSheet({ ctx }: ReconciliationSheetProps) {
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
 
-  const savedForDate = useMemo(() => closings.filter((row) => row.closing_date === date), [closings, date]);
+  const { data: savedForDate = [] } = useQuery({
+    queryKey: ["daily-closings", date],
+    queryFn: async (): Promise<DailyClosing[]> => {
+      const { data, error } = await supabase.from("daily_closings")
+        .select("id, branch_id, closing_date, closing_balance, target_amount, notes")
+        .eq("closing_date", date).order("branch_id");
+      if (error) throw error;
+      return (data ?? []).map((row) => ({ ...row, closing_balance: Number(row.closing_balance), target_amount: Number(row.target_amount) }));
+    },
+  });
   const savedSignature = savedForDate.map((row) => `${row.branch_id}:${row.closing_balance}:${row.notes}`).sort().join("|");
 
   // Saved figures for the chosen date fill the sheet, so a correction starts from what was sent.
   useEffect(() => {
-    const next: Record<string, string> = {};
-    for (const row of savedForDate) next[row.branch_id] = String(row.closing_balance);
-    setInputs(next);
+    setInputs((prev) => {
+      const next = { ...prev };
+      for (const row of savedForDate) {
+        if (!canEdit(row.branch_id) || !(row.branch_id in next)) next[row.branch_id] = String(row.closing_balance);
+      }
+      return next;
+    });
     const ownNote = savedForDate.find((row) => (isAdmin ? row.notes : row.branch_id === ownBranchId))?.notes;
     setNotes(ownNote ?? "");
     setSubmitted(false);
@@ -100,6 +116,9 @@ export function ReconciliationSheet({ ctx }: ReconciliationSheetProps) {
   const deficits = sheetDeficits(rows);
   const commissionValue = isAdmin ? (parseAmount(commissionText) ?? 0) : savedCommission;
   const profit = profitSummary(rows, Number.isNaN(commissionValue) ? 0 : commissionValue);
+  useEffect(() => () => stopSirenAlarm(), []);
+  const deficitSignature = deficits.map((item) => item.missing).join(",");
+  useEffect(() => { if (!deficitSignature) stopSirenAlarm(); }, [deficitSignature]);
   const totalShort = deficits.some((item) => item.name === TOTAL_ROW_NAME);
 
   const saveTarget = async (branchId: string, text: string, current: number) => {
@@ -159,6 +178,7 @@ export function ReconciliationSheet({ ctx }: ReconciliationSheetProps) {
         queryClient.invalidateQueries({ queryKey: ["audit-log"] }),
       ]);
       setSubmitted(true);
+      void dispatchPushesFn().catch(() => undefined);
       if (deficits.length > 0) toast.error("Xisaabta waa la diray — 🚨 lacag ayaa ka dhiman!", { duration: 8000 });
       else toast.success("Xisaabta waa la diray, Admin-kana waa la ogeysiiyay.");
     } catch (err) {
@@ -181,7 +201,7 @@ export function ReconciliationSheet({ ctx }: ReconciliationSheetProps) {
   return (
     <form onSubmit={handleSubmit} className="space-y-4" data-testid="reconciliation-sheet">
       {deficits.length > 0 && (
-        <div role="alert" data-testid="deficit-banner" className="alert-flash rounded-xl border-2 border-expense bg-expense px-3 py-3 text-expense-foreground">
+        <div role="alert" data-testid="deficit-banner" className="alert-flash rounded-lg border-2 border-expense bg-expense px-3 py-3 text-expense-foreground">
           <p className="text-base font-extrabold">DIGNIIN 🚨: Lacag ayaa ka dhiman xisaabta!</p>
           <ul className="mt-1 space-y-0.5 text-sm font-semibold tabular-nums">
             {deficits.map((item) => (
@@ -193,13 +213,13 @@ export function ReconciliationSheet({ ctx }: ReconciliationSheetProps) {
         </div>
       )}
 
-      <div className="overflow-hidden rounded-xl border border-border bg-card shadow-xs">
+      <div className="overflow-hidden rounded-lg border border-border bg-card shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-2.5">
           <h2 className="text-base font-bold text-foreground">Shaxda Xisaabta Maalinlaha ah</h2>
           <span className="text-xs font-semibold tabular-nums text-muted-foreground">{formatEntryDate(date)}</span>
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[340px] border-collapse text-sm tabular-nums">
+          <table className="w-full table-fixed border-collapse text-xs tabular-nums sm:text-sm">
             <thead>
               <tr className="bg-muted text-left text-[10px] font-bold uppercase leading-tight tracking-wide text-muted-foreground sm:text-xs">
                 <th scope="col" className="px-2 py-2 sm:px-3">Meheradda / Akoonka</th>
@@ -230,7 +250,7 @@ export function ReconciliationSheet({ ctx }: ReconciliationSheetProps) {
                           defaultValue={row.target}
                           aria-label={`Raasamaalka laga rabo: ${row.name}`}
                           onBlur={(e) => void saveTarget(row.branchId, e.target.value, row.target)}
-                          className="ml-auto h-9 w-20 px-2 text-right"
+                          className="ml-auto h-9 w-full min-w-0 max-w-24 px-1 text-right text-xs sm:px-2 sm:text-sm"
                         />
                       ) : (
                         formatSheetMoney(row.target)
@@ -250,7 +270,7 @@ export function ReconciliationSheet({ ctx }: ReconciliationSheetProps) {
                             setSubmitted(false);
                             setInputs((prev) => ({ ...prev, [row.branchId]: e.target.value }));
                           }}
-                          className="ml-auto h-9 w-24 px-2 text-right font-semibold"
+                          className="ml-auto h-9 w-full min-w-0 max-w-24 px-1 text-right text-xs font-semibold sm:px-2 sm:text-sm"
                         />
                       ) : row.closing === null ? (
                         <span className="text-muted-foreground">—</span>
@@ -279,7 +299,7 @@ export function ReconciliationSheet({ ctx }: ReconciliationSheetProps) {
         </div>
       </div>
 
-      <section className="space-y-2.5 rounded-xl border border-border bg-card p-3 shadow-xs">
+      <section className="space-y-2.5 rounded-lg border border-border bg-card p-3 shadow-xs">
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
           <p className="text-sm font-bold text-foreground">TOTAL PROFIT (Faa'iidada Guud)</p>
           <p className="text-base font-extrabold tabular-nums text-income" data-testid="total-profit">{formatSheetMoney(profit.totalProfit)}</p>
@@ -295,11 +315,11 @@ export function ReconciliationSheet({ ctx }: ReconciliationSheetProps) {
               step="0.01"
               placeholder="0"
               value={commissionText}
-              onChange={(e) => setCommissionText(e.target.value)}
+              onChange={(e) => { setCommissionText(e.target.value); setSubmitted(false); }}
               className="h-9 w-24 px-2 text-right tabular-nums"
             />
           ) : (
-            <p className="text-sm font-semibold tabular-nums text-expense">-{formatSheetMoney(profit.commission)}</p>
+            <p className="text-sm font-semibold tabular-nums text-expense">{formatSheetMoney(profit.commission)}</p>
           )}
         </div>
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-t border-border pt-2.5">
@@ -308,17 +328,16 @@ export function ReconciliationSheet({ ctx }: ReconciliationSheetProps) {
             {formatSheetMoney(profit.netProfit)}
           </p>
         </div>
-        {!isAdmin && <p className="text-[11px] text-muted-foreground">Commission-ka waxaa dejiya Admin-ka.</p>}
       </section>
 
       <div className="space-y-3">
         <div className="space-y-1.5">
           <Label htmlFor="sheet-date">Taariikhda</Label>
-          <Input id="sheet-date" type="date" value={date} max={today} onChange={(e) => e.target.value && setDate(e.target.value)} />
+          <Input id="sheet-date" type="date" value={date} max={today} onChange={(e) => { if (e.target.value) { setInputs({}); setDate(e.target.value); } }} />
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="sheet-notes">Faahfaahin</Label>
-          <Textarea id="sheet-notes" value={notes} maxLength={2000} rows={2} onChange={(e) => setNotes(e.target.value)} placeholder="Faahfaahin dheeraad ah (ikhtiyaari)" />
+          <Textarea id="sheet-notes" value={notes} maxLength={2000} rows={2} onChange={(e) => { setNotes(e.target.value); setSubmitted(false); }} placeholder="Faahfaahin dheeraad ah (ikhtiyaari)" />
         </div>
         <Button type="submit" disabled={submitting} className="h-11 w-full gap-2 text-base font-bold">
           <Send className="h-4 w-4" />

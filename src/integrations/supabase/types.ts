@@ -716,6 +716,26 @@ export type Database = {
         Args: { _branch_id: string; _user_id: string }
         Returns: boolean
       }
+      latest_daily_closings: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          branch_id: string
+          closing_balance: number
+          closing_date: string
+          created_at: string
+          id: string
+          notes: string
+          submitted_by: string
+          target_amount: number
+          updated_at: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "daily_closings"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
       log_admin_action: {
         Args: { _action: string; _actor: string; _details: string }
         Returns: undefined

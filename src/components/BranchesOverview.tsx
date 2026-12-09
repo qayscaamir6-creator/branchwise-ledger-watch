@@ -1,4 +1,6 @@
 import { useMemo } from "react";
+import { useDailyClosings } from "@/hooks/useDailyClosings";
+import { effectiveBalance } from "@/lib/reconciliation";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { BranchDto } from "@/lib/accounting.functions";
@@ -14,6 +16,7 @@ interface BranchesOverviewProps {
 
 /** Read-only live view of every branch: balance, target status and the latest transactions. */
 export function BranchesOverview({ branches, ownBranchId, currencyCode }: BranchesOverviewProps) {
+  const { latest } = useDailyClosings();
   const { data: entries = [], isLoading } = useQuery({
     queryKey: ["all-branch-entries"],
     queryFn: async () => {
@@ -37,9 +40,9 @@ export function BranchesOverview({ branches, ownBranchId, currencyCode }: Branch
             .filter((e) => e.branch_id === branch.id)
             .map((e) => ({ income: Number(e.income), expense: Number(e.expense) })),
         );
-        return { branch, net: totals.net };
+        return { branch, net: effectiveBalance(latest.get(branch.id), totals.net) };
       }),
-    [branches, entries],
+    [branches, entries, latest],
   );
 
   if (isLoading) {

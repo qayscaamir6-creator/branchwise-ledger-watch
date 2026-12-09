@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildDailyReport, closingDifference, effectiveBalance, formatDifference, latestClosings, profitSummary, sheetDeficits, sheetTotals, type SheetRow } from "@/lib/reconciliation";
+import { buildDailyReport, canWriteClosing, closingDifference, effectiveBalance, formatDifference, latestClosings, profitSummary, sheetDeficits, sheetTotals, type SheetRow } from "@/lib/reconciliation";
 
 const targets: [string, number][] = [["Suldaan", 1000], ["Buundo", 200], ["888Star", 500], ["BetWinner", 600], ["WinWin", 200], ["MelBet", 200], ["Suld DBBet", 110]];
 const sheet = (closings: Record<string, number | null> = {}): SheetRow[] =>
@@ -24,8 +24,9 @@ describe("Shaxda Xisaabta Maalinlaha ah", () => {
   it("raises the alarm when WADARTA GUUD is below $2,810", () => {
     const deficits = sheetDeficits(sheet({ WinWin: 150, Suldaan: 1006 }));
     expect(deficits).toEqual([{ name: "WinWin", missing: 50 }, { name: "WADARTA GUUD", missing: 44 }]);
-    // a row not filled in yet is not a shortage
-    expect(sheetDeficits(sheet({ WinWin: null }))).toEqual([]);
+    // Unfilled rows contribute zero to the total; the total still uses closing minus all targets.
+    expect(sheetDeficits(sheet({ WinWin: null }))).toEqual([{ name: "WADARTA GUUD", missing: 200 }]);
+    expect(sheetTotals(sheet({ WinWin: null })).net).toBe(-200);
   });
 
   it("total profit counts only rows above target, and commission comes off it", () => {
@@ -49,5 +50,14 @@ describe("Shaxda Xisaabta Maalinlaha ah", () => {
     expect(text).toContain("WinWin: $199 (Laga rabo $200) → -$1 (Wuu dhiman yahay)");
     expect(text).toContain("WADARTA GUUD*: $2,809 (Laga rabo $2,810)");
     expect(text).toContain("Faahfaahin: Salaan");
+  });
+});
+
+ describe("closing write access", () => {
+  it("every branch writes only its own row while Admin writes all rows", () => {
+    expect(canWriteClosing(false, "WinWin", "WinWin")).toBe(true);
+    expect(canWriteClosing(false, "WinWin", "Suldaan")).toBe(false);
+    expect(canWriteClosing(false, null, "Suldaan")).toBe(false);
+    expect(canWriteClosing(true, null, "Suldaan")).toBe(true);
   });
 });

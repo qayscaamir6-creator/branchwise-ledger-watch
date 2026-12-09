@@ -17,10 +17,10 @@ import { currentPushEndpoint } from "@/lib/push-client";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Suldaan Smart — Xisaabaadka 7-da Meheradood" },
-      { name: "description", content: "Ku midee xisaabaadka 7-da Meheradood, codadka la duubo, fariimaha gudaha, iyo ogeysiisyada tooska ah." },
-      { property: "og:title", content: "Suldaan Smart — Xisaabaadka 7-da Meheradood" },
-      { property: "og:description", content: "Ku midee xisaabaadka 7-da Meheradood, codadka la duubo, fariimaha gudaha, iyo ogeysiisyada tooska ah." },
+      { title: "Suldaan Smart — Xisaabta Maalinlaha ah" },
+      { name: "description", content: "Xisaabta maalinlaha ah, raasamaalka, faa’iidada, Xaadiriska iyo Madasha Guud ee Suldaan Smart." },
+      { property: "og:title", content: "Suldaan Smart — Xisaabta Maalinlaha ah" },
+      { property: "og:description", content: "Xisaabta maalinlaha ah, raasamaalka, faa’iidada, Xaadiriska iyo Madasha Guud ee Suldaan Smart." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],

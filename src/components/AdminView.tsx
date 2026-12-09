@@ -6,7 +6,6 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import suldaanLogo from "@/assets/suldaan-smart-logo.jpg.asset.json";
 import type { UserContextDto } from "@/lib/accounting.functions";
-import { balanceStatus, computeTotals, formatMoney } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { BranchEntryRow } from "./BranchEntryRow";
@@ -14,11 +13,10 @@ import { AdminAccountsTab } from "./AdminAccountsTab";
 import { AdminAttendanceTab } from "./AdminAttendanceTab";
 import { AdminAuditTab } from "./AdminAuditTab";
 import { MessagesPanel, UnreadBadge } from "./MessagesPanel";
-import { BranchBadge } from "./BranchBadge";
-import { branchColor } from "@/lib/branch-colors";
 import { useMessaging } from "@/hooks/useMessaging";
 import { useMessagesDeepLink } from "@/hooks/useMessagesDeepLink";
 import { PushBanner } from "./PushBanner";
+import { ReconciliationSheet } from "./ReconciliationSheet";
 
 interface AdminViewProps {
   ctx: UserContextDto;
@@ -27,7 +25,7 @@ interface AdminViewProps {
 
 export function AdminView({ ctx, onSignOut }: AdminViewProps) {
   const queryClient = useQueryClient();
-  const [selectedBranchId, setSelectedBranchId] = useState<string>("all");
+  const [selectedBranchId] = useState<string>("all");
   const messaging = useMessaging(ctx);
   const { tab, setTab, openThread, tabsRef } = useMessagesDeepLink("ledger");
 
@@ -46,19 +44,6 @@ export function AdminView({ ctx, onSignOut }: AdminViewProps) {
   });
 
   const branchMap = useMemo(() => new Map(ctx.branches.map((b) => [b.id, b])), [ctx.branches]);
-
-  const grandTotals = useMemo(
-    () => computeTotals(entries.map((e) => ({ income: Number(e.income), expense: Number(e.expense) }))),
-    [entries],
-  );
-
-  const branchSummaries = useMemo(() => {
-    return ctx.branches.map((b) => {
-      const branchEntries = entries.filter((e) => e.branch_id === b.id);
-      const totals = computeTotals(branchEntries.map((e) => ({ income: Number(e.income), expense: Number(e.expense) })));
-      return { branch: b, count: branchEntries.length, ...totals };
-    });
-  }, [ctx.branches, entries]);
 
   const visibleEntries = useMemo(
     () => (selectedBranchId === "all" ? entries : entries.filter((e) => e.branch_id === selectedBranchId)),
@@ -111,26 +96,7 @@ export function AdminView({ ctx, onSignOut }: AdminViewProps) {
 
       <main className="mx-auto max-w-5xl space-y-6 px-4 pt-5">
         <PushBanner />
-        <section className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <div className="rounded-xl border border-border bg-card p-4">
-            <p className="text-xs font-medium text-muted-foreground">Wadarta Soo Gashay ({ctx.branches.length} Meheradood)</p>
-            <p className="mt-1 text-2xl font-bold tabular-nums text-income">
-              {formatMoney(grandTotals.income, ctx.currencyCode)}
-            </p>
-          </div>
-          <div className="rounded-xl border border-border bg-card p-4">
-            <p className="text-xs font-medium text-muted-foreground">Wadarta Baxday ({ctx.branches.length} Meheradood)</p>
-            <p className="mt-1 text-2xl font-bold tabular-nums text-expense">
-              {formatMoney(grandTotals.expense, ctx.currencyCode)}
-            </p>
-          </div>
-          <div className="rounded-xl border border-primary/25 bg-accent/50 p-4">
-            <p className="text-xs font-medium text-accent-foreground">Isku Darka Guud (Haraaga)</p>
-            <p className="mt-1 text-2xl font-bold tabular-nums text-foreground">
-              {formatMoney(grandTotals.net, ctx.currencyCode)}
-            </p>
-          </div>
-        </section>
+
 
         <div ref={tabsRef} className="scroll-mt-28">
         <Tabs value={tab} onValueChange={setTab} className="space-y-5">
@@ -146,57 +112,7 @@ export function AdminView({ ctx, onSignOut }: AdminViewProps) {
           </TabsList>
 
           <TabsContent value="ledger" className="space-y-5">
-            <section className="space-y-2.5">
-              <div className="flex items-center justify-between">
-                <h2 className="text-sm font-semibold text-foreground">Kala dooro Meherad</h2>
-                {selectedBranchId !== "all" && (
-                  <Button type="button" variant="link" size="sm" onClick={() => setSelectedBranchId("all")} className="h-auto p-0 text-xs">
-                    Muuji dhammaan
-                  </Button>
-                )}
-              </div>
-              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                {branchSummaries.map(({ branch, income, expense, net, count }) => {
-                  const active = selectedBranchId === branch.id;
-                  const status = balanceStatus(net, branch.target_amount);
-                  const tone =
-                    status === "below"
-                      ? "border-expense bg-expense-soft"
-                      : status === "above"
-                        ? "border-income bg-income-soft"
-                        : "border-border bg-card hover:border-primary/40";
-                  return (
-                    <button
-                      key={branch.id}
-                      type="button"
-                      onClick={() => setSelectedBranchId(active ? "all" : branch.id)}
-                      aria-pressed={active}
-                      data-balance-status={status}
-                      className={`rounded-xl border-2 p-3 text-left transition-colors ${tone} ${active ? "ring-2 ring-primary" : ""}`}
-                    >
-                      <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-1.5">
-                        <BranchBadge branchNumber={branch.branch_number} name={branch.name} size="sm" />
-                        <span className="truncate text-sm font-semibold" style={{ color: branchColor(branch.branch_number) }}>{branch.name}</span>
-                        <span className="text-[11px] tabular-nums text-muted-foreground">{count}</span>
-                      </div>
-                      <p className="mt-1.5 text-base font-bold tabular-nums text-foreground">
-                        {formatMoney(net, ctx.currencyCode)}
-                      </p>
-                      {status !== "none" && (
-                        <p className={`mt-0.5 text-[11px] font-semibold ${status === "below" ? "text-expense" : status === "above" ? "text-income" : "text-muted-foreground"}`}>
-                          {status === "below" ? "🚨 Ka hooseeya xadka" : status === "above" ? "🎉 Ka badan xadka" : "Xadka ayuu joogaa"}
-                          <span className="font-medium tabular-nums text-muted-foreground"> • {formatMoney(branch.target_amount, ctx.currencyCode)}</span>
-                        </p>
-                      )}
-                      <div className="mt-1 flex items-center justify-between text-[11px] tabular-nums">
-                        <span className="text-income">+{formatMoney(income, ctx.currencyCode)}</span>
-                        <span className="text-expense">-{formatMoney(expense, ctx.currencyCode)}</span>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
+            <ReconciliationSheet ctx={ctx} />
 
             <section className="space-y-3">
               <h2 className="text-base font-semibold text-foreground">

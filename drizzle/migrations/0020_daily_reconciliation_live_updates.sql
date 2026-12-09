@@ -1,0 +1,8 @@
+ALTER PUBLICATION supabase_realtime ADD TABLE public.daily_closings, public.daily_reports;
+ALTER POLICY "Admin and assigned branch users read all closings" ON public.daily_closings USING ((select public.has_role((select auth.uid()), 'admin'::public.app_role)) OR (select public.is_assigned_branch_user((select auth.uid()))));
+ALTER POLICY "Branch submits its own closing; admin any" ON public.daily_closings WITH CHECK ((select public.has_role((select auth.uid()), 'admin'::public.app_role)) OR public.is_branch_member((select auth.uid()), branch_id));
+ALTER POLICY "Branch corrects its own closing; admin any" ON public.daily_closings USING ((select public.has_role((select auth.uid()), 'admin'::public.app_role)) OR public.is_branch_member((select auth.uid()), branch_id)) WITH CHECK ((select public.has_role((select auth.uid()), 'admin'::public.app_role)) OR public.is_branch_member((select auth.uid()), branch_id));
+ALTER POLICY "Only admin deletes closings" ON public.daily_closings USING ((select public.has_role((select auth.uid()), 'admin'::public.app_role)));
+ALTER POLICY "Admin and assigned branch users read daily reports" ON public.daily_reports USING ((select public.has_role((select auth.uid()), 'admin'::public.app_role)) OR (select public.is_assigned_branch_user((select auth.uid()))));
+ALTER POLICY "Only admin sets the commission" ON public.daily_reports WITH CHECK ((select public.has_role((select auth.uid()), 'admin'::public.app_role)) AND updated_by = (select auth.uid()));
+ALTER POLICY "Only admin changes the commission" ON public.daily_reports USING ((select public.has_role((select auth.uid()), 'admin'::public.app_role))) WITH CHECK ((select public.has_role((select auth.uid()), 'admin'::public.app_role)) AND updated_by = (select auth.uid()));

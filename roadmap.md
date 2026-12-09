@@ -16,7 +16,7 @@
 ## Permissions and visibility (requested 7 Dec 2026)
 - [x] Branch accounts add and edit only their own branch's transactions (single in/out)
 - [x] Every branch sees live balances, target status and recent updates of all branches, read-only
-- [x] Only the Admin sends messages/announcements; branches read them with instant alerts
+- [x] Superseded by Madasha Guud: Admin and branches can now send in the shared room and privately Admin↔branch.
 - [x] Fariimaha: Admin voice notes and read receipts (✓ La diray / ✓✓ La arkay with time, voice played)
 - [x] Username sign-in: branch name as username, 'admin' for the Admin, no email field in account creation
 - [x] Add and verify a celebratory branch welcome once per login, with logo, Somali greeting, and Bilaab Shaqada dismissal (phone/desktop, reload, and second password login).
@@ -29,9 +29,9 @@
 - [x] Push for broadcast messages, direct messages and the low-balance alarm; 'Daar Ogeysiisyada' banner; tapping opens the conversation
 - [ ] Confirm delivery on a real phone — waits on the owner publishing and tapping 'Oggolow' on a phone
 ## Madasha Guud (requested 8 Dec 2026)
-- [ ] Restore the shared room 'Madasha Guud' where all branches and Admins write (text, voice, receipts), private Admin↔branch chats, sender badges, two-way read receipts; push notifications follow the same routing.
+- [x] Restore the shared room 'Madasha Guud' where all branches and Admins write (text, voice, receipts), private Admin↔branch chats, sender badges, two-way read receipts; push notifications follow the same routing.
 ## Shaxda Xisaabta Maalinlaha ah (requested 9 Dec 2026)
-- [ ] Replace income/expense inputs with a 4-column reconciliation table (Meheradda / Akoonka, Raasamaalka Laga Rabo, Xisaabta Xidhitaanka (Maanta), Isbeddelka) with WADARTA GUUD row and green/grey/red difference styling.
-- [ ] Profit box: TOTAL PROFIT, Masaariifta / Commission-ka Shaqaalaha input, Faa'iidada Nadiifta ah.
-- [ ] Deficit alarm: light-red rows, banner 'DIGNIIN 🚨: Lacag ayaa ka dhiman xisaabta!' listing missing amounts, siren on 'Soo dir xisaabta'.
-- [ ] Taariikhda + Faahfaahin fields and 'Koobi garee Warbixinta (Copy)' button after submission.
+- [x] Replace income/expense inputs with a 4-column reconciliation table (Meheradda / Akoonka, Raasamaalka Laga Rabo, Xisaabta Xidhitaanka (Maanta), Isbeddelka) with WADARTA GUUD row and green/grey/red difference styling.
+- [x] Profit box: TOTAL PROFIT, Masaariifta / Commission-ka Shaqaalaha input, Faa'iidada Nadiifta ah.
+- [x] Deficit alarm: light-red rows, banner 'DIGNIIN 🚨: Lacag ayaa ka dhiman xisaabta!' listing missing amounts, siren on 'Soo dir xisaabta'.
+- [x] Taariikhda + Faahfaahin fields and 'Koobi garee Warbixinta (Copy)' button after submission.

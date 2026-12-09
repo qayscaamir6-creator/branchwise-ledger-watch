@@ -35,12 +35,11 @@ export function sheetTotals(rows: ReadonlyArray<SheetRow>) {
   const targetTotal = round2(rows.reduce((sum, row) => sum + row.target, 0));
   const closingTotal = round2(rows.reduce((sum, row) => sum + (row.closing ?? 0), 0));
   const complete = rows.length > 0 && rows.every((row) => row.closing !== null);
-  const entered = rows.filter((row) => row.closing !== null);
-  const net = round2(entered.reduce((sum, row) => sum + ((row.closing ?? 0) - row.target), 0));
+  const net = round2(closingTotal - targetTotal);
   return { targetTotal, closingTotal, net, complete };
 }
 
-/** Every missing amount: each row below its target, plus the grand total once every row is filled and it is short. */
+/** Every missing amount: each row below its target, plus the grand total when at least one row is filled and it is short. */
 export function sheetDeficits(rows: ReadonlyArray<SheetRow>): { name: string; missing: number }[] {
   const list: { name: string; missing: number }[] = [];
   for (const row of rows) {
@@ -49,7 +48,7 @@ export function sheetDeficits(rows: ReadonlyArray<SheetRow>): { name: string; mi
     if (difference < 0) list.push({ name: row.name, missing: -difference });
   }
   const totals = sheetTotals(rows);
-  if (totals.complete && totals.closingTotal < totals.targetTotal) {
+  if (rows.some((row) => row.closing !== null) && totals.closingTotal < totals.targetTotal) {
     list.push({ name: TOTAL_ROW_NAME, missing: round2(totals.targetTotal - totals.closingTotal) });
   }
   return list;
@@ -108,4 +107,9 @@ export function buildDailyReport(input: { date: string; rows: ReadonlyArray<Shee
   }
   if (input.notes.trim()) lines.push("", `Faahfaahin: ${input.notes.trim()}`);
   return lines.join("\n");
+}
+
+/** Admin edits every closing; a branch edits its own row only. */
+export function canWriteClosing(isAdmin: boolean, ownBranchId: string | null, rowBranchId: string): boolean {
+  return isAdmin || (ownBranchId !== null && ownBranchId === rowBranchId);
 }
