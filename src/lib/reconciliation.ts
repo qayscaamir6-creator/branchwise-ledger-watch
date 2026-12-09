@@ -1,10 +1,20 @@
 /** Browser-safe rules for the daily reconciliation sheet (Shaxda Xisaabta Maalinlaha ah). */
 
-export type SheetRow = { branchId: string; name: string; target: number; closing: number | null };
+export type SheetRow = { branchId: string; name: string; target: number; closing: number | null; submitted?: number | null; deducted?: number };
 export type DifferenceStatus = "above" | "equal" | "below";
 export const TOTAL_ROW_NAME = "WADARTA GUUD";
 
 const round2 = (value: number) => Math.round(value * 100) / 100;
+
+/** Separate staff submissions from Admin withdrawals; remaining balance may be below zero. */
+export function reconciliationAmounts(submitted: number, deducted: number, target: number) {
+  const closing = round2(round2(submitted) - round2(deducted));
+  return { closing, difference: closingDifference(closing, target) };
+}
+
+export function canWriteDeduction(role: "admin" | "branch" | "unassigned"): boolean {
+  return role === "admin";
+}
 
 /** Closing balance minus the target capital. */
 export function closingDifference(closing: number, target: number): number {
@@ -34,9 +44,11 @@ export function formatDifference(difference: number): string {
 export function sheetTotals(rows: ReadonlyArray<SheetRow>) {
   const targetTotal = round2(rows.reduce((sum, row) => sum + row.target, 0));
   const closingTotal = round2(rows.reduce((sum, row) => sum + (row.closing ?? 0), 0));
+  const submittedTotal = round2(rows.reduce((sum, row) => sum + (row.submitted ?? row.closing ?? 0), 0));
+  const deductedTotal = round2(rows.reduce((sum, row) => sum + (row.deducted ?? 0), 0));
   const complete = rows.length > 0 && rows.every((row) => row.closing !== null);
   const net = round2(closingTotal - targetTotal);
-  return { targetTotal, closingTotal, net, complete };
+  return { targetTotal, submittedTotal, deductedTotal, closingTotal, net, complete };
 }
 
 /** Every missing amount: each row below its target, plus the grand total when at least one row is filled and it is short. */
@@ -93,7 +105,9 @@ export function buildDailyReport(input: { date: string; rows: ReadonlyArray<Shee
     ...input.rows.map((row) =>
       row.closing === null
         ? `${row.name}: — (Laga rabo ${formatSheetMoney(row.target)})`
-        : `${row.name}: ${formatSheetMoney(row.closing)} (Laga rabo ${formatSheetMoney(row.target)}) → ${formatDifference(closingDifference(row.closing, row.target))}`,
+        : row.submitted !== undefined
+          ? `${row.name}: SOO GUDBIYAY ${formatSheetMoney(row.submitted ?? 0)} | LAGA JARAY -${formatSheetMoney(row.deducted ?? 0)} | XIDHITAANKA ${formatSheetMoney(row.closing)} | TARGET ${formatSheetMoney(row.target)} → ${formatDifference(closingDifference(row.closing, row.target))}`
+          : `${row.name}: ${formatSheetMoney(row.closing)} (Laga rabo ${formatSheetMoney(row.target)}) → ${formatDifference(closingDifference(row.closing, row.target))}`,
     ),
     "",
     `*${TOTAL_ROW_NAME}*: ${formatSheetMoney(totals.closingTotal)} (Laga rabo ${formatSheetMoney(totals.targetTotal)}) → ${formatDifference(totals.net)}`,

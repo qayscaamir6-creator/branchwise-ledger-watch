@@ -1,11 +1,25 @@
 import { describe, expect, it } from "vitest";
-import { buildDailyReport, canWriteClosing, capitalSplit, groupLedgerByDay, closingDifference, effectiveBalance, formatDifference, latestClosings, profitSummary, sheetDeficits, sheetTotals, type SheetRow } from "@/lib/reconciliation";
+import { buildDailyReport, canWriteClosing, canWriteDeduction, capitalSplit, groupLedgerByDay, closingDifference, effectiveBalance, formatDifference, latestClosings, profitSummary, reconciliationAmounts, sheetDeficits, sheetTotals, type SheetRow } from "@/lib/reconciliation";
 
 const targets: [string, number][] = [["Suldaan", 1000], ["Buundo", 200], ["888Star", 500], ["BetWinner", 600], ["WinWin", 200], ["MelBet", 200], ["Suld DBBet", 110]];
 const sheet = (closings: Record<string, number | null> = {}): SheetRow[] =>
   targets.map(([name, target]) => ({ branchId: name, name, target, closing: name in closings ? (closings[name] ?? null) : target }));
 
 describe("Shaxda Xisaabta Maalinlaha ah", () => {
+  it("subtracts a $40 deduction from $1,100 submitted, leaving $1,060 and $60 profit against $1,000", () => {
+    expect(reconciliationAmounts(1100, 40, 1000)).toEqual({ closing: 1060, difference: 60 });
+  });
+
+  it("reports a loss when deductions leave the account below its target", () => {
+    expect(reconciliationAmounts(1100, 140, 1000)).toEqual({ closing: 960, difference: -40 });
+  });
+
+  it("keeps submitted, deducted and remaining totals separate", () => {
+    const rows: SheetRow[] = [{ branchId: "s", name: "Suldaan", target: 1000, submitted: 1100, deducted: 40, closing: 1060 }];
+    expect(sheetTotals(rows)).toMatchObject({ submittedTotal: 1100, deductedTotal: 40, closingTotal: 1060, net: 60 });
+    expect(profitSummary(rows, 0).totalProfit).toBe(60);
+  });
+
   it("the seven targets add up to $2,810", () => {
     expect(sheetTotals(sheet()).targetTotal).toBe(2810);
   });
@@ -54,6 +68,11 @@ describe("Shaxda Xisaabta Maalinlaha ah", () => {
 });
 
  describe("closing write access", () => {
+  it("only Admin may edit deductions", () => {
+    expect(canWriteDeduction("admin")).toBe(true);
+    expect(canWriteDeduction("branch")).toBe(false);
+    expect(canWriteDeduction("unassigned")).toBe(false);
+  });
   it("every branch writes only its own row while Admin writes all rows", () => {
     expect(canWriteClosing(false, "WinWin", "WinWin")).toBe(true);
     expect(canWriteClosing(false, "WinWin", "Suldaan")).toBe(false);

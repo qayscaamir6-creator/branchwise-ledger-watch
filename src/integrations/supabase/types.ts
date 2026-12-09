@@ -228,9 +228,11 @@ export type Database = {
           closing_balance: number
           closing_date: string
           created_at: string
+          deducted_amount: number
           id: string
           notes: string
           shift: string | null
+          submitted_amount: number | null
           submitted_by: string
           target_amount: number
           updated_at: string
@@ -241,9 +243,11 @@ export type Database = {
           closing_balance: number
           closing_date?: string
           created_at?: string
+          deducted_amount?: number
           id?: string
           notes?: string
           shift?: string | null
+          submitted_amount?: number | null
           submitted_by: string
           target_amount?: number
           updated_at?: string
@@ -253,9 +257,11 @@ export type Database = {
           closing_balance?: number
           closing_date?: string
           created_at?: string
+          deducted_amount?: number
           id?: string
           notes?: string
           shift?: string | null
+          submitted_amount?: number | null
           submitted_by?: string
           target_amount?: number
           updated_at?: string
@@ -733,9 +739,11 @@ export type Database = {
           closing_balance: number
           closing_date: string
           created_at: string
+          deducted_amount: number
           id: string
           notes: string
           shift: string | null
+          submitted_amount: number | null
           submitted_by: string
           target_amount: number
           updated_at: string
@@ -757,6 +765,7 @@ export type Database = {
         Args: { _branch_id: string }
         Returns: undefined
       }
+      save_reconciliation_rows: { Args: { _rows: Json }; Returns: undefined }
       set_attendance_excused: {
         Args: { _excused: boolean; _record_id: string }
         Returns: boolean

@@ -8,11 +8,13 @@ import { formatEntryDate } from "@/lib/format";
 import {
   buildDailyReport,
   canWriteClosing,
+  canWriteDeduction,
   closingDifference,
   differenceStatus,
   formatDifference,
   formatSheetMoney,
   profitSummary,
+  reconciliationAmounts,
   sheetDeficits,
   sheetTotals,
   TOTAL_ROW_NAME,
@@ -63,6 +65,7 @@ export function ReconciliationSheet({ ctx }: ReconciliationSheetProps) {
   const today = new Date().toISOString().slice(0, 10);
   const [date, setDate] = useState(today);
   const [inputs, setInputs] = useState<Record<string, string>>({});
+  const [deductions, setDeductions] = useState<Record<string, string>>({});
   const [notes, setNotes] = useState("");
   const [commissionText, setCommissionText] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -72,20 +75,27 @@ export function ReconciliationSheet({ ctx }: ReconciliationSheetProps) {
     queryKey: ["daily-closings", date],
     queryFn: async (): Promise<DailyClosing[]> => {
       const { data, error } = await supabase.from("daily_closings")
-        .select("id, branch_id, closing_date, closing_balance, target_amount, notes")
+        .select("id, branch_id, closing_date, closing_balance, submitted_amount, deducted_amount, target_amount, notes")
         .eq("closing_date", date).order("branch_id");
       if (error) throw error;
       return (data ?? []).map((row) => ({ ...row, closing_balance: Number(row.closing_balance), target_amount: Number(row.target_amount) }));
     },
   });
-  const savedSignature = savedForDate.map((row) => `${row.branch_id}:${row.closing_balance}:${row.notes}`).sort().join("|");
+  const savedSignature = savedForDate.map((row) => `${row.branch_id}:${row.submitted_amount}:${row.deducted_amount}:${row.notes}`).sort().join("|");
 
   // Saved figures for the chosen date fill the sheet, so a correction starts from what was sent.
   useEffect(() => {
     setInputs((prev) => {
       const next = { ...prev };
       for (const row of savedForDate) {
-        if (!canEdit(row.branch_id) || !(row.branch_id in next)) next[row.branch_id] = String(row.closing_balance);
+        if (!canEdit(row.branch_id) || !(row.branch_id in next)) next[row.branch_id] = String(row.submitted_amount ?? row.closing_balance);
+      }
+      return next;
+    });
+    setDeductions((prev) => {
+      const next = { ...prev };
+      for (const row of savedForDate) {
+        if (!isAdmin || !(row.branch_id in next)) next[row.branch_id] = String(row.deducted_amount ?? 0);
       }
       return next;
     });
@@ -110,7 +120,11 @@ export function ReconciliationSheet({ ctx }: ReconciliationSheetProps) {
 
   const rows: SheetRow[] = ctx.branches.map((branch) => {
     const parsed = parseAmount(inputs[branch.id] ?? "");
-    return { branchId: branch.id, name: branch.name, target: branch.target_amount, closing: parsed === null || Number.isNaN(parsed) ? null : parsed };
+    const deduction = parseAmount(deductions[branch.id] ?? "") ?? 0;
+    const submitted = parsed === null || Number.isNaN(parsed) ? null : parsed;
+    const deducted = Number.isNaN(deduction) ? 0 : deduction;
+    return { branchId: branch.id, name: branch.name, target: branch.target_amount, submitted, deducted,
+      closing: submitted === null ? null : reconciliationAmounts(submitted, deducted, branch.target_amount).closing };
   });
   const totals = sheetTotals(rows);
   const deficits = sheetDeficits(rows);
@@ -139,7 +153,7 @@ export function ReconciliationSheet({ ctx }: ReconciliationSheetProps) {
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
-    const toSave: { branch_id: string; closing_date: string; closing_balance: number; notes: string; submitted_by: string }[] = [];
+    const toSave: { branch_id: string; closing_date: string; submitted_amount: number; deducted_amount?: number; notes: string }[] = [];
     for (const branch of ctx.branches) {
       if (!canEdit(branch.id)) continue;
       const parsed = parseAmount(inputs[branch.id] ?? "");
@@ -148,10 +162,16 @@ export function ReconciliationSheet({ ctx }: ReconciliationSheetProps) {
         toast.error(`${branch.name}: geli tiro sax ah (oo aan ka yarayn eber).`);
         return;
       }
-      toSave.push({ branch_id: branch.id, closing_date: date, closing_balance: parsed, notes: notes.trim(), submitted_by: ctx.userId });
+      const deduction = parseAmount(deductions[branch.id] ?? "") ?? 0;
+      if (isAdmin && Number.isNaN(deduction)) {
+        toast.error(`${branch.name}: geli lacagta laga jaray oo sax ah.`);
+        return;
+      }
+      toSave.push({ branch_id: branch.id, closing_date: date, submitted_amount: parsed, notes: notes.trim(),
+        ...(isAdmin ? { deducted_amount: deduction } : {}) });
     }
     if (toSave.length === 0) {
-      toast.error("Geli xisaabta xidhitaanka ee maanta.");
+      toast.error("Geli lacagta maanta la soo gudbiyay.");
       return;
     }
     if (isAdmin && Number.isNaN(parseAmount(commissionText) ?? 0)) {
@@ -163,7 +183,7 @@ export function ReconciliationSheet({ ctx }: ReconciliationSheetProps) {
 
     setSubmitting(true);
     try {
-      const { error } = await supabase.from("daily_closings").upsert(toSave, { onConflict: "branch_id,closing_date" });
+      const { error } = await supabase.rpc("save_reconciliation_rows", { _rows: toSave });
       if (error) throw new Error(error.message);
       if (isAdmin) {
         const { error: reportError } = await supabase
@@ -219,13 +239,19 @@ export function ReconciliationSheet({ ctx }: ReconciliationSheetProps) {
           <span className="text-xs font-semibold tabular-nums text-muted-foreground">{formatEntryDate(date)}</span>
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full table-fixed border-collapse text-xs tabular-nums sm:text-sm">
+          <table className="w-full min-w-[820px] table-fixed border-collapse text-xs tabular-nums sm:text-sm">
+            <colgroup>
+              <col className="w-[18%]" /><col className="w-[14%]" /><col className="w-[16%]" />
+              <col className="w-[16%]" /><col className="w-[16%]" /><col className="w-[20%]" />
+            </colgroup>
             <thead>
-              <tr className="bg-muted text-left text-[10px] font-bold uppercase leading-tight tracking-wide text-muted-foreground sm:text-xs">
-                <th scope="col" className="px-2 py-2 sm:px-3">Meheradda / Akoonka</th>
-                <th scope="col" className="px-1.5 py-2 text-right sm:px-3">Raasamaalka Laga Rabo (Target)</th>
-                <th scope="col" className="px-1.5 py-2 text-right sm:px-3">Xisaabta Xidhitaanka (Maanta)</th>
-                <th scope="col" className="px-2 py-2 text-right sm:px-3">Isbeddelka (Profit / Loss)</th>
+              <tr className="bg-muted text-left text-[10px] font-bold uppercase leading-tight text-muted-foreground sm:text-xs">
+                <th scope="col" className="px-2 py-2 sm:px-3">MEHERADDA</th>
+                <th scope="col" className="px-1.5 py-2 text-right sm:px-3">TARGET</th>
+                <th scope="col" className="px-1.5 py-2 text-right sm:px-3">SOO GUDBIYAY</th>
+                <th scope="col" className="px-1.5 py-2 text-right sm:px-3">LAGA JARAY (-)</th>
+                <th scope="col" className="px-1.5 py-2 text-right sm:px-3">XIDHITAANKA</th>
+                <th scope="col" className="px-2 py-2 text-right sm:px-3">ISBEDDELKA</th>
               </tr>
             </thead>
             <tbody>
@@ -235,7 +261,7 @@ export function ReconciliationSheet({ ctx }: ReconciliationSheetProps) {
                 const editable = canEdit(row.branchId);
                 return (
                   <tr key={row.branchId} data-row={row.name} data-short={short} className={`border-t border-border ${short ? "bg-expense-soft" : ""}`}>
-                    <th scope="row" className="px-2 py-2 text-left font-semibold text-foreground sm:px-3">
+                    <th scope="row" className="px-2 py-2 text-left font-semibold break-words text-foreground sm:px-3">
                       {row.name}
                       {!isAdmin && row.branchId === ownBranchId && <span className="block text-[10px] font-medium text-muted-foreground">(adiga)</span>}
                     </th>
@@ -265,18 +291,33 @@ export function ReconciliationSheet({ ctx }: ReconciliationSheetProps) {
                           step="0.01"
                           placeholder="0"
                           value={inputs[row.branchId] ?? ""}
-                          aria-label={`Xisaabta xidhitaanka: ${row.name}`}
+                          aria-label={`Soo gudbiyay: ${row.name}`}
                           onChange={(e) => {
                             setSubmitted(false);
                             setInputs((prev) => ({ ...prev, [row.branchId]: e.target.value }));
                           }}
                           className="ml-auto h-9 w-full min-w-0 max-w-24 px-1 text-right text-xs font-semibold sm:px-2 sm:text-sm"
                         />
-                      ) : row.closing === null ? (
+                      ) : row.submitted === null ? (
                         <span className="text-muted-foreground">—</span>
                       ) : (
-                        formatSheetMoney(row.closing)
+                        formatSheetMoney(row.submitted ?? 0)
                       )}
+                    </td>
+                    <td className="px-1.5 py-2 text-right sm:px-3">
+                      {canWriteDeduction(ctx.role) ? (
+                        <div className="flex items-center justify-end gap-1 text-expense">
+                          <span aria-hidden="true">−</span>
+                          <Input type="number" inputMode="decimal" min="0" step="0.01" placeholder="0"
+                            value={deductions[row.branchId] ?? ""}
+                            aria-label={`Laga jaray: ${row.name}`}
+                            onChange={(e) => { setSubmitted(false); setDeductions((prev) => ({ ...prev, [row.branchId]: e.target.value })); }}
+                            className="h-9 w-full min-w-0 max-w-24 px-1 text-right text-xs font-semibold sm:px-2 sm:text-sm" />
+                        </div>
+                      ) : <span className="font-semibold text-expense">−{formatSheetMoney(row.deducted ?? 0)}</span>}
+                    </td>
+                    <td className="px-1.5 py-2 text-right font-bold text-foreground sm:px-3" data-testid={`remaining-${row.name}`}>
+                      {row.closing === null ? <span className="text-muted-foreground">—</span> : formatSheetMoney(row.closing)}
                     </td>
                     <td className="px-2 py-2 text-right sm:px-3" data-testid={`difference-${row.name}`}>
                       <DifferenceCell difference={difference} />
@@ -289,6 +330,8 @@ export function ReconciliationSheet({ ctx }: ReconciliationSheetProps) {
               <tr data-row={TOTAL_ROW_NAME} className={`border-t-2 border-foreground/30 font-extrabold text-foreground ${totalShort ? "bg-expense-soft" : "bg-muted"}`}>
                 <th scope="row" className="px-2 py-2.5 text-left sm:px-3">{TOTAL_ROW_NAME}</th>
                 <td className="px-1.5 py-2.5 text-right sm:px-3">{formatSheetMoney(totals.targetTotal)}</td>
+                <td className="px-1.5 py-2.5 text-right sm:px-3">{formatSheetMoney(totals.submittedTotal)}</td>
+                <td className="px-1.5 py-2.5 text-right text-expense sm:px-3">−{formatSheetMoney(totals.deductedTotal)}</td>
                 <td className="px-1.5 py-2.5 text-right sm:px-3">{formatSheetMoney(totals.closingTotal)}</td>
                 <td className="px-2 py-2.5 text-right sm:px-3" data-testid="difference-total">
                   <DifferenceCell difference={rows.some((row) => row.closing !== null) ? totals.net : null} />
@@ -333,7 +376,7 @@ export function ReconciliationSheet({ ctx }: ReconciliationSheetProps) {
       <div className="space-y-3">
         <div className="space-y-1.5">
           <Label htmlFor="sheet-date">Taariikhda</Label>
-          <Input id="sheet-date" type="date" value={date} max={today} onChange={(e) => { if (e.target.value) { setInputs({}); setDate(e.target.value); } }} />
+          <Input id="sheet-date" type="date" value={date} max={today} onChange={(e) => { if (e.target.value) { setInputs({}); setDeductions({}); setSubmitted(false); setDate(e.target.value); } }} />
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="sheet-notes">Faahfaahin</Label>

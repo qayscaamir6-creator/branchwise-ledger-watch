@@ -8,6 +8,8 @@ export type DailyClosing = {
   branch_id: string;
   closing_date: string;
   closing_balance: number;
+  submitted_amount?: number | null;
+  deducted_amount?: number;
   target_amount: number;
   notes: string;
 };

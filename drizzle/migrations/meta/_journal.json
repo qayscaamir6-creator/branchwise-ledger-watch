@@ -169,6 +169,13 @@
       "when": 1796850445582,
       "tag": "0023_push_for_new_transactions",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796851466985,
+      "tag": "0024_separate_submissions_and_admin_deductions",
+      "breakpoints": true
     }
   ]
 }

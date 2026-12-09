@@ -56,4 +56,4 @@ use the editor.
 - Main Admin = main_admin + admin roles; Second Admin = admin only; username "admin" resolves to main_admin only.
 - Actor tags come from the database (admin_label): only triggers and service-role log_admin_action write admin_audit_log, and a trigger overwrites internal_messages.sender_label.
 
-- Daily reconciliation rules live in src/lib/AGENTS.md; use shared reconciliation.ts maths so every view agrees.
+- Reconciliation uses shared maths and save_reconciliation_rows; triggers subtract Admin-only deductions and preserve them on staff edits. See src/lib/AGENTS.md.
