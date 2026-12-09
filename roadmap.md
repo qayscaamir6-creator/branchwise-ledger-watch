@@ -47,3 +47,4 @@
 - [x] Ring the deficit alarm only for a positive submitted amount below target; zero remains unsubmitted and silent.
 - [x] Reset SOO GUDBIYAY and LAGA JARAY to zero on each new Mogadishu accounting day.
 - [x] Fit all six reconciliation columns and complete branch names on phone screens.
+- [x] Auto-save Admin Guud's SOO GUDBIYAY / LAGA JARAY edits, green 'Kaydi Xisaabta 💾' button with confirmation, and a day selector (Shalay | Maanta | Taariikh Kale) in the table header (10 Dec 2026).

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildDailyReport, canWriteClosing, canWriteDeduction, capitalSplit, currentBusinessDate, groupLedgerByDay, closingDifference, effectiveBalance, formatDifference, hasSubmittedAmount, latestClosings, profitSummary, reconciliationAmounts, sheetDeficits, sheetTotals, type SheetRow } from "@/lib/reconciliation";
+import { buildDailyReport, canWriteClosing, canWriteDeduction, capitalSplit, currentBusinessDate, groupLedgerByDay, closingDifference, effectiveBalance, formatDifference, hasSubmittedAmount, latestClosings, profitSummary, reconciliationAmounts, sheetDeficits, shiftBusinessDate, sheetTotals, type SheetRow } from "@/lib/reconciliation";
 
 const targets: [string, number][] = [["Suldaan", 1000], ["Buundo", 200], ["888Star", 500], ["BetWinner", 600], ["WinWin", 200], ["MelBet", 200], ["Suld DBBet", 110]];
 const sheet = (closings: Record<string, number | null> = {}): SheetRow[] =>
@@ -54,6 +54,13 @@ describe("Shaxda Xisaabta Maalinlaha ah", () => {
     expect(currentBusinessDate(new Date("2026-12-09T20:59:00Z"))).toBe("2026-12-09");
     expect(currentBusinessDate(new Date("2026-12-09T21:00:00Z"))).toBe("2026-12-10");
     expect(currentBusinessDate(new Date("2026-12-09T21:54:00Z"))).toBe("2026-12-10");
+  });
+
+  it("steps back to yesterday across month and year boundaries", () => {
+    expect(shiftBusinessDate("2026-12-10", -1)).toBe("2026-12-09");
+    expect(shiftBusinessDate("2026-12-01", -1)).toBe("2026-11-30");
+    expect(shiftBusinessDate("2027-01-01", -1)).toBe("2026-12-31");
+    expect(shiftBusinessDate("2026-12-09", 1)).toBe("2026-12-10");
   });
 
   it("raises the alarm when one row is short, listing the exact missing amount", () => {

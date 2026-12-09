@@ -15,6 +15,13 @@ export function currentBusinessDate(now = new Date()): string {
   return `${part("year")}-${part("month")}-${part("day")}`;
 }
 
+/** Moves a YYYY-MM-DD accounting date by whole days (negative = earlier). */
+export function shiftBusinessDate(date: string, days: number): string {
+  const [year, month, day] = date.split("-").map(Number);
+  const moved = new Date(Date.UTC(year ?? 1970, (month ?? 1) - 1, (day ?? 1) + days));
+  return moved.toISOString().slice(0, 10);
+}
+
 /** Zero and an empty cell both mean that the branch has not submitted today. */
 export function hasSubmittedAmount(row: Pick<SheetRow, "submitted" | "closing">): boolean {
   const amount = row.submitted === undefined ? row.closing : row.submitted;

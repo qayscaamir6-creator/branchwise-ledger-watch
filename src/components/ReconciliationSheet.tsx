@@ -1,6 +1,6 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Copy, Send } from "lucide-react";
+import { CalendarIcon, ChevronLeft, ChevronRight, Copy, Send } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import type { UserContextDto } from "@/lib/accounting.functions";
@@ -19,6 +19,7 @@ import {
   reconciliationAmounts,
   sheetDeficits,
   sheetTotals,
+  shiftBusinessDate,
   TOTAL_ROW_NAME,
   type SheetRow,
 } from "@/lib/reconciliation";
@@ -27,6 +28,8 @@ import type { DailyClosing } from "@/hooks/useDailyClosings";
 import { useServerFn } from "@tanstack/react-start";
 import { dispatchPushes } from "@/lib/push.functions";
 import { Button } from "@/components/ui/button";
+import { Calendar } from "@/components/ui/calendar";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -34,6 +37,15 @@ import { Textarea } from "@/components/ui/textarea";
 interface ReconciliationSheetProps {
   ctx: UserContextDto;
 }
+
+type SaveRow = { branch_id: string; closing_date: string; submitted_amount: number; deducted_amount?: number; notes: string };
+
+const toLocalDate = (date: string): Date => {
+  const [year, month, day] = date.split("-").map(Number);
+  return new Date(year ?? 1970, (month ?? 1) - 1, day ?? 1);
+};
+const fromLocalDate = (value: Date): string =>
+  `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, "0")}-${String(value.getDate()).padStart(2, "0")}`;
 
 function parseAmount(text: string): number | null {
   if (text.trim() === "") return null;
@@ -64,6 +76,7 @@ export function ReconciliationSheet({ ctx }: ReconciliationSheetProps) {
   const dispatchPushesFn = useServerFn(dispatchPushes);
 
   const today = currentBusinessDate();
+  const yesterday = shiftBusinessDate(today, -1);
   const [date, setDate] = useState(today);
   const [inputs, setInputs] = useState<Record<string, string>>({});
   const [deductions, setDeductions] = useState<Record<string, string>>({});
@@ -71,6 +84,102 @@ export function ReconciliationSheet({ ctx }: ReconciliationSheetProps) {
   const [commissionText, setCommissionText] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const [pickerOpen, setPickerOpen] = useState(false);
+
+  // Auto-save bookkeeping: refs always hold the newest figures, so a delayed save never sends stale ones.
+  const inputsRef = useRef(inputs);
+  const deductionsRef = useRef(deductions);
+  const notesRef = useRef(notes);
+  const dateRef = useRef(date);
+  notesRef.current = notes;
+  dateRef.current = date;
+  const dirtyRef = useRef(new Set<string>());
+  const editedRef = useRef(new Set<string>());
+  const notesDirtyRef = useRef(false);
+  const timerRef = useRef<number | null>(null);
+  const saveChainRef = useRef<Promise<void>>(Promise.resolve());
+
+  const refreshSaved = () => Promise.all([
+    queryClient.invalidateQueries({ queryKey: ["daily-closings"] }),
+    queryClient.invalidateQueries({ queryKey: ["daily-report"] }),
+    queryClient.invalidateQueries({ queryKey: ["my-context"] }),
+    queryClient.invalidateQueries({ queryKey: ["audit-log"] }),
+  ]);
+
+  /** Sends every changed row that holds a valid amount; half-typed or empty cells wait for the next change. */
+  const flushAutoSave = () => {
+    if (timerRef.current !== null) { window.clearTimeout(timerRef.current); timerRef.current = null; }
+    if (!isAdmin || dirtyRef.current.size === 0) return;
+    const ids = [...dirtyRef.current];
+    dirtyRef.current.clear();
+    const forDate = dateRef.current;
+    const toSave: SaveRow[] = [];
+    for (const id of ids) {
+      const parsed = parseAmount(inputsRef.current[id] ?? "");
+      const deduction = parseAmount(deductionsRef.current[id] ?? "") ?? 0;
+      if (parsed === null || parsed === 0 || Number.isNaN(parsed) || Number.isNaN(deduction)) continue;
+      toSave.push({ branch_id: id, closing_date: forDate, submitted_amount: parsed, deducted_amount: deduction, notes: notesRef.current.trim() });
+    }
+    if (toSave.length === 0) return;
+    setSaveState("saving");
+    saveChainRef.current = saveChainRef.current.then(async () => {
+      const { error } = await supabase.rpc("save_reconciliation_rows", { _rows: toSave });
+      if (error) {
+        for (const row of toSave) if (dateRef.current === forDate) dirtyRef.current.add(row.branch_id);
+        setSaveState("error");
+        toast.error(error.message || "Xisaabta lama kaydin. Hubi internet-ka.", { id: "autosave-error" });
+        return;
+      }
+      setSaveState("saved");
+      await refreshSaved();
+    }).catch(() => setSaveState("error"));
+  };
+  const flushRef = useRef(flushAutoSave);
+  flushRef.current = flushAutoSave;
+
+  const editCell = (kind: "submitted" | "deducted", branchId: string, value: string) => {
+    setSubmitted(false);
+    if (kind === "submitted") { inputsRef.current = { ...inputsRef.current, [branchId]: value }; setInputs(inputsRef.current); }
+    else { deductionsRef.current = { ...deductionsRef.current, [branchId]: value }; setDeductions(deductionsRef.current); }
+    editedRef.current.add(branchId);
+    if (!isAdmin) return;
+    dirtyRef.current.add(branchId);
+    if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+    timerRef.current = window.setTimeout(() => flushRef.current(), 300);
+  };
+
+  const clearSheet = () => {
+    inputsRef.current = {};
+    deductionsRef.current = {};
+    editedRef.current.clear();
+    notesDirtyRef.current = false;
+    setInputs({});
+    setDeductions({});
+    setNotes("");
+    setSubmitted(false);
+    setSaveState("idle");
+  };
+
+  /** Opens another day's saved sheet; anything still being typed is saved to its own day first. */
+  const changeDate = (next: string) => {
+    if (!next || next === date || next > today) return;
+    flushAutoSave();
+    clearSheet();
+    setDate(next);
+  };
+
+  // Nothing typed is lost when the phone hides the app or the sheet closes.
+  useEffect(() => {
+    const onHide = () => { if (document.visibilityState === "hidden") flushRef.current(); };
+    document.addEventListener("visibilitychange", onHide);
+    window.addEventListener("pagehide", onHide);
+    return () => {
+      document.removeEventListener("visibilitychange", onHide);
+      window.removeEventListener("pagehide", onHide);
+      flushRef.current();
+    };
+  }, []);
 
   // At Mogadishu midnight, an open sheet moves to a fresh day without carrying any figures over.
   useEffect(() => {
@@ -78,10 +187,8 @@ export function ReconciliationSheet({ ctx }: ReconciliationSheetProps) {
     const [year, month, day] = today.split("-").map(Number);
     const nextMidnight = Date.UTC(year ?? 1970, (month ?? 1) - 1, day ?? 1, 21, 0, 0, 100);
     const timer = window.setTimeout(() => {
-      setInputs({});
-      setDeductions({});
-      setNotes("");
-      setSubmitted(false);
+      flushRef.current();
+      clearSheet();
       setDate(currentBusinessDate());
     }, Math.max(1000, nextMidnight - Date.now()));
     return () => window.clearTimeout(timer);
@@ -106,19 +213,21 @@ export function ReconciliationSheet({ ctx }: ReconciliationSheetProps) {
     setInputs((prev) => {
       const next = { ...prev };
       for (const row of savedForDate) {
-        if (!canEdit(row.branch_id) || !(row.branch_id in next)) next[row.branch_id] = String(row.submitted_amount ?? row.closing_balance);
+        if (!canEdit(row.branch_id) || !editedRef.current.has(row.branch_id)) next[row.branch_id] = String(row.submitted_amount ?? row.closing_balance);
       }
+      inputsRef.current = next;
       return next;
     });
     setDeductions((prev) => {
       const next = { ...prev };
       for (const row of savedForDate) {
-        if (!isAdmin || !(row.branch_id in next)) next[row.branch_id] = String(row.deducted_amount ?? 0);
+        if (!isAdmin || !editedRef.current.has(row.branch_id)) next[row.branch_id] = String(row.deducted_amount ?? 0);
       }
+      deductionsRef.current = next;
       return next;
     });
     const ownNote = savedForDate.find((row) => (isAdmin ? row.notes : row.branch_id === ownBranchId))?.notes;
-    setNotes(ownNote ?? "");
+    if (!notesDirtyRef.current) setNotes(ownNote ?? "");
     setSubmitted(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [date, savedSignature]);
@@ -173,7 +282,7 @@ export function ReconciliationSheet({ ctx }: ReconciliationSheetProps) {
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     if (!canSubmit || loadingClosings || closingsError) return;
-    const toSave: { branch_id: string; closing_date: string; submitted_amount: number; deducted_amount?: number; notes: string }[] = [];
+    const toSave: SaveRow[] = [];
     for (const branch of ctx.branches) {
       if (!canEdit(branch.id)) continue;
       const parsed = parseAmount(inputs[branch.id] ?? "");
@@ -190,38 +299,44 @@ export function ReconciliationSheet({ ctx }: ReconciliationSheetProps) {
       toSave.push({ branch_id: branch.id, closing_date: date, submitted_amount: parsed, notes: notes.trim(),
         ...(isAdmin ? { deducted_amount: deduction } : {}) });
     }
-    if (toSave.length === 0) {
-      toast.error("Geli lacagta maanta la soo gudbiyay.");
-      return;
-    }
     if (isAdmin && Number.isNaN(parseAmount(commissionText) ?? 0)) {
       toast.error("Commission-ka: geli tiro sax ah.");
+      return;
+    }
+    const commissionChanged = isAdmin && (parseAmount(commissionText) ?? 0) !== savedCommission;
+    if (toSave.length === 0 && !commissionChanged) {
+      toast.error("Geli lacagta maanta la soo gudbiyay.");
       return;
     }
     // The alarm starts inside the tap so phones allow the sound.
     if (deficits.length > 0) playSirenBurst(6000);
 
     setSubmitting(true);
+    // The button saves the whole sheet, so pending auto-saves are folded into it.
+    if (timerRef.current !== null) { window.clearTimeout(timerRef.current); timerRef.current = null; }
+    dirtyRef.current.clear();
     try {
-      const { error } = await supabase.rpc("save_reconciliation_rows", { _rows: toSave });
-      if (error) throw new Error(error.message);
+      await saveChainRef.current;
+      if (toSave.length > 0) {
+        const { error } = await supabase.rpc("save_reconciliation_rows", { _rows: toSave });
+        if (error) throw new Error(error.message);
+      }
       if (isAdmin) {
         const { error: reportError } = await supabase
           .from("daily_reports")
           .upsert({ report_date: date, commission: parseAmount(commissionText) ?? 0, updated_by: ctx.userId }, { onConflict: "report_date" });
         if (reportError) throw new Error(reportError.message);
       }
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["daily-closings"] }),
-        queryClient.invalidateQueries({ queryKey: ["daily-report"] }),
-        queryClient.invalidateQueries({ queryKey: ["my-context"] }),
-        queryClient.invalidateQueries({ queryKey: ["audit-log"] }),
-      ]);
+      notesDirtyRef.current = false;
+      await refreshSaved();
       setSubmitted(true);
+      setSaveState("saved");
       void dispatchPushesFn().catch(() => undefined);
-      if (deficits.length > 0) toast.error("Xisaabta waa la diray — 🚨 lacag ayaa ka dhiman!", { duration: 8000 });
-      else toast.success("Xisaabta waa la diray, Admin-kana waa la ogeysiiyay.");
+      if (isAdmin) toast.success("Xisaabta si guul leh ayaa loo kaydiyay ✅");
+      if (deficits.length > 0) toast.error(isAdmin ? "🚨 Lacag ayaa ka dhiman xisaabta!" : "Xisaabta waa la diray — 🚨 lacag ayaa ka dhiman!", { duration: 8000 });
+      else if (!isAdmin) toast.success("Xisaabta waa la diray, Admin-kana waa la ogeysiiyay.");
     } catch (err) {
+      setSaveState("error");
       toast.error(err instanceof Error && err.message ? err.message : "Dirista xisaabta way fashilantay.");
     } finally {
       setSubmitting(false);
@@ -256,7 +371,39 @@ export function ReconciliationSheet({ ctx }: ReconciliationSheetProps) {
       <div className="overflow-hidden rounded-lg border border-border bg-card shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-2.5">
           <h2 className="text-base font-bold text-foreground">Shaxda Xisaabta Maalinlaha ah</h2>
-          <span className="text-xs font-semibold tabular-nums text-muted-foreground">{formatEntryDate(date)}</span>
+          <span className="text-xs font-semibold tabular-nums text-muted-foreground" data-testid="sheet-date">{formatEntryDate(date)}</span>
+        </div>
+        <div className="flex items-center gap-1 border-b border-border px-2 py-2" role="group" aria-label="Dooro maalinta">
+          <Button type="button" variant="outline" size="icon" aria-label="Maalintii ka horreysay" onClick={() => changeDate(shiftBusinessDate(date, -1))} className="h-9 w-8 shrink-0">
+            <ChevronLeft className="h-4 w-4" />
+          </Button>
+          <Button type="button" variant={date === yesterday ? "default" : "outline"} aria-pressed={date === yesterday} onClick={() => changeDate(yesterday)} className="h-9 min-w-0 flex-1 px-1 text-xs font-bold">
+            Shalay
+          </Button>
+          <Button type="button" variant={date === today ? "default" : "outline"} aria-pressed={date === today} onClick={() => changeDate(today)} className="h-9 min-w-0 flex-1 px-1 text-xs font-bold">
+            Maanta
+          </Button>
+          <Popover open={pickerOpen} onOpenChange={setPickerOpen}>
+            <PopoverTrigger asChild>
+              <Button type="button" variant={date !== today && date !== yesterday ? "default" : "outline"} className="h-9 min-w-0 flex-[1.6] gap-1 px-1 text-xs font-bold">
+                <CalendarIcon className="h-3.5 w-3.5 shrink-0" />
+                Taariikh Kale
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-auto p-0" align="end">
+              <Calendar
+                mode="single"
+                selected={toLocalDate(date)}
+                defaultMonth={toLocalDate(date)}
+                disabled={{ after: toLocalDate(today) }}
+                onSelect={(picked) => { if (picked) { changeDate(fromLocalDate(picked)); setPickerOpen(false); } }}
+                className="pointer-events-auto p-3"
+              />
+            </PopoverContent>
+          </Popover>
+          <Button type="button" variant="outline" size="icon" aria-label="Maalinta xigta" disabled={date >= today} onClick={() => changeDate(shiftBusinessDate(date, 1))} className="h-9 w-8 shrink-0">
+            <ChevronRight className="h-4 w-4" />
+          </Button>
         </div>
         <div className="w-full">
           <table data-testid="reconciliation-table" className="w-full table-fixed border-collapse text-[10px] tabular-nums sm:text-sm">
@@ -312,10 +459,8 @@ export function ReconciliationSheet({ ctx }: ReconciliationSheetProps) {
                           placeholder="0"
                           value={inputs[row.branchId] ?? "0"}
                           aria-label={`Soo gudbiyay: ${row.name}`}
-                          onChange={(e) => {
-                            setSubmitted(false);
-                            setInputs((prev) => ({ ...prev, [row.branchId]: e.target.value }));
-                          }}
+                          onChange={(e) => editCell("submitted", row.branchId, e.target.value)}
+                          onBlur={() => flushAutoSave()}
                           className="reconciliation-input ml-auto h-8 w-full min-w-0 px-0.5 text-right text-[10px] font-semibold sm:h-9 sm:px-2 sm:text-sm"
                         />
                       ) : (
@@ -327,7 +472,8 @@ export function ReconciliationSheet({ ctx }: ReconciliationSheetProps) {
                         <Input type="number" inputMode="decimal" min="0" step="0.01" placeholder="0"
                           value={deductions[row.branchId] ?? "0"}
                           aria-label={`Laga jaray: ${row.name}`}
-                          onChange={(e) => { setSubmitted(false); setDeductions((prev) => ({ ...prev, [row.branchId]: e.target.value })); }}
+                          onChange={(e) => editCell("deducted", row.branchId, e.target.value)}
+                          onBlur={() => flushAutoSave()}
                           className="reconciliation-input h-8 w-full min-w-0 px-0.5 text-right text-[10px] font-semibold text-expense sm:h-9 sm:px-2 sm:text-sm" />
                       ) : <span className="font-semibold text-expense">−{formatSheetMoney(row.deducted ?? 0)}</span>}
                     </td>
@@ -356,6 +502,17 @@ export function ReconciliationSheet({ ctx }: ReconciliationSheetProps) {
           </table>
         </div>
       </div>
+
+      {isAdmin && (
+        <div className="space-y-1.5">
+          <Button type="submit" disabled={submitting || loadingClosings || closingsError} className="h-12 w-full gap-2 bg-income text-base font-extrabold text-white hover:bg-income/90">
+            {submitting ? "Waa la kaydinayaa..." : "Kaydi Xisaabta 💾"}
+          </Button>
+          <p role="status" data-testid="save-status" className={`min-h-4 text-center text-xs font-semibold ${saveState === "error" ? "text-expense" : saveState === "saved" ? "text-income" : "text-muted-foreground"}`}>
+            {saveState === "saving" ? "Waa la kaydinayaa…" : saveState === "saved" ? "✓ Waa la kaydiyay" : saveState === "error" ? "⚠ Lama kaydin — riix Kaydi Xisaabta" : "Tiro kasta oo aad qorto si toos ah ayaa loo kaydiyaa."}
+          </p>
+        </div>
+      )}
 
       <section className="space-y-2.5 rounded-lg border border-border bg-card p-3 shadow-xs">
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
@@ -389,16 +546,12 @@ export function ReconciliationSheet({ ctx }: ReconciliationSheetProps) {
       </section>
 
       <div className="space-y-3">
-        <div className="space-y-1.5">
-          <Label htmlFor="sheet-date">Taariikhda</Label>
-          <Input id="sheet-date" type="date" value={date} max={today} onChange={(e) => { if (e.target.value) { setInputs({}); setDeductions({}); setSubmitted(false); setDate(e.target.value); } }} />
-        </div>
         {!isAdmin && ownBranchId !== null && canSubmit && (
           <div className="space-y-1.5">
             <Label htmlFor="initial-submission">Lacagta maanta la soo gudbinayo</Label>
             <Input id="initial-submission" type="number" inputMode="decimal" min="0" step="0.01" placeholder="0"
               value={inputs[ownBranchId] ?? "0"}
-              onChange={(e) => { setSubmitted(false); setInputs((prev) => ({ ...prev, [ownBranchId]: e.target.value })); }} />
+              onChange={(e) => editCell("submitted", ownBranchId, e.target.value)} />
           </div>
         )}
         {!isAdmin && ownBranchId !== null && savedForDate.some((row) => row.branch_id === ownBranchId) && (
@@ -406,9 +559,9 @@ export function ReconciliationSheet({ ctx }: ReconciliationSheetProps) {
         )}
         <div className="space-y-1.5">
           <Label htmlFor="sheet-notes">Faahfaahin</Label>
-          <Textarea id="sheet-notes" value={notes} readOnly={!canSubmit} maxLength={2000} rows={2} onChange={(e) => { setNotes(e.target.value); setSubmitted(false); }} placeholder="Faahfaahin dheeraad ah (ikhtiyaari)" />
+          <Textarea id="sheet-notes" value={notes} readOnly={!canSubmit} maxLength={2000} rows={2} onChange={(e) => { notesDirtyRef.current = true; setNotes(e.target.value); setSubmitted(false); }} placeholder="Faahfaahin dheeraad ah (ikhtiyaari)" />
         </div>
-        {canSubmit && <Button type="submit" disabled={submitting || loadingClosings || closingsError} className="h-11 w-full gap-2 text-base font-bold">
+        {canSubmit && !isAdmin && <Button type="submit" disabled={submitting || loadingClosings || closingsError} className="h-11 w-full gap-2 text-base font-bold">
           <Send className="h-4 w-4" />
           {submitting ? "Waa la dirayaa..." : "Soo dir xisaabta"}
         </Button>}
