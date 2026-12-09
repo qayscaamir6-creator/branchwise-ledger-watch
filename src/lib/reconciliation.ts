@@ -6,6 +6,21 @@ export const TOTAL_ROW_NAME = "WADARTA GUUD";
 
 const round2 = (value: number) => Math.round(value * 100) / 100;
 
+/** The accounting day follows the business's Africa/Mogadishu calendar. */
+export function currentBusinessDate(now = new Date()): string {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Africa/Mogadishu", year: "numeric", month: "2-digit", day: "2-digit",
+  }).formatToParts(now);
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((item) => item.type === type)?.value ?? "";
+  return `${part("year")}-${part("month")}-${part("day")}`;
+}
+
+/** Zero and an empty cell both mean that the branch has not submitted today. */
+export function hasSubmittedAmount(row: Pick<SheetRow, "submitted" | "closing">): boolean {
+  const amount = row.submitted === undefined ? row.closing : row.submitted;
+  return amount !== null && Number.isFinite(amount) && amount > 0;
+}
+
 /** Separate staff submissions from Admin withdrawals; remaining balance may be below zero. */
 export function reconciliationAmounts(submitted: number, deducted: number, target: number) {
   const closing = round2(round2(submitted) - round2(deducted));
@@ -55,13 +70,16 @@ export function sheetTotals(rows: ReadonlyArray<SheetRow>) {
 export function sheetDeficits(rows: ReadonlyArray<SheetRow>): { name: string; missing: number }[] {
   const list: { name: string; missing: number }[] = [];
   for (const row of rows) {
-    if (row.closing === null) continue;
+    if (row.closing === null || !hasSubmittedAmount(row)) continue;
     const difference = closingDifference(row.closing, row.target);
     if (difference < 0) list.push({ name: row.name, missing: -difference });
   }
-  const totals = sheetTotals(rows);
-  if (rows.some((row) => row.closing !== null) && totals.closingTotal < totals.targetTotal) {
-    list.push({ name: TOTAL_ROW_NAME, missing: round2(totals.targetTotal - totals.closingTotal) });
+  // The grand-total alarm compares only branches that actually submitted; unsubmitted zeros stay silent.
+  const submittedRows = rows.filter((row) => row.closing !== null && hasSubmittedAmount(row));
+  const submittedTarget = round2(submittedRows.reduce((sum, row) => sum + row.target, 0));
+  const submittedClosing = round2(submittedRows.reduce((sum, row) => sum + (row.closing ?? 0), 0));
+  if (submittedRows.length > 0 && submittedClosing < submittedTarget) {
+    list.push({ name: TOTAL_ROW_NAME, missing: round2(submittedTarget - submittedClosing) });
   }
   return list;
 }
@@ -75,12 +93,13 @@ export function profitSummary(rows: ReadonlyArray<SheetRow>, commission: number)
   return { totalProfit, commission: safeCommission, netProfit: round2(totalProfit - safeCommission) };
 }
 
-export type ClosingRow = { branch_id: string; closing_date: string; closing_balance: number };
+export type ClosingRow = { branch_id: string; closing_date: string; closing_balance: number; submitted_amount?: number | null };
 
 /** The newest closing per branch; it is that branch's current balance. */
 export function latestClosings<T extends ClosingRow>(closings: ReadonlyArray<T>): Map<string, T> {
   const map = new Map<string, T>();
   for (const row of closings) {
+    if ((row.submitted_amount ?? row.closing_balance) === 0) continue;
     const current = map.get(row.branch_id);
     if (!current || row.closing_date > current.closing_date) map.set(row.branch_id, row);
   }
@@ -103,7 +122,7 @@ export function buildDailyReport(input: { date: string; rows: ReadonlyArray<Shee
     `Taariikhda: ${d ?? ""}/${m ?? ""}/${y ?? ""}`,
     "",
     ...input.rows.map((row) =>
-      row.closing === null
+      row.closing === null || !hasSubmittedAmount(row)
         ? `${row.name}: — (Laga rabo ${formatSheetMoney(row.target)})`
         : row.submitted !== undefined
           ? `${row.name}: SOO GUDBIYAY ${formatSheetMoney(row.submitted ?? 0)} | LAGA JARAY -${formatSheetMoney(row.deducted ?? 0)} | XIDHITAANKA ${formatSheetMoney(row.closing)} | TARGET ${formatSheetMoney(row.target)} → ${formatDifference(closingDifference(row.closing, row.target))}`

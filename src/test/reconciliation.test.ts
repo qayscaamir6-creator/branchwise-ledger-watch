@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildDailyReport, canWriteClosing, canWriteDeduction, capitalSplit, groupLedgerByDay, closingDifference, effectiveBalance, formatDifference, latestClosings, profitSummary, reconciliationAmounts, sheetDeficits, sheetTotals, type SheetRow } from "@/lib/reconciliation";
+import { buildDailyReport, canWriteClosing, canWriteDeduction, capitalSplit, currentBusinessDate, groupLedgerByDay, closingDifference, effectiveBalance, formatDifference, hasSubmittedAmount, latestClosings, profitSummary, reconciliationAmounts, sheetDeficits, sheetTotals, type SheetRow } from "@/lib/reconciliation";
 
 const targets: [string, number][] = [["Suldaan", 1000], ["Buundo", 200], ["888Star", 500], ["BetWinner", 600], ["WinWin", 200], ["MelBet", 200], ["Suld DBBet", 110]];
 const sheet = (closings: Record<string, number | null> = {}): SheetRow[] =>
@@ -30,6 +30,32 @@ describe("Shaxda Xisaabta Maalinlaha ah", () => {
     expect(formatDifference(closingDifference(199, 200))).toBe("-$1 (Wuu dhiman yahay)");
   });
 
+  it("does not raise the alarm for a zero submission that has not been sent", () => {
+    const rows: SheetRow[] = [{ branchId: "s", name: "Suldaan", target: 1000, submitted: 0, deducted: 0, closing: 0 }];
+    expect(hasSubmittedAmount(rows[0]!)).toBe(false);
+    expect(sheetDeficits(rows)).toEqual([]);
+  });
+
+  it("rings the alarm for $950 submitted against a $1,000 target", () => {
+    const rows: SheetRow[] = [{ branchId: "s", name: "Suldaan", target: 1000, submitted: 950, deducted: 0, closing: 950 }];
+    expect(hasSubmittedAmount(rows[0]!)).toBe(true);
+    expect(sheetDeficits(rows)).toEqual([{ name: "Suldaan", missing: 50 }, { name: "WADARTA GUUD", missing: 50 }]);
+  });
+
+  it("does not ring for unsubmitted zero rows when another branch is above target", () => {
+    const rows: SheetRow[] = [
+      { branchId: "s", name: "Suldaan", target: 1000, submitted: 1100, deducted: 40, closing: 1060 },
+      { branchId: "b", name: "Buundo", target: 200, submitted: 0, deducted: 0, closing: 0 },
+    ];
+    expect(sheetDeficits(rows)).toEqual([]);
+  });
+
+  it("starts a new accounting day at Mogadishu midnight", () => {
+    expect(currentBusinessDate(new Date("2026-12-09T20:59:00Z"))).toBe("2026-12-09");
+    expect(currentBusinessDate(new Date("2026-12-09T21:00:00Z"))).toBe("2026-12-10");
+    expect(currentBusinessDate(new Date("2026-12-09T21:54:00Z"))).toBe("2026-12-10");
+  });
+
   it("raises the alarm when one row is short, listing the exact missing amount", () => {
     expect(sheetDeficits(sheet())).toEqual([]);
     expect(sheetDeficits(sheet({ WinWin: 199, Suldaan: 1006 }))).toEqual([{ name: "WinWin", missing: 1 }]);
@@ -38,8 +64,8 @@ describe("Shaxda Xisaabta Maalinlaha ah", () => {
   it("raises the alarm when WADARTA GUUD is below $2,810", () => {
     const deficits = sheetDeficits(sheet({ WinWin: 150, Suldaan: 1006 }));
     expect(deficits).toEqual([{ name: "WinWin", missing: 50 }, { name: "WADARTA GUUD", missing: 44 }]);
-    // Unfilled rows contribute zero to the total; the total still uses closing minus all targets.
-    expect(sheetDeficits(sheet({ WinWin: null }))).toEqual([{ name: "WADARTA GUUD", missing: 200 }]);
+    // Unfilled rows do not create a total alarm before those branches submit.
+    expect(sheetDeficits(sheet({ WinWin: null }))).toEqual([]);
     expect(sheetTotals(sheet({ WinWin: null })).net).toBe(-200);
   });
 
@@ -47,6 +73,14 @@ describe("Shaxda Xisaabta Maalinlaha ah", () => {
     const rows = sheet({ Suldaan: 1006, Buundo: 230, WinWin: 199 });
     expect(sheetTotals(rows).net).toBe(35);
     expect(profitSummary(rows, 10)).toEqual({ totalProfit: 36, commission: 10, netProfit: 26 });
+  });
+
+  it("ignores a newer zero closing because it is not a submission", () => {
+    const latest = latestClosings([
+      { branch_id: "a", closing_date: "2026-12-09", closing_balance: 950, submitted_amount: 950 },
+      { branch_id: "a", closing_date: "2026-12-10", closing_balance: 0, submitted_amount: 0 },
+    ]);
+    expect(effectiveBalance(latest.get("a"), 900)).toBe(950);
   });
 
   it("a branch's balance is its newest closing, else the old ledger total", () => {

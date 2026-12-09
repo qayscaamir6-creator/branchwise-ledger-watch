@@ -44,3 +44,6 @@
 - [x] Lock staff rows after their first submission, restrict all table numbers to General Admin, and verify full shared read-only visibility.
 - [x] Separate submitted amounts, Admin-only deductions, calculated remaining balance and profit/loss; preserve shifts and existing records.
 - [x] Verify calculations, access protection, saved values and phone layout.
+- [x] Ring the deficit alarm only for a positive submitted amount below target; zero remains unsubmitted and silent.
+- [x] Reset SOO GUDBIYAY and LAGA JARAY to zero on each new Mogadishu accounting day.
+- [x] Fit all six reconciliation columns and complete branch names on phone screens.

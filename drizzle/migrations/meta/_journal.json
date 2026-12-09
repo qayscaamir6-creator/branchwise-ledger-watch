@@ -183,6 +183,13 @@
       "when": 1796852156983,
       "tag": "0025_general_admin_reconciliation_locks",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1796853409768,
+      "tag": "0026_zero_submission_has_no_balance_alarm",
+      "breakpoints": true
     }
   ]
 }

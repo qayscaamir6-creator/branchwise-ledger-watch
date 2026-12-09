@@ -10,9 +10,11 @@ import {
   canWriteClosing,
   canWriteDeduction,
   closingDifference,
+  currentBusinessDate,
   differenceStatus,
   formatDifference,
   formatSheetMoney,
+  hasSubmittedAmount,
   profitSummary,
   reconciliationAmounts,
   sheetDeficits,
@@ -47,7 +49,7 @@ function DifferenceCell({ difference }: { difference: number | null }) {
   return (
     <span className="font-extrabold text-expense">
       {formatSheetMoney(difference)}{" "}
-      <span className="mt-0.5 inline-block rounded-sm bg-expense px-1 py-0.5 text-[10px] font-bold leading-none text-expense-foreground">
+      <span className="mt-0.5 inline-block rounded-sm bg-expense px-0.5 py-0.5 text-[8px] font-bold leading-tight text-expense-foreground sm:px-1 sm:text-[10px]">
         ⚠ Wuu dhiman yahay
       </span>
     </span>
@@ -61,7 +63,7 @@ export function ReconciliationSheet({ ctx }: ReconciliationSheetProps) {
   const ownBranchId = ctx.branch?.id ?? null;
   const dispatchPushesFn = useServerFn(dispatchPushes);
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = currentBusinessDate();
   const [date, setDate] = useState(today);
   const [inputs, setInputs] = useState<Record<string, string>>({});
   const [deductions, setDeductions] = useState<Record<string, string>>({});
@@ -69,6 +71,21 @@ export function ReconciliationSheet({ ctx }: ReconciliationSheetProps) {
   const [commissionText, setCommissionText] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+
+  // At Mogadishu midnight, an open sheet moves to a fresh day without carrying any figures over.
+  useEffect(() => {
+    if (date !== today) return;
+    const [year, month, day] = today.split("-").map(Number);
+    const nextMidnight = Date.UTC(year ?? 1970, (month ?? 1) - 1, day ?? 1, 21, 0, 0, 100);
+    const timer = window.setTimeout(() => {
+      setInputs({});
+      setDeductions({});
+      setNotes("");
+      setSubmitted(false);
+      setDate(currentBusinessDate());
+    }, Math.max(1000, nextMidnight - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [date, today]);
 
   const { data: savedForDate = [], isPending: loadingClosings, isError: closingsError } = useQuery({
     queryKey: ["daily-closings", date],
@@ -120,8 +137,8 @@ export function ReconciliationSheet({ ctx }: ReconciliationSheetProps) {
   }, [savedCommission, date]);
 
   const rows: SheetRow[] = ctx.branches.map((branch) => {
-    const parsed = parseAmount(inputs[branch.id] ?? "");
-    const deduction = parseAmount(deductions[branch.id] ?? "") ?? 0;
+    const parsed = parseAmount(inputs[branch.id] ?? "0");
+    const deduction = parseAmount(deductions[branch.id] ?? "0") ?? 0;
     const submitted = parsed === null || Number.isNaN(parsed) ? null : parsed;
     const deducted = Number.isNaN(deduction) ? 0 : deduction;
     return { branchId: branch.id, name: branch.name, target: branch.target_amount, submitted, deducted,
@@ -160,7 +177,7 @@ export function ReconciliationSheet({ ctx }: ReconciliationSheetProps) {
     for (const branch of ctx.branches) {
       if (!canEdit(branch.id)) continue;
       const parsed = parseAmount(inputs[branch.id] ?? "");
-      if (parsed === null) continue;
+      if (parsed === null || parsed === 0) continue;
       if (Number.isNaN(parsed)) {
         toast.error(`${branch.name}: geli tiro sax ah (oo aan ka yarayn eber).`);
         return;
@@ -241,34 +258,34 @@ export function ReconciliationSheet({ ctx }: ReconciliationSheetProps) {
           <h2 className="text-base font-bold text-foreground">Shaxda Xisaabta Maalinlaha ah</h2>
           <span className="text-xs font-semibold tabular-nums text-muted-foreground">{formatEntryDate(date)}</span>
         </div>
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[820px] table-fixed border-collapse text-xs tabular-nums sm:text-sm">
+        <div className="w-full">
+          <table data-testid="reconciliation-table" className="w-full table-fixed border-collapse text-[10px] tabular-nums sm:text-sm">
             <colgroup>
-              <col className="w-[18%]" /><col className="w-[14%]" /><col className="w-[16%]" />
-              <col className="w-[16%]" /><col className="w-[16%]" /><col className="w-[20%]" />
+              <col className="w-[20%]" /><col className="w-[14%]" /><col className="w-[17%]" />
+              <col className="w-[15%]" /><col className="w-[17%]" /><col className="w-[17%]" />
             </colgroup>
             <thead>
-              <tr className="bg-muted text-left text-[10px] font-bold uppercase leading-tight text-muted-foreground sm:text-xs">
-                <th scope="col" className="px-2 py-2 sm:px-3">MEHERADDA</th>
-                <th scope="col" className="px-1.5 py-2 text-right sm:px-3">TARGET</th>
-                <th scope="col" className="px-1.5 py-2 text-right sm:px-3">SOO GUDBIYAY</th>
-                <th scope="col" className="px-1.5 py-2 text-right sm:px-3">LAGA JARAY (-)</th>
-                <th scope="col" className="px-1.5 py-2 text-right sm:px-3">XIDHITAANKA</th>
-                <th scope="col" className="px-2 py-2 text-right sm:px-3">ISBEDDELKA</th>
+              <tr className="bg-muted text-left text-[8px] font-bold uppercase leading-tight text-muted-foreground sm:text-xs">
+                <th scope="col" className="px-1 py-2 sm:px-3">MEHERADDA</th>
+                <th scope="col" className="px-0.5 py-2 text-right sm:px-3">TARGET</th>
+                <th scope="col" className="px-0.5 py-2 text-right sm:px-3">SOO GUDBIYAY</th>
+                <th scope="col" className="px-0.5 py-2 text-right sm:px-3">LAGA JARAY (-)</th>
+                <th scope="col" className="px-0.5 py-2 text-right sm:px-3">XIDHITAANKA</th>
+                <th scope="col" className="px-0.5 py-2 text-right sm:px-3">ISBEDDELKA</th>
               </tr>
             </thead>
             <tbody>
               {rows.map((row) => {
-                const difference = row.closing === null ? null : closingDifference(row.closing, row.target);
+                const difference = row.closing !== null && hasSubmittedAmount(row) ? closingDifference(row.closing, row.target) : null;
                 const short = difference !== null && difference < 0;
                 const editable = isAdmin && canEdit(row.branchId);
                 return (
                   <tr key={row.branchId} data-row={row.name} data-short={short} className={`border-t border-border ${short ? "bg-expense-soft" : ""}`}>
-                    <th scope="row" className="px-2 py-2 text-left font-semibold break-words text-foreground sm:px-3">
+                    <th scope="row" className="whitespace-nowrap px-1 py-1.5 text-left text-[10px] font-semibold leading-tight text-foreground sm:px-3 sm:py-2 sm:text-sm">
                       {row.name}
-                      {!isAdmin && row.branchId === ownBranchId && <span className="block text-[10px] font-medium text-muted-foreground">(adiga)</span>}
+                      {!isAdmin && row.branchId === ownBranchId && <span className="block text-[8px] font-medium text-muted-foreground sm:text-[10px]">(adiga)</span>}
                     </th>
-                    <td className="px-1.5 py-2 text-right sm:px-3">
+                    <td className="whitespace-nowrap px-0.5 py-1.5 text-right sm:px-3 sm:py-2">
                       {isAdmin ? (
                         <Input
                           key={`${row.branchId}-${row.target}`}
@@ -279,13 +296,13 @@ export function ReconciliationSheet({ ctx }: ReconciliationSheetProps) {
                           defaultValue={row.target}
                           aria-label={`Raasamaalka laga rabo: ${row.name}`}
                           onBlur={(e) => void saveTarget(row.branchId, e.target.value, row.target)}
-                          className="ml-auto h-9 w-full min-w-0 max-w-24 px-1 text-right text-xs sm:px-2 sm:text-sm"
+                          className="reconciliation-input ml-auto h-8 w-full min-w-0 px-0.5 text-right text-[10px] sm:h-9 sm:px-2 sm:text-sm"
                         />
                       ) : (
                         formatSheetMoney(row.target)
                       )}
                     </td>
-                    <td className="px-1.5 py-2 text-right sm:px-3">
+                    <td className="whitespace-nowrap px-0.5 py-1.5 text-right sm:px-3 sm:py-2">
                       {editable ? (
                         <Input
                           type="number"
@@ -293,36 +310,31 @@ export function ReconciliationSheet({ ctx }: ReconciliationSheetProps) {
                           min="0"
                           step="0.01"
                           placeholder="0"
-                          value={inputs[row.branchId] ?? ""}
+                          value={inputs[row.branchId] ?? "0"}
                           aria-label={`Soo gudbiyay: ${row.name}`}
                           onChange={(e) => {
                             setSubmitted(false);
                             setInputs((prev) => ({ ...prev, [row.branchId]: e.target.value }));
                           }}
-                          className="ml-auto h-9 w-full min-w-0 max-w-24 px-1 text-right text-xs font-semibold sm:px-2 sm:text-sm"
+                          className="reconciliation-input ml-auto h-8 w-full min-w-0 px-0.5 text-right text-[10px] font-semibold sm:h-9 sm:px-2 sm:text-sm"
                         />
-                      ) : row.submitted === null ? (
-                        <span className="text-muted-foreground">—</span>
                       ) : (
                         formatSheetMoney(row.submitted ?? 0)
                       )}
                     </td>
-                    <td className="px-1.5 py-2 text-right sm:px-3">
+                    <td className="whitespace-nowrap px-0.5 py-1.5 text-right sm:px-3 sm:py-2">
                       {canWriteDeduction(isAdmin) ? (
-                        <div className="flex items-center justify-end gap-1 text-expense">
-                          <span aria-hidden="true">−</span>
-                          <Input type="number" inputMode="decimal" min="0" step="0.01" placeholder="0"
-                            value={deductions[row.branchId] ?? ""}
-                            aria-label={`Laga jaray: ${row.name}`}
-                            onChange={(e) => { setSubmitted(false); setDeductions((prev) => ({ ...prev, [row.branchId]: e.target.value })); }}
-                            className="h-9 w-full min-w-0 max-w-24 px-1 text-right text-xs font-semibold sm:px-2 sm:text-sm" />
-                        </div>
+                        <Input type="number" inputMode="decimal" min="0" step="0.01" placeholder="0"
+                          value={deductions[row.branchId] ?? "0"}
+                          aria-label={`Laga jaray: ${row.name}`}
+                          onChange={(e) => { setSubmitted(false); setDeductions((prev) => ({ ...prev, [row.branchId]: e.target.value })); }}
+                          className="reconciliation-input h-8 w-full min-w-0 px-0.5 text-right text-[10px] font-semibold text-expense sm:h-9 sm:px-2 sm:text-sm" />
                       ) : <span className="font-semibold text-expense">−{formatSheetMoney(row.deducted ?? 0)}</span>}
                     </td>
-                    <td className="px-1.5 py-2 text-right font-bold text-foreground sm:px-3" data-testid={`remaining-${row.name}`}>
+                    <td className="whitespace-nowrap px-0.5 py-1.5 text-right font-bold text-foreground sm:px-3 sm:py-2" data-testid={`remaining-${row.name}`}>
                       {row.closing === null ? <span className="text-muted-foreground">—</span> : formatSheetMoney(row.closing)}
                     </td>
-                    <td className="px-2 py-2 text-right sm:px-3" data-testid={`difference-${row.name}`}>
+                    <td className="px-0.5 py-1.5 text-right sm:px-3 sm:py-2" data-testid={`difference-${row.name}`}>
                       <DifferenceCell difference={difference} />
                     </td>
                   </tr>
@@ -331,13 +343,13 @@ export function ReconciliationSheet({ ctx }: ReconciliationSheetProps) {
             </tbody>
             <tfoot>
               <tr data-row={TOTAL_ROW_NAME} className={`border-t-2 border-foreground/30 font-extrabold text-foreground ${totalShort ? "bg-expense-soft" : "bg-muted"}`}>
-                <th scope="row" className="px-2 py-2.5 text-left sm:px-3">{TOTAL_ROW_NAME}</th>
-                <td className="px-1.5 py-2.5 text-right sm:px-3">{formatSheetMoney(totals.targetTotal)}</td>
-                <td className="px-1.5 py-2.5 text-right sm:px-3">{formatSheetMoney(totals.submittedTotal)}</td>
-                <td className="px-1.5 py-2.5 text-right text-expense sm:px-3">−{formatSheetMoney(totals.deductedTotal)}</td>
-                <td className="px-1.5 py-2.5 text-right sm:px-3">{formatSheetMoney(totals.closingTotal)}</td>
-                <td className="px-2 py-2.5 text-right sm:px-3" data-testid="difference-total">
-                  <DifferenceCell difference={rows.some((row) => row.closing !== null) ? totals.net : null} />
+                <th scope="row" className="break-words px-1 py-2 text-left leading-tight sm:px-3">{TOTAL_ROW_NAME}</th>
+                <td className="whitespace-nowrap px-0.5 py-2 text-right sm:px-3">{formatSheetMoney(totals.targetTotal)}</td>
+                <td className="whitespace-nowrap px-0.5 py-2 text-right sm:px-3">{formatSheetMoney(totals.submittedTotal)}</td>
+                <td className="whitespace-nowrap px-0.5 py-2 text-right text-expense sm:px-3">−{formatSheetMoney(totals.deductedTotal)}</td>
+                <td className="whitespace-nowrap px-0.5 py-2 text-right sm:px-3">{formatSheetMoney(totals.closingTotal)}</td>
+                <td className="px-0.5 py-2 text-right sm:px-3" data-testid="difference-total">
+                  <DifferenceCell difference={rows.length > 0 && rows.every(hasSubmittedAmount) ? totals.net : null} />
                 </td>
               </tr>
             </tfoot>
@@ -385,7 +397,7 @@ export function ReconciliationSheet({ ctx }: ReconciliationSheetProps) {
           <div className="space-y-1.5">
             <Label htmlFor="initial-submission">Lacagta maanta la soo gudbinayo</Label>
             <Input id="initial-submission" type="number" inputMode="decimal" min="0" step="0.01" placeholder="0"
-              value={inputs[ownBranchId] ?? ""}
+              value={inputs[ownBranchId] ?? "0"}
               onChange={(e) => { setSubmitted(false); setInputs((prev) => ({ ...prev, [ownBranchId]: e.target.value })); }} />
           </div>
         )}

@@ -274,3 +274,14 @@
   opacity: 0.9;
   font-weight: 500;
 }
+
+/* Six useful columns fit a phone: number spinners must not steal the narrow inputs. */
+.reconciliation-input {
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+.reconciliation-input::-webkit-outer-spin-button,
+.reconciliation-input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
