@@ -6,7 +6,6 @@ import type { UserContextDto } from "@/lib/accounting.functions";
 import { balanceStatus, computeTotals, formatMoney } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { DailyLedger } from "./DailyLedger";
-import { BranchesOverview } from "./BranchesOverview";
 import { AttendanceCard } from "./AttendanceCard";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { MessagesPanel, UnreadBadge } from "./MessagesPanel";
@@ -65,8 +64,9 @@ function AssignedBranchView({ ctx, branch, onSignOut }: BranchViewProps & { bran
               className="h-12 w-12 shrink-0 rounded-xl border border-border object-cover sm:h-14 sm:w-14"
             />
             <div className="min-w-0">
-              <h1 className="break-words text-xl leading-tight font-extrabold uppercase tracking-tight text-primary sm:text-2xl">SULDAAN SMART • {branch.name}</h1>
+              <h1 className="text-xl leading-tight font-extrabold uppercase tracking-tight text-primary sm:text-2xl">SULDAAN SMART</h1>
               <p className="text-[11px] font-semibold uppercase leading-tight tracking-wide text-muted-foreground sm:text-xs">XISAABAADKA SHIRKADDA SULDAAN ONLINE BUSINESS</p>
+              <p data-testid="branch-account-badge" className="mt-1 inline-block max-w-full break-words rounded-md bg-royal px-2 py-1 text-[11px] font-extrabold uppercase leading-tight tracking-wide text-royal-foreground sm:text-xs">AKOONKA MEHERADDA • {branch.name}</p>
             </div>
           </div>
           <Button variant="ghost" size="sm" onClick={onSignOut} className="gap-1.5 text-muted-foreground">
@@ -102,9 +102,8 @@ function AssignedBranchView({ ctx, branch, onSignOut }: BranchViewProps & { bran
 
         <div ref={tabsRef} className="scroll-mt-28">
         <Tabs value={tab} onValueChange={setTab} className="space-y-5">
-          <TabsList className="grid w-full grid-cols-3">
+          <TabsList className="grid w-full grid-cols-2">
             <TabsTrigger value="ledger">Xisaabta</TabsTrigger>
-            <TabsTrigger value="branches">Meheradaha</TabsTrigger>
             <TabsTrigger value="messages" className="gap-1.5">
               Fariimaha
               <UnreadBadge count={messaging.unreadTotal} />
@@ -115,14 +114,10 @@ function AssignedBranchView({ ctx, branch, onSignOut }: BranchViewProps & { bran
             <MessagesPanel messaging={messaging} openThread={openThread} />
           </TabsContent>
 
-          <TabsContent value="branches">
-            <BranchesOverview branches={ctx.branches} ownBranchId={branch.id} currencyCode={ctx.currencyCode} />
-          </TabsContent>
-
           <TabsContent value="ledger" className="space-y-6">
             <ReconciliationSheet ctx={ctx} />
             <section className="space-y-3">
-              <h2 className="text-base font-semibold text-foreground">Diiwaanka Maalinlaha ah</h2>
+              <h2 className="text-base font-semibold text-foreground">Diiwaanka Xisaabaadka • {branch.name}</h2>
               <DailyLedger ctx={ctx} branchId={branch.id} entries={entries} isLoading={isLoading} />
             </section>
           </TabsContent>

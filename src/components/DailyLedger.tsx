@@ -28,7 +28,7 @@ export function DailyLedger({ ctx, branchId, entries, isLoading, onDeleteEntry }
     queryFn: async () => {
       let query = supabase
         .from("daily_closings")
-        .select("id, branch_id, closing_date, closing_balance, target_amount, notes, shift")
+        .select("id, branch_id, closing_date, closing_balance, submitted_amount, deducted_amount, target_amount, notes, shift")
         .order("closing_date", { ascending: false })
         .limit(branchId ? 120 : 600);
       if (branchId) query = query.eq("branch_id", branchId);
@@ -82,6 +82,11 @@ export function DailyLedger({ ctx, branchId, entries, isLoading, onDeleteEntry }
                         </div>
                         <p className="shrink-0 text-base font-extrabold tabular-nums text-foreground">{formatMoney(item.closing.closing_balance, ctx.currencyCode)}</p>
                       </div>
+                      {Number(item.closing.deducted_amount) > 0 && (
+                        <p data-testid="closing-deduction" className="mt-1 text-xs font-semibold tabular-nums text-muted-foreground">
+                          Soo gudbiyay {formatMoney(Number(item.closing.submitted_amount ?? item.closing.closing_balance), ctx.currencyCode)} • <span className="text-expense">Laga jaray −{formatMoney(Number(item.closing.deducted_amount), ctx.currencyCode)}</span>
+                        </p>
+                      )}
                       {item.closing.notes && <p className="mt-1 break-words text-sm text-foreground">{item.closing.notes}</p>}
                     </div>
                   )}

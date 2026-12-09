@@ -50,7 +50,6 @@ export function BranchEntryRow({ entry, currencyCode, branchName, onDelete }: Br
       toast.success("Xisaabta waa la saxay.");
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["branch-entries"] }),
-        queryClient.invalidateQueries({ queryKey: ["all-branch-entries"] }),
         queryClient.invalidateQueries({ queryKey: ["admin-all-entries"] }),
         queryClient.invalidateQueries({ queryKey: ["audit-log"] }),
       ]);

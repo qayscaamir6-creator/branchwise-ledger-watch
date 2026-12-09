@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildDailyReport, canWriteClosing, canWriteDeduction, capitalSplit, currentBusinessDate, groupLedgerByDay, closingDifference, effectiveBalance, formatDifference, hasSubmittedAmount, latestClosings, profitSummary, reconciliationAmounts, sheetDeficits, shiftBusinessDate, sheetTotals, type SheetRow } from "@/lib/reconciliation";
+import { buildDailyReport, canWriteClosing, canWriteDeduction, capitalSplit, currentBusinessDate, groupLedgerByDay, closingDifference, effectiveBalance, formatDifference, hasSubmittedAmount, latestClosings, profitSummary, reconciliationAmounts, sheetDeficits, shiftBusinessDate, sheetTotals, TOTAL_ROW_NAME, type SheetRow } from "@/lib/reconciliation";
 
 const targets: [string, number][] = [["Suldaan", 1000], ["Buundo", 200], ["888Star", 500], ["BetWinner", 600], ["WinWin", 200], ["MelBet", 200], ["Suld DBBet", 110]];
 const sheet = (closings: Record<string, number | null> = {}): SheetRow[] =>
@@ -106,6 +106,15 @@ describe("Shaxda Xisaabta Maalinlaha ah", () => {
     expect(text).toContain("WADARTA GUUD*: $2,809 (Laga rabo $2,810)");
     expect(text).toContain("Faahfaahin: Salaan");
   });
+  it("a branch's own report leaves out company totals and profit", () => {
+    const own: SheetRow[] = [{ branchId: "w", name: "WinWin", target: 200, submitted: 199, deducted: 0, closing: 199 }];
+    const text = buildDailyReport({ date: "2026-12-09", rows: own, commission: 0, notes: "", companyTotals: false });
+    expect(text).toContain("WinWin");
+    expect(text).not.toContain(TOTAL_ROW_NAME);
+    expect(text).not.toContain("TOTAL PROFIT");
+    expect(text).toContain("- WinWin: $1");
+  });
+
 });
 
  describe("closing write access", () => {

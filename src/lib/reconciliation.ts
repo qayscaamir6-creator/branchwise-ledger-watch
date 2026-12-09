@@ -119,11 +119,13 @@ export function effectiveBalance(latest: ClosingRow | undefined, ledgerNet: numb
 }
 
 /** Plain-text daily report for pasting into WhatsApp. */
-export function buildDailyReport(input: { date: string; rows: ReadonlyArray<SheetRow>; commission: number; notes: string }): string {
+/** companyTotals false gives a branch report: its own row only, with no company totals or profit. */
+export function buildDailyReport(input: { date: string; rows: ReadonlyArray<SheetRow>; commission: number; notes: string; companyTotals?: boolean }): string {
+  const company = input.companyTotals !== false;
   const [y, m, d] = input.date.split("-");
   const totals = sheetTotals(input.rows);
   const profit = profitSummary(input.rows, input.commission);
-  const deficits = sheetDeficits(input.rows);
+  const deficits = sheetDeficits(input.rows).filter((item) => company || item.name !== TOTAL_ROW_NAME);
   const lines = [
     "*SULDAAN SMART — Warbixinta Xisaabta Maalinlaha ah*",
     `Taariikhda: ${d ?? ""}/${m ?? ""}/${y ?? ""}`,
@@ -135,12 +137,14 @@ export function buildDailyReport(input: { date: string; rows: ReadonlyArray<Shee
           ? `${row.name}: SOO GUDBIYAY ${formatSheetMoney(row.submitted ?? 0)} | LAGA JARAY -${formatSheetMoney(row.deducted ?? 0)} | XIDHITAANKA ${formatSheetMoney(row.closing)} | TARGET ${formatSheetMoney(row.target)} → ${formatDifference(closingDifference(row.closing, row.target))}`
           : `${row.name}: ${formatSheetMoney(row.closing)} (Laga rabo ${formatSheetMoney(row.target)}) → ${formatDifference(closingDifference(row.closing, row.target))}`,
     ),
-    "",
-    `*${TOTAL_ROW_NAME}*: ${formatSheetMoney(totals.closingTotal)} (Laga rabo ${formatSheetMoney(totals.targetTotal)}) → ${formatDifference(totals.net)}`,
-    "",
-    `TOTAL PROFIT (Faa'iidada Guud): ${formatSheetMoney(profit.totalProfit)}`,
-    `Masaariifta / Commission-ka Shaqaalaha: ${formatSheetMoney(profit.commission)}`,
-    `Faa'iidada Nadiifta ah (Net Profit): ${formatSheetMoney(profit.netProfit)}`,
+    ...(company ? [
+      "",
+      `*${TOTAL_ROW_NAME}*: ${formatSheetMoney(totals.closingTotal)} (Laga rabo ${formatSheetMoney(totals.targetTotal)}) → ${formatDifference(totals.net)}`,
+      "",
+      `TOTAL PROFIT (Faa'iidada Guud): ${formatSheetMoney(profit.totalProfit)}`,
+      `Masaariifta / Commission-ka Shaqaalaha: ${formatSheetMoney(profit.commission)}`,
+      `Faa'iidada Nadiifta ah (Net Profit): ${formatSheetMoney(profit.netProfit)}`,
+    ] : []),
   ];
   if (deficits.length > 0) {
     lines.push("", "🚨 DIGNIIN: Lacag ayaa ka dhiman xisaabta!", ...deficits.map((item) => `- ${item.name}: ${formatSheetMoney(item.missing)}`));

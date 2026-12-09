@@ -23,8 +23,8 @@ export function useMessaging(ctx: UserContextDto) {
   const isAdmin = ctx.role === "admin";
   const viewerBranchId = isAdmin ? null : (ctx.branch?.id ?? null);
   const branches = useMemo(
-    () => ctx.branches.map((b) => ({ id: b.id, branch_number: b.branch_number, name: b.name })),
-    [ctx.branches],
+    () => ctx.chatBranches.map((b) => ({ id: b.id, branch_number: b.branch_number, name: b.name })),
+    [ctx.chatBranches],
   );
 
   const nameOf = useCallback(
@@ -94,7 +94,6 @@ export function useMessaging(ctx: UserContextDto) {
       refreshAudit();
       void queryClient.invalidateQueries({ queryKey: ["admin-all-entries"] });
       void queryClient.invalidateQueries({ queryKey: ["branch-entries"] });
-      void queryClient.invalidateQueries({ queryKey: ["all-branch-entries"] });
     };
     const channel = supabase
       .channel(`internal-messages-${ctx.userId}-${Math.random().toString(36).slice(2)}`)
@@ -145,7 +144,7 @@ export function useMessaging(ctx: UserContextDto) {
       .on("postgres_changes", { event: "*", schema: "public", table: "daily_reports" }, () => {
         void queryClient.invalidateQueries({ queryKey: ["daily-report"] });
       })
-      // Every signed-in account sees all branches, so any ledger change refreshes every balance.
+      // The database only delivers rows the account may read: every branch for admins, its own for a branch.
       .on("postgres_changes", { event: "*", schema: "public", table: "accounting_entries" }, refreshLedgers)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "message_reads" }, refreshReceipts)
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "message_reads" }, refreshReceipts)

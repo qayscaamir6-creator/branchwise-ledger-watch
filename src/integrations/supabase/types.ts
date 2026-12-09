@@ -693,6 +693,14 @@ export type Database = {
           work_date: string
         }[]
       }
+      branch_directory: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          branch_number: number
+          id: string
+          name: string
+        }[]
+      }
       claim_pending_push_messages: {
         Args: Record<PropertyKey, never>
         Returns: {

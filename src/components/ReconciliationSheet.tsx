@@ -73,6 +73,8 @@ export function ReconciliationSheet({ ctx }: ReconciliationSheetProps) {
   const queryClient = useQueryClient();
   const isAdmin = ctx.role === "admin" && ctx.isMainAdmin;
   const ownBranchId = ctx.branch?.id ?? null;
+  /** Company-wide totals and profit are for Admin Guud and Maamulaha Shaqada; a branch sees only its own row. */
+  const companyView = ctx.role === "admin";
   const dispatchPushesFn = useServerFn(dispatchPushes);
 
   const today = currentBusinessDate();
@@ -234,6 +236,7 @@ export function ReconciliationSheet({ ctx }: ReconciliationSheetProps) {
 
   const { data: report } = useQuery({
     queryKey: ["daily-report", date],
+    enabled: companyView,
     queryFn: async () => {
       const { data, error } = await supabase.from("daily_reports").select("commission").eq("report_date", date).maybeSingle();
       if (error) throw error;
@@ -254,7 +257,7 @@ export function ReconciliationSheet({ ctx }: ReconciliationSheetProps) {
       closing: submitted === null ? null : reconciliationAmounts(submitted, deducted, branch.target_amount).closing };
   });
   const totals = sheetTotals(rows);
-  const deficits = sheetDeficits(rows);
+  const deficits = sheetDeficits(rows).filter((item) => companyView || item.name !== TOTAL_ROW_NAME);
   const commissionValue = isAdmin ? (parseAmount(commissionText) ?? 0) : savedCommission;
   const profit = profitSummary(rows, Number.isNaN(commissionValue) ? 0 : commissionValue);
   useEffect(() => () => stopSirenAlarm(), []);
@@ -344,7 +347,7 @@ export function ReconciliationSheet({ ctx }: ReconciliationSheetProps) {
   };
 
   const handleCopy = async () => {
-    const text = buildDailyReport({ date, rows, commission: profit.commission, notes });
+    const text = buildDailyReport({ date, rows, commission: profit.commission, notes, companyTotals: companyView });
     try {
       await navigator.clipboard.writeText(text);
       toast.success("Warbixinta waa la koobiyeeyay — ku dheji WhatsApp.");
@@ -430,7 +433,6 @@ export function ReconciliationSheet({ ctx }: ReconciliationSheetProps) {
                   <tr key={row.branchId} data-row={row.name} data-short={short} className={`border-t border-border ${short ? "bg-expense-soft" : ""}`}>
                     <th scope="row" className="whitespace-nowrap px-1 py-1.5 text-left text-[10px] font-semibold leading-tight text-foreground sm:px-3 sm:py-2 sm:text-sm">
                       {row.name}
-                      {!isAdmin && row.branchId === ownBranchId && <span className="block text-[8px] font-medium text-muted-foreground sm:text-[10px]">(adiga)</span>}
                     </th>
                     <td className="whitespace-nowrap px-0.5 py-1.5 text-right sm:px-3 sm:py-2">
                       {isAdmin ? (
@@ -487,7 +489,7 @@ export function ReconciliationSheet({ ctx }: ReconciliationSheetProps) {
                 );
               })}
             </tbody>
-            <tfoot>
+            {companyView && <tfoot>
               <tr data-row={TOTAL_ROW_NAME} className={`border-t-2 border-foreground/30 font-extrabold text-foreground ${totalShort ? "bg-expense-soft" : "bg-muted"}`}>
                 <th scope="row" className="break-words px-1 py-2 text-left leading-tight sm:px-3">{TOTAL_ROW_NAME}</th>
                 <td className="whitespace-nowrap px-0.5 py-2 text-right sm:px-3">{formatSheetMoney(totals.targetTotal)}</td>
@@ -498,7 +500,7 @@ export function ReconciliationSheet({ ctx }: ReconciliationSheetProps) {
                   <DifferenceCell difference={rows.length > 0 && rows.every(hasSubmittedAmount) ? totals.net : null} />
                 </td>
               </tr>
-            </tfoot>
+            </tfoot>}
           </table>
         </div>
       </div>
@@ -514,7 +516,7 @@ export function ReconciliationSheet({ ctx }: ReconciliationSheetProps) {
         </div>
       )}
 
-      <section className="space-y-2.5 rounded-lg border border-border bg-card p-3 shadow-xs">
+      {companyView && <section className="space-y-2.5 rounded-lg border border-border bg-card p-3 shadow-xs">
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
           <p className="text-sm font-bold text-foreground">TOTAL PROFIT (Faa'iidada Guud)</p>
           <p className="text-base font-extrabold tabular-nums text-income" data-testid="total-profit">{formatSheetMoney(profit.totalProfit)}</p>
@@ -543,7 +545,7 @@ export function ReconciliationSheet({ ctx }: ReconciliationSheetProps) {
             {formatSheetMoney(profit.netProfit)}
           </p>
         </div>
-      </section>
+      </section>}
 
       <div className="space-y-3">
         {!isAdmin && ownBranchId !== null && canSubmit && (
@@ -561,9 +563,9 @@ export function ReconciliationSheet({ ctx }: ReconciliationSheetProps) {
           <Label htmlFor="sheet-notes">Faahfaahin</Label>
           <Textarea id="sheet-notes" value={notes} readOnly={!canSubmit} maxLength={2000} rows={2} onChange={(e) => { notesDirtyRef.current = true; setNotes(e.target.value); setSubmitted(false); }} placeholder="Faahfaahin dheeraad ah (ikhtiyaari)" />
         </div>
-        {canSubmit && !isAdmin && <Button type="submit" disabled={submitting || loadingClosings || closingsError} className="h-11 w-full gap-2 text-base font-bold">
+        {canSubmit && !isAdmin && <Button type="submit" disabled={submitting || loadingClosings || closingsError} className="h-12 w-full gap-2 bg-income text-base font-extrabold text-white hover:bg-income/90">
           <Send className="h-4 w-4" />
-          {submitting ? "Waa la dirayaa..." : "Soo dir xisaabta"}
+          {submitting ? "Waa la dirayaa..." : "U dir maamulaha Xisaabta"}
         </Button>}
         {submitted && (
           <Button type="button" variant="outline" onClick={() => void handleCopy()} className="h-11 w-full gap-2">

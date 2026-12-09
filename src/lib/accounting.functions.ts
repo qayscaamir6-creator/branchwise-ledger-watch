@@ -40,7 +40,10 @@ export type UserContextDto = {
   /** "Admin Guud" or "Maamulaha Shaqada" for admins, otherwise null. */
   adminLabel: string | null;
   branch: BranchDto | null;
+  /** Full branch details the account may see: every branch for admins, only its own for a branch account. */
   branches: BranchDto[];
+  /** Names only, for labelling senders in the shared chat room. */
+  chatBranches: { id: string; branch_number: number; name: string }[];
   currencyCode: string;
 };
 
@@ -130,6 +133,10 @@ export const getMyContext = createServerFn({ method: "GET" })
       shift_start_time: b.shift_start_time,
       night_shift_start_time: b.night_shift_start_time,
     }));
+    const { data: directory } = role === "branch" ? await supabase.rpc("branch_directory") : { data: null };
+    const chatBranches = role === "branch"
+      ? (directory ?? []).map((b) => ({ id: b.id, branch_number: b.branch_number, name: b.name }))
+      : list.map((b) => ({ id: b.id, branch_number: b.branch_number, name: b.name }));
     const assignedBranch = profile?.branch_id
       ? (list.find((b) => b.id === profile.branch_id) ?? null)
       : null;
@@ -143,6 +150,7 @@ export const getMyContext = createServerFn({ method: "GET" })
       adminLabel: role === "admin" ? adminLabelForRoles(isMainAdmin ? ["admin", MAIN_ADMIN_ROLE] : ["admin"]) : null,
       branch: assignedBranch,
       branches: list,
+      chatBranches,
       currencyCode: settings?.currency_code ?? "USD",
     };
   });

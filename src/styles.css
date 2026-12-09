@@ -71,6 +71,8 @@
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-seen: var(--seen);
+  --color-royal: var(--royal);
+  --color-royal-foreground: var(--royal-foreground);
   --color-navy: var(--navy);
   --color-navy-foreground: var(--navy-foreground);
   --color-gold: var(--gold);
@@ -112,6 +114,9 @@
   --seen: oklch(0.55 0.17 250);
   /* Royal navy of the SULDAAN SMART logo, and its gold ring */
   --navy: oklch(0.29 0.13 268);
+  /* Royal blue of the branch-account badge, so the staff screen never reads as the Admin one */
+  --royal: oklch(0.48 0.2 262);
+  --royal-foreground: oklch(0.99 0.004 260);
   --navy-foreground: oklch(0.99 0.004 260);
   --gold: oklch(0.74 0.15 78);
   --gold-soft: oklch(0.95 0.06 88);

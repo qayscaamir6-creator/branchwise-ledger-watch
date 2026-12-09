@@ -48,3 +48,4 @@
 - [x] Reset SOO GUDBIYAY and LAGA JARAY to zero on each new Mogadishu accounting day.
 - [x] Fit all six reconciliation columns and complete branch names on phone screens.
 - [x] Auto-save Admin Guud's SOO GUDBIYAY / LAGA JARAY edits, green 'Kaydi Xisaabta 💾' button with confirmation, and a day selector (Shalay | Maanta | Taariikh Kale) in the table header (10 Dec 2026).
+- [x] Branch-level privacy: each branch sees only its own table row, status and ledger; company totals for admins only (10 Dec 2026)
