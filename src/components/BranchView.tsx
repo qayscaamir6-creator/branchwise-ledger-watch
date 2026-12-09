@@ -16,6 +16,7 @@ import { PushBanner } from "./PushBanner";
 import { ReconciliationSheet } from "./ReconciliationSheet";
 import { useDailyClosings } from "@/hooks/useDailyClosings";
 import { effectiveBalance } from "@/lib/reconciliation";
+import { AppUpdateButton } from "./AppUpdateButton";
 
 interface BranchViewProps {
   ctx: UserContextDto;
@@ -72,6 +73,9 @@ function AssignedBranchView({ ctx, branch, onSignOut }: BranchViewProps & { bran
             <LogOut className="h-4 w-4" />
             Ka bax
           </Button>
+        </div>
+        <div className="mx-auto flex max-w-5xl justify-end px-4 pb-2">
+          <AppUpdateButton />
         </div>
       </header>
 

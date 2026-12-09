@@ -108,3 +108,37 @@ export async function registerPwa(): Promise<void> {
     // Ignore registration failures
   }
 }
+
+/** Refresh installed app code without removing auth storage or push subscriptions. */
+export async function updateApplication(): Promise<void> {
+  if (!navigator.onLine) throw new Error("Internet-ka ku xidh si aad app-ka u cusboonaysiiso.");
+  if ("serviceWorker" in navigator) {
+    const registrations = await navigator.serviceWorker.getRegistrations();
+    await Promise.all(registrations.filter((registration) => {
+      const worker = registration.active ?? registration.waiting ?? registration.installing;
+      return worker ? new URL(worker.scriptURL).pathname === "/sw.js" : false;
+    }).map(async (registration) => {
+      await registration.update();
+      if (registration.waiting) {
+        await new Promise<void>((resolve, reject) => {
+          const timeout = window.setTimeout(() => {
+            navigator.serviceWorker.removeEventListener("controllerchange", changed);
+            reject(new Error("Cusboonaysiintu way daahday. Mar kale isku day."));
+          }, 10000);
+          const changed = () => {
+            window.clearTimeout(timeout);
+            navigator.serviceWorker.removeEventListener("controllerchange", changed);
+            resolve();
+          };
+          navigator.serviceWorker.addEventListener("controllerchange", changed);
+          registration.waiting?.postMessage({ type: "SKIP_WAITING" });
+        });
+      }
+    }));
+  }
+  if ("caches" in window) {
+    const keys = await window.caches.keys();
+    await Promise.all(keys.filter((key) => key.startsWith("workbox-runtime-")).map((key) => window.caches.delete(key)));
+  }
+  window.location.reload();
+}

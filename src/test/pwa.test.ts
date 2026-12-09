@@ -1,5 +1,32 @@
-import { describe, expect, it } from "vitest";
-import { isBlockedPwaHostname, shouldRegisterServiceWorker } from "@/lib/pwa";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { isBlockedPwaHostname, shouldRegisterServiceWorker, updateApplication } from "@/lib/pwa";
+
+describe("manual app updates", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  it("updates only the app worker, clears navigation cache, and keeps push and auth intact", async () => {
+    const appUpdate = vi.fn().mockResolvedValue(undefined);
+    const pushUpdate = vi.fn();
+    const reload = vi.fn();
+    const remove = vi.fn().mockResolvedValue(true);
+    vi.stubGlobal("navigator", { onLine: true, serviceWorker: { getRegistrations: async () => [
+      { active: { scriptURL: "https://example.com/sw.js" }, update: appUpdate },
+      { active: { scriptURL: "https://example.com/push-sw.js" }, update: pushUpdate },
+    ] } });
+    vi.stubGlobal("window", { location: { reload }, caches: { keys: async () => ["workbox-runtime-app", "workbox-precache-v2", "other"], delete: remove } });
+    await updateApplication();
+    expect(appUpdate).toHaveBeenCalledOnce();
+    expect(pushUpdate).not.toHaveBeenCalled();
+    expect(remove).toHaveBeenCalledExactlyOnceWith("workbox-runtime-app");
+    expect(reload).toHaveBeenCalledOnce();
+  });
+  it("does not reload an offline phone", async () => {
+    const reload = vi.fn();
+    vi.stubGlobal("navigator", { onLine: false });
+    vi.stubGlobal("window", { location: { reload } });
+    await expect(updateApplication()).rejects.toThrow("Internet-ka");
+    expect(reload).not.toHaveBeenCalled();
+  });
+});
 
 describe("PWA registration guards", () => {
   it("allows published lovable.app and custom domains in production", () => {

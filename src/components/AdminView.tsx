@@ -17,6 +17,7 @@ import { useMessaging } from "@/hooks/useMessaging";
 import { useMessagesDeepLink } from "@/hooks/useMessagesDeepLink";
 import { PushBanner } from "./PushBanner";
 import { ReconciliationSheet } from "./ReconciliationSheet";
+import { AppUpdateButton } from "./AppUpdateButton";
 
 interface AdminViewProps {
   ctx: UserContextDto;
@@ -91,6 +92,9 @@ export function AdminView({ ctx, onSignOut }: AdminViewProps) {
         </div>
         <div className="mx-auto max-w-5xl">
           <StopAlarmBar />
+        </div>
+        <div className="mx-auto flex max-w-5xl justify-end px-4 pb-2">
+          <AppUpdateButton />
         </div>
       </header>
 
