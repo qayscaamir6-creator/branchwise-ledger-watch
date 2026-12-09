@@ -38,7 +38,7 @@ export function usePushNotifications() {
       setState(availability);
       toast.error(
         availability === "needs-install"
-          ? "iPhone: marka hore app-ka ku dar Home Screen, kadibna halkaas ka fur oo riix Oggolow."
+          ? "iPhone: marka hore app-ka ku dar Home Screen, kadibna halkaas ka fur oo riix Daar Ogeysiisyada."
           : "Browser-kani ma taageero ogeysiisyada. Isticmaal Chrome.",
       );
       return;

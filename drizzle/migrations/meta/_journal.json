@@ -162,6 +162,13 @@
       "when": 1796850070384,
       "tag": "0022_link_transactions_to_work_shift",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796850445582,
+      "tag": "0023_push_for_new_transactions",
+      "breakpoints": true
     }
   ]
 }

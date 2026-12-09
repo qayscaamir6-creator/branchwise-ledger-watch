@@ -1,6 +1,7 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { BALANCE_LOW_KIND, type MessageRow } from "@/lib/messages";
-import { isAllowedPushEndpoint, parsePushOpen, pushPayloadFor, type PushViewer } from "@/lib/push";
+import { isAllowedPushEndpoint, parsePushOpen, pushPayloadFor, PUSH_VIBRATION, type PushViewer } from "@/lib/push";
 import { b64urlDecode, b64urlEncode, encryptPushPayload, vapidAuthorization, vapidKeysFromSecret } from "@/lib/web-push.server";
 
 const BUUNDO = "b1111111-1111-4111-8111-111111111111";
@@ -62,8 +63,25 @@ describe("who gets a phone notification", () => {
     expect(pushPayloadFor(message, winwin, names)).toBeNull();
   });
 
-  it("stays silent for ledger notices and for accounts with no branch", () => {
-    expect(pushPayloadFor(row({ kind: "transaction", recipient_branch_id: BUUNDO }), buundo, names)).toBeNull();
+  it("sends a branch's new transaction to the Admin, naming the branch, and to nobody else", () => {
+    const message = row({ kind: "transaction", sender_user_id: "buundo-user", sender_branch_id: BUUNDO, sender_label: null, body: "Xisaabta xidhitaanka — $201.00" });
+    const forAdmin = pushPayloadFor(message, admin, names);
+    expect(forAdmin?.title).toBe("💰 Buundo • Xisaab cusub");
+    expect(forAdmin?.body).toBe("Xisaabta xidhitaanka — $201.00");
+    expect(forAdmin?.alarm).toBe(false);
+    expect(parsePushOpen(forAdmin?.url ?? "")).toBe(BUUNDO);
+    expect(pushPayloadFor(message, buundo, names)).toBeNull();
+    expect(pushPayloadFor(message, winwin, names)).toBeNull();
+    // An Admin who entered the figure for a branch is not notified about their own action.
+    expect(pushPayloadFor({ ...message, sender_user_id: admin.userId }, admin, names)).toBeNull();
+  });
+
+  it("vibrates the phone with the 300-100-300 pattern in the notification worker", () => {
+    expect(PUSH_VIBRATION).toEqual([300, 100, 300]);
+    expect(readFileSync("public/push-sw.js", "utf8")).toContain("[300, 100, 300]");
+  });
+
+  it("stays silent for accounts with no branch", () => {
     expect(
       pushPayloadFor(row({ is_broadcast: true }), { userId: "x", isAdmin: false, branchId: null }, names),
     ).toBeNull();

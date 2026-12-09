@@ -9,3 +9,4 @@
 - Daily closings and daily report realtime share useMessaging, never a second channel, so all screens refresh together.
 - A transaction's work shift (daily_closings.shift, accounting_entries.shift) is set only by database triggers through active_work_shift (open attendance check-in at the branch, else the branch's shift hours), so senders cannot choose it; an Admin correction keeps the sender's shift.
 - The per-day ledger footer (total, profit above base capital, remaining capital) comes from groupLedgerByDay / capitalSplit in reconciliation.ts, counted per branch against the closing's target snapshot, so Admin and branch views agree.
+- Push covers kinds in PUSH_KINDS (message, transaction, balance_low); claim_pending_push_messages must list the same kinds. Transaction pushes go to Admins only, never to the account that entered the figure.

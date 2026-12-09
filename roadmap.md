@@ -38,3 +38,4 @@
 ## Wadarta Maalin Kasta Hoosteeda (requested 9 Dec 2026)
 - [x] Every transaction is tagged with the active work shift (Galinka Hore / Galinka Habeenka) from attendance, decided by the database.
 - [x] Daily summary footer under each day's submitted entries for Admin and branches: Income Guud, Faa'iidada Laga Jaray, Raasamaalka Soo Hadhay; full branch names no longer cut off.
+- [x] Push also for new branch transactions (to Admins), vibration [300, 100, 300], foreground chime + floating banner naming the sender, 'Daar Ogeysiisyada 🔔' setup card on both dashboards (10 Dec 2026).

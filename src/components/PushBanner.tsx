@@ -15,11 +15,11 @@ export function PushBanner() {
   return (
     <section
       data-testid="push-banner"
-      className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-xl border-2 border-gold bg-gold-soft p-3 text-gold-foreground"
+      className="space-y-3 rounded-xl border-2 border-gold bg-gold-soft p-3.5 text-gold-foreground shadow-sm"
     >
       <div className="min-w-0">
-        <p className="text-sm font-bold leading-snug">
-          Daar Ogeysiisyada 🔔 si aad fariimaha u hesho xataa marka app-ku xidhan yahay
+        <p className="text-base font-bold leading-snug">
+          Si aad u maqasho oo aad shaashadda uga aragto fariimaha iyo xisaabaadka cusub, taabo halkan
         </p>
         {hint ? <p className="mt-1 text-xs font-medium leading-snug">{hint}</p> : null}
       </div>
@@ -27,9 +27,9 @@ export function PushBanner() {
         type="button"
         onClick={() => void enable()}
         disabled={busy}
-        className="min-h-11 shrink-0 rounded-lg bg-navy px-4 text-sm font-extrabold text-navy-foreground shadow-sm disabled:opacity-60"
+        className="min-h-14 w-full rounded-xl bg-navy px-4 text-lg font-extrabold text-navy-foreground shadow-sm disabled:opacity-60"
       >
-        {busy ? "Sug..." : "Oggolow (Enable)"}
+        {busy ? "Sug..." : "Daar Ogeysiisyada 🔔"}
       </button>
     </section>
   );

@@ -6,7 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { UserContextDto } from "@/lib/accounting.functions";
 import { playMessageChime } from "@/lib/chime";
 import { BALANCE_LOW_KIND, countUnread, isSystemAlert, messagePreview, shouldAlertViewer, threadKeyFor, type MessageReadRow, type MessageRow } from "@/lib/messages";
-import { PUSH_KINDS } from "@/lib/push";
+import { PUSH_KINDS, TRANSACTION_KIND } from "@/lib/push";
 import { dispatchPushes } from "@/lib/push.functions";
 import { playSirenBurst } from "@/lib/siren";
 
@@ -122,11 +122,17 @@ export function useMessaging(ctx: UserContextDto) {
               playMessageChime();
               toast.success(row.body, { duration: 8000 });
             }
-          } else if (shouldAlertViewer(row, viewerBranchId)) {
+          } else if (row.sender_user_id !== ctx.userId && shouldAlertViewer(row, viewerBranchId)) {
             playMessageChime();
-            const sender = row.sender_label ?? nameOfRef.current(row.sender_branch_id);
+            const isTransaction = row.kind === TRANSACTION_KIND;
+            // A figure an Admin entered for a branch is announced under the branch it belongs to.
+            const sender = isTransaction ? nameOfRef.current(row.sender_branch_id) : (row.sender_label ?? nameOfRef.current(row.sender_branch_id));
             const text = messagePreview(row) || "Fariin cusub";
-            toast.info(`${sender}: ${text.slice(0, 120)}`);
+            toast(isTransaction ? `💰 ${sender} • Xisaab cusub` : `💬 ${sender}${row.is_broadcast ? " • Madasha Guud" : ""}`, {
+              description: text.slice(0, 140),
+              duration: 7000,
+              className: "incoming-toast",
+            });
           }
         },
       )

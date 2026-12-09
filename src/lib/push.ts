@@ -1,8 +1,11 @@
 /** Browser-safe rules for phone (push) notifications, shared by the server dispatcher and the UI. */
 import { BALANCE_LOW_KIND, messagePreview, shouldAlertViewer, threadKeyFor, type MessageRow } from "./messages";
 
-/** Only chat messages and the low-balance alarm reach the phone's notification tray. */
-export const PUSH_KINDS: readonly string[] = ["message", BALANCE_LOW_KIND];
+export const TRANSACTION_KIND = "transaction";
+/** Chat messages, new transactions and the low-balance alarm reach the phone's notification tray. */
+export const PUSH_KINDS: readonly string[] = ["message", TRANSACTION_KIND, BALANCE_LOW_KIND];
+/** Phone vibration for an ordinary notification; the alarm uses its own longer pattern in the worker. */
+export const PUSH_VIBRATION: readonly number[] = [300, 100, 300];
 export const PUSH_OPEN_PARAM = "open";
 export const PUSH_THREAD_PARAM = "thread";
 export const PUSH_OPEN_MESSAGE = "push-open";
@@ -79,6 +82,18 @@ export function pushPayloadFor(
   }
 
   if (message.sender_user_id === viewer.userId) return null;
+
+  // A branch's new or corrected figures go to the Admins, who review them; other branches see them in the app.
+  if (message.kind === TRANSACTION_KIND) {
+    if (!viewer.isAdmin || !message.sender_branch_id) return null;
+    return {
+      title: `💰 ${branchName(message.sender_branch_id) ?? "Meherad"} • Xisaab cusub`,
+      body: (message.body.trim() || "Xisaab cusub ayaa la soo diray").slice(0, MAX_PUSH_BODY),
+      url,
+      tag,
+      alarm: false,
+    };
+  }
   if (!shouldAlertViewer(message, viewerBranchId)) return null;
 
   const sender = message.sender_branch_id

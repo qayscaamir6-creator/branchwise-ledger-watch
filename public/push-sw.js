@@ -18,7 +18,7 @@ self.addEventListener("push", (event) => {
       renotify: true,
       silent: false,
       requireInteraction: alarm,
-      vibrate: alarm ? [600, 200, 600, 200, 600, 200, 900] : [220, 120, 220],
+      vibrate: alarm ? [600, 200, 600, 200, 600, 200, 900] : [300, 100, 300],
       data: { url: data.url || "/" },
     }),
   );
