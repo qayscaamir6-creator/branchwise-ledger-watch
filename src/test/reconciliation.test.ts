@@ -68,16 +68,19 @@ describe("Shaxda Xisaabta Maalinlaha ah", () => {
 });
 
  describe("closing write access", () => {
-  it("only Admin may edit deductions", () => {
-    expect(canWriteDeduction("admin")).toBe(true);
-    expect(canWriteDeduction("branch")).toBe(false);
-    expect(canWriteDeduction("unassigned")).toBe(false);
+  it("only the General Admin may edit deductions", () => {
+    expect(canWriteDeduction(true)).toBe(true);
+    expect(canWriteDeduction(false)).toBe(false);
   });
-  it("every branch writes only its own row while Admin writes all rows", () => {
-    expect(canWriteClosing(false, "WinWin", "WinWin")).toBe(true);
-    expect(canWriteClosing(false, "WinWin", "Suldaan")).toBe(false);
-    expect(canWriteClosing(false, null, "Suldaan")).toBe(false);
-    expect(canWriteClosing(true, null, "Suldaan")).toBe(true);
+  it("a branch can submit its own daily amount only before the row is saved", () => {
+    expect(canWriteClosing(false, "WinWin", "WinWin", false)).toBe(true);
+    expect(canWriteClosing(false, "WinWin", "WinWin", true)).toBe(false);
+    expect(canWriteClosing(false, "WinWin", "Suldaan", false)).toBe(false);
+  });
+  it("only General Admin can correct submitted rows; the Operations Manager cannot", () => {
+    expect(canWriteClosing(true, null, "Suldaan", true)).toBe(true);
+    expect(canWriteClosing(false, null, "Suldaan", true)).toBe(false);
+    expect(canWriteClosing(false, null, "Suldaan", false)).toBe(false);
   });
 });
 

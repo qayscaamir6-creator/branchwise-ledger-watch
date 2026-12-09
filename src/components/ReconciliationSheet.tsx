@@ -57,9 +57,8 @@ function DifferenceCell({ difference }: { difference: number | null }) {
 /** The daily reconciliation table: target capital, today's closing balance and the difference for every branch. */
 export function ReconciliationSheet({ ctx }: ReconciliationSheetProps) {
   const queryClient = useQueryClient();
-  const isAdmin = ctx.role === "admin";
+  const isAdmin = ctx.role === "admin" && ctx.isMainAdmin;
   const ownBranchId = ctx.branch?.id ?? null;
-  const canEdit = (branchId: string) => canWriteClosing(isAdmin, ownBranchId, branchId);
   const dispatchPushesFn = useServerFn(dispatchPushes);
 
   const today = new Date().toISOString().slice(0, 10);
@@ -71,7 +70,7 @@ export function ReconciliationSheet({ ctx }: ReconciliationSheetProps) {
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
 
-  const { data: savedForDate = [] } = useQuery({
+  const { data: savedForDate = [], isPending: loadingClosings, isError: closingsError } = useQuery({
     queryKey: ["daily-closings", date],
     queryFn: async (): Promise<DailyClosing[]> => {
       const { data, error } = await supabase.from("daily_closings")
@@ -81,6 +80,8 @@ export function ReconciliationSheet({ ctx }: ReconciliationSheetProps) {
       return (data ?? []).map((row) => ({ ...row, closing_balance: Number(row.closing_balance), target_amount: Number(row.target_amount) }));
     },
   });
+  const canEdit = (branchId: string) => !loadingClosings && !closingsError && canWriteClosing(isAdmin, ownBranchId, branchId, savedForDate.some((row) => row.branch_id === branchId));
+  const canSubmit = isAdmin || (ownBranchId !== null && canEdit(ownBranchId));
   const savedSignature = savedForDate.map((row) => `${row.branch_id}:${row.submitted_amount}:${row.deducted_amount}:${row.notes}`).sort().join("|");
 
   // Saved figures for the chosen date fill the sheet, so a correction starts from what was sent.
@@ -136,6 +137,7 @@ export function ReconciliationSheet({ ctx }: ReconciliationSheetProps) {
   const totalShort = deficits.some((item) => item.name === TOTAL_ROW_NAME);
 
   const saveTarget = async (branchId: string, text: string, current: number) => {
+    if (!isAdmin) return;
     const value = Number(text);
     if (text.trim() === "" || !Number.isFinite(value) || value < 0) {
       toast.error("Geli raasamaal sax ah.");
@@ -153,6 +155,7 @@ export function ReconciliationSheet({ ctx }: ReconciliationSheetProps) {
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
+    if (!canSubmit || loadingClosings || closingsError) return;
     const toSave: { branch_id: string; closing_date: string; submitted_amount: number; deducted_amount?: number; notes: string }[] = [];
     for (const branch of ctx.branches) {
       if (!canEdit(branch.id)) continue;
@@ -258,7 +261,7 @@ export function ReconciliationSheet({ ctx }: ReconciliationSheetProps) {
               {rows.map((row) => {
                 const difference = row.closing === null ? null : closingDifference(row.closing, row.target);
                 const short = difference !== null && difference < 0;
-                const editable = canEdit(row.branchId);
+                const editable = isAdmin && canEdit(row.branchId);
                 return (
                   <tr key={row.branchId} data-row={row.name} data-short={short} className={`border-t border-border ${short ? "bg-expense-soft" : ""}`}>
                     <th scope="row" className="px-2 py-2 text-left font-semibold break-words text-foreground sm:px-3">
@@ -305,7 +308,7 @@ export function ReconciliationSheet({ ctx }: ReconciliationSheetProps) {
                       )}
                     </td>
                     <td className="px-1.5 py-2 text-right sm:px-3">
-                      {canWriteDeduction(ctx.role) ? (
+                      {canWriteDeduction(isAdmin) ? (
                         <div className="flex items-center justify-end gap-1 text-expense">
                           <span aria-hidden="true">−</span>
                           <Input type="number" inputMode="decimal" min="0" step="0.01" placeholder="0"
@@ -378,14 +381,25 @@ export function ReconciliationSheet({ ctx }: ReconciliationSheetProps) {
           <Label htmlFor="sheet-date">Taariikhda</Label>
           <Input id="sheet-date" type="date" value={date} max={today} onChange={(e) => { if (e.target.value) { setInputs({}); setDeductions({}); setSubmitted(false); setDate(e.target.value); } }} />
         </div>
+        {!isAdmin && ownBranchId !== null && canSubmit && (
+          <div className="space-y-1.5">
+            <Label htmlFor="initial-submission">Lacagta maanta la soo gudbinayo</Label>
+            <Input id="initial-submission" type="number" inputMode="decimal" min="0" step="0.01" placeholder="0"
+              value={inputs[ownBranchId] ?? ""}
+              onChange={(e) => { setSubmitted(false); setInputs((prev) => ({ ...prev, [ownBranchId]: e.target.value })); }} />
+          </div>
+        )}
+        {!isAdmin && ownBranchId !== null && savedForDate.some((row) => row.branch_id === ownBranchId) && (
+          <p role="status" className="text-sm font-semibold text-muted-foreground">Xisaabta waa la diray. Admin Guud oo keliya ayaa wax ka beddeli kara.</p>
+        )}
         <div className="space-y-1.5">
           <Label htmlFor="sheet-notes">Faahfaahin</Label>
-          <Textarea id="sheet-notes" value={notes} maxLength={2000} rows={2} onChange={(e) => { setNotes(e.target.value); setSubmitted(false); }} placeholder="Faahfaahin dheeraad ah (ikhtiyaari)" />
+          <Textarea id="sheet-notes" value={notes} readOnly={!canSubmit} maxLength={2000} rows={2} onChange={(e) => { setNotes(e.target.value); setSubmitted(false); }} placeholder="Faahfaahin dheeraad ah (ikhtiyaari)" />
         </div>
-        <Button type="submit" disabled={submitting} className="h-11 w-full gap-2 text-base font-bold">
+        {canSubmit && <Button type="submit" disabled={submitting || loadingClosings || closingsError} className="h-11 w-full gap-2 text-base font-bold">
           <Send className="h-4 w-4" />
           {submitting ? "Waa la dirayaa..." : "Soo dir xisaabta"}
-        </Button>
+        </Button>}
         {submitted && (
           <Button type="button" variant="outline" onClick={() => void handleCopy()} className="h-11 w-full gap-2">
             <Copy className="h-4 w-4" />

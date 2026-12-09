@@ -12,8 +12,8 @@ export function reconciliationAmounts(submitted: number, deducted: number, targe
   return { closing, difference: closingDifference(closing, target) };
 }
 
-export function canWriteDeduction(role: "admin" | "branch" | "unassigned"): boolean {
-  return role === "admin";
+export function canWriteDeduction(isMainAdmin: boolean): boolean {
+  return isMainAdmin;
 }
 
 /** Closing balance minus the target capital. */
@@ -123,9 +123,9 @@ export function buildDailyReport(input: { date: string; rows: ReadonlyArray<Shee
   return lines.join("\n");
 }
 
-/** Admin edits every closing; a branch edits its own row only. */
-export function canWriteClosing(isAdmin: boolean, ownBranchId: string | null, rowBranchId: string): boolean {
-  return isAdmin || (ownBranchId !== null && ownBranchId === rowBranchId);
+/** General Admin edits all rows; staff may only make their first own-branch submission. */
+export function canWriteClosing(isMainAdmin: boolean, ownBranchId: string | null, rowBranchId: string, alreadySubmitted: boolean): boolean {
+  return isMainAdmin || (!alreadySubmitted && ownBranchId !== null && ownBranchId === rowBranchId);
 }
 
 /** Splits a day's total (capital + profit) at the base capital: anything above the target is profit. */

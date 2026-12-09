@@ -41,5 +41,6 @@
 - [x] Push also for new branch transactions (to Admins), vibration [300, 100, 300], foreground chime + floating banner naming the sender, 'Daar Ogeysiisyada 🔔' setup card on both dashboards (10 Dec 2026).
 
 ## Six-column daily reconciliation
+- [x] Lock staff rows after their first submission, restrict all table numbers to General Admin, and verify full shared read-only visibility.
 - [x] Separate submitted amounts, Admin-only deductions, calculated remaining balance and profit/loss; preserve shifts and existing records.
 - [x] Verify calculations, access protection, saved values and phone layout.
