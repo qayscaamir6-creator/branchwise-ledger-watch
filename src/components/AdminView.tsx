@@ -19,6 +19,7 @@ import { PushBanner } from "./PushBanner";
 import { ReconciliationSheet } from "./ReconciliationSheet";
 import { AppUpdateButton } from "./AppUpdateButton";
 import { SlshWithdrawalTab } from "./SlshWithdrawalTab";
+import { AdminSettingsTab } from "./AdminSettingsTab";
 
 interface AdminViewProps {
   ctx: UserContextDto;
@@ -105,7 +106,7 @@ export function AdminView({ ctx, onSignOut }: AdminViewProps) {
 
         <div ref={tabsRef} className="scroll-mt-28">
         <Tabs value={tab} onValueChange={setTab} className="space-y-5">
-          <TabsList className="grid h-auto w-full grid-cols-2 gap-1 sm:grid-cols-6">
+          <TabsList className="grid h-auto w-full grid-cols-2 gap-1 sm:grid-cols-4">
             <TabsTrigger value="ledger">Xisaabaadka</TabsTrigger>
             <TabsTrigger value="attendance">Xaadiriska</TabsTrigger>
             <TabsTrigger value="accounts">Akoonnada</TabsTrigger>
@@ -115,6 +116,7 @@ export function AdminView({ ctx, onSignOut }: AdminViewProps) {
             </TabsTrigger>
             <TabsTrigger value="slsh">Lacagta SLSH</TabsTrigger>
             <TabsTrigger value="audit">Diiwaanka Falalka</TabsTrigger>
+            <TabsTrigger value="settings">Dejinta</TabsTrigger>
           </TabsList>
 
           <TabsContent value="ledger" className="space-y-5">
@@ -140,6 +142,10 @@ export function AdminView({ ctx, onSignOut }: AdminViewProps) {
 
           <TabsContent value="slsh">
             <SlshWithdrawalTab ctx={ctx} />
+          </TabsContent>
+
+          <TabsContent value="settings">
+            <AdminSettingsTab ctx={ctx} />
           </TabsContent>
 
           <TabsContent value="audit">

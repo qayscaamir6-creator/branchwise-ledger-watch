@@ -50,7 +50,10 @@
 - [x] Auto-save Admin Guud's SOO GUDBIYAY / LAGA JARAY edits, green 'Kaydi Xisaabta 💾' button with confirmation, and a day selector (Shalay | Maanta | Taariikh Kale) in the table header (10 Dec 2026).
 - [x] Branch-level privacy: each branch sees only its own table row, status and ledger; company totals for admins only (10 Dec 2026)
 ## SLSH cash ledger + AI Screenshot Reader (requested 11 Dec 2026)
-- [x] Separate SLSH ledger: Withdrawal Money (+252672222291) central account and per-branch SLSH balances, no conversion.
+- [x] Separate SLSH ledger: Withdrawal Money (number editable in Dejinta) central account and per-branch SLSH balances, no conversion.
 - [x] Upload screenshot → AI extraction → editable SLSH review list → atomic Confirm & Save (debit branches, credit central).
 - [x] Owner confirmed employee own-branch-only screenshot review and saving; opening balances remain 0 and unknown names require Admin matching.
 - [x] Add staff screenshot reader in Xisaabta, enforce branch-scoped atomic SLSH posting and verify UI, privacy and tests.
+
+## Central withdrawal setting (11 Dec 2026)
+- [x] Save default +252672019612, add Admin setting, dynamically label new SLSH credits, and verify saving and permissions.

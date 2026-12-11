@@ -102,6 +102,7 @@ export type Database = {
       app_settings: {
         Row: {
           admin_whatsapp_phone: string
+          central_withdrawal_account_number: string
           currency_code: string
           id: number
           updated_at: string
@@ -109,12 +110,14 @@ export type Database = {
         ComputedFields: never
         Insert: {
           admin_whatsapp_phone?: string
+          central_withdrawal_account_number?: string
           currency_code?: string
           id?: number
           updated_at?: string
         }
         Update: {
           admin_whatsapp_phone?: string
+          central_withdrawal_account_number?: string
           currency_code?: string
           id?: number
           updated_at?: string
@@ -566,6 +569,7 @@ export type Database = {
       slsh_withdrawal_batches: {
         Row: {
           batch_date: string
+          central_account_number: string | null
           created_at: string
           created_by: string
           created_label: string
@@ -576,6 +580,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           batch_date: string
+          central_account_number?: string | null
           created_at?: string
           created_by: string
           created_label?: string
@@ -585,6 +590,7 @@ export type Database = {
         }
         Update: {
           batch_date?: string
+          central_account_number?: string | null
           created_at?: string
           created_by?: string
           created_label?: string
@@ -802,6 +808,10 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      current_withdrawal_account_number: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -859,6 +869,10 @@ export type Database = {
       set_branch_shift_times: {
         Args: { _branch_id: string; _day: string; _night: string }
         Returns: boolean
+      }
+      set_withdrawal_account_number: {
+        Args: { _number: string }
+        Returns: string
       }
       shift_for_time: {
         Args: { _at: string; _day: string; _night: string }

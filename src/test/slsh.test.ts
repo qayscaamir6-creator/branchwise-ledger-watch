@@ -1,9 +1,25 @@
 import { describe, expect, it } from "vitest";
-import { applyWithdrawal, canSaveSlshWithdrawal, ownBranchWithdrawalRows, formatSlsh, matchBranch, parseSlshAmount, validateWithdrawalRows, withdrawalTotal, type WithdrawalRow } from "@/lib/slsh";
+import { applyWithdrawal, canEditWithdrawalAccount, canSaveSlshWithdrawal, ownBranchWithdrawalRows, normalizeWithdrawalAccountNumber, formatSlsh, matchBranch, parseSlshAmount, validateWithdrawalRows, withdrawalTotal, type WithdrawalRow } from "@/lib/slsh";
 
 const branches = ["Suldaan", "Buundo", "888Star", "BetWinner", "WinWin", "MelBet", "Suld DBBet"].map((name) => ({ id: name, name }));
 
 describe("SLSH withdrawal ledger", () => {
+  it("allows only the General Admin to change the central destination", () => {
+    expect(canEditWithdrawalAccount(true, true)).toBe(true);
+    expect(canEditWithdrawalAccount(true, false)).toBe(false);
+    expect(canEditWithdrawalAccount(false, true)).toBe(false);
+    expect(canEditWithdrawalAccount(false, false)).toBe(false);
+  });
+  it("accepts the owner's new international number and future valid numbers", () => {
+    expect(normalizeWithdrawalAccountNumber(" +252672019612 ")).toBe("+252672019612");
+    expect(normalizeWithdrawalAccountNumber("+252672222291")).toBe("+252672222291");
+  });
+
+  it("rejects invalid central numbers instead of using a hard-coded fallback", () => {
+    for (const number of ["", "672019612", "+0252672019612", "+252abc", "+12", "+1234567890123456"]) {
+      expect(normalizeWithdrawalAccountNumber(number)).toBeNull();
+    }
+  });
   it("reads amounts exactly as written, with no conversion", () => {
     expect(parseSlshAmount("1,833")).toBe(1833);
     expect(parseSlshAmount("57")).toBe(57);

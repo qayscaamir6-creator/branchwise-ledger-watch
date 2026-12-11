@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { MAIN_ADMIN_ROLE } from "./account-rules";
-import { canSaveSlshWithdrawal, ownBranchWithdrawalRows } from "./slsh";
+import { canEditWithdrawalAccount, canSaveSlshWithdrawal, normalizeWithdrawalAccountNumber, ownBranchWithdrawalRows } from "./slsh";
 import { extractWithdrawalRows, type ExtractedRow } from "./slsh.server";
 
 /** About 6 MB of image once decoded; the screen shrinks screenshots well below this. */
@@ -51,4 +51,21 @@ export const confirmSlshWithdrawal = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { postSlshWithdrawal } = await import("./slsh-ledger.server");
     return postSlshWithdrawal(context.supabase, data);
+  });
+
+export const saveWithdrawalAccountNumber = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ number: z.string().refine((value) => normalizeWithdrawalAccountNumber(value) !== null, "Geli lambar caalami ah oo sax ah, kuna bilaabmaya +.") }).parse(d))
+  .handler(async ({ data, context }) => {
+    // The RPC validates both admin roles; its trigger also blocks direct unauthorized updates.
+    const [admin, main] = await Promise.all([
+      context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" }),
+      context.supabase.rpc("has_role", { _user_id: context.userId, _role: MAIN_ADMIN_ROLE }),
+    ]);
+    if (admin.error || main.error || !canEditWithdrawalAccount(Boolean(admin.data), Boolean(main.data))) {
+      throw new Error("Admin Guud oo keliya ayaa beddeli kara lambarka akoonka dhexe.");
+    }
+    const { data: number, error } = await context.supabase.rpc("set_withdrawal_account_number", { _number: data.number.trim() });
+    if (error) throw new Error(error.message);
+    return { number };
   });

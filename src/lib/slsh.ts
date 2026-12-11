@@ -3,8 +3,17 @@
  * This ledger is SLSH only: no exchange rate, no conversion, no other currency.
  */
 export const WITHDRAWAL_ACCOUNT_NAME = "Withdrawal Money";
-export const WITHDRAWAL_ACCOUNT_NUMBER = "+252672222291";
 export const MAX_WITHDRAWAL_ROWS = 100;
+
+/** Store a validated international number, never a hard-coded destination fallback. */
+export function normalizeWithdrawalAccountNumber(value: string): string | null {
+  const number = value.trim();
+  return /^\+[1-9][0-9]{7,14}$/.test(number) ? number : null;
+}
+
+export function canEditWithdrawalAccount(isAdmin: boolean, isMainAdmin: boolean): boolean {
+  return isAdmin && isMainAdmin;
+}
 
 export type SlshBranch = { id: string; name: string };
 /** A name seen in an earlier saved screenshot and the branch the Admin chose for it. */

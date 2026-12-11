@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { UserContextDto } from "@/lib/accounting.functions";
 import { confirmSlshWithdrawal, readWithdrawalScreenshot } from "@/lib/slsh.functions";
 import { currentBusinessDate } from "@/lib/reconciliation";
+import { useWithdrawalAccount } from "@/hooks/useWithdrawalAccount";
 import { formatEntryDate } from "@/lib/format";
 import {
   canSaveSlshWithdrawal,
@@ -16,7 +17,6 @@ import {
   validateWithdrawalRows,
   withdrawalTotal,
   WITHDRAWAL_ACCOUNT_NAME,
-  WITHDRAWAL_ACCOUNT_NUMBER,
   type SlshAlias,
 } from "@/lib/slsh";
 import { Button } from "@/components/ui/button";
@@ -40,6 +40,7 @@ async function imageToDataUrl(file: File): Promise<string> {
 
 export function SlshWithdrawalTab({ ctx }: { ctx: UserContextDto }) {
   const queryClient = useQueryClient();
+  const account = useWithdrawalAccount(ctx.userId);
   const readScreenshot = useServerFn(readWithdrawalScreenshot);
   const confirmWithdrawal = useServerFn(confirmSlshWithdrawal);
   const readMutation = useMutation({ mutationFn: readScreenshot });
@@ -61,7 +62,7 @@ export function SlshWithdrawalTab({ ctx }: { ctx: UserContextDto }) {
         supabase.rpc("slsh_account_balances"),
         staff ? Promise.resolve({ data: [], error: null }) : supabase
           .from("slsh_withdrawal_batches")
-          .select("id, batch_date, total_amount, created_label, created_at")
+          .select("id, batch_date, total_amount, created_label, created_at, central_account_number")
           .order("batch_date", { ascending: false })
           .order("created_at", { ascending: false })
           .limit(30),
@@ -142,6 +143,7 @@ export function SlshWithdrawalTab({ ctx }: { ctx: UserContextDto }) {
       setDraft(null);
       setPreview(null);
       await queryClient.invalidateQueries({ queryKey: ["slsh-ledger"] });
+      await queryClient.invalidateQueries({ queryKey: ["withdrawal-account-number"] });
       await queryClient.invalidateQueries({ queryKey: ["audit-log"] });
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Lacag-bixinta lama kaydin karin.");
@@ -155,12 +157,13 @@ export function SlshWithdrawalTab({ ctx }: { ctx: UserContextDto }) {
       <div className="rounded-2xl border border-gold bg-navy p-4 text-navy-foreground shadow-sm">
         <p className="text-[11px] font-semibold uppercase tracking-wide opacity-80">{staff ? `Lacag-bixinta ${ctx.branch?.name ?? ""} • SLSH oo keliya` : "Akoonka dhexe • SLSH oo keliya"}</p>
         <h2 className="mt-0.5 text-lg font-extrabold leading-tight">
-          {WITHDRAWAL_ACCOUNT_NAME} <span className="whitespace-nowrap">({WITHDRAWAL_ACCOUNT_NUMBER})</span>
+          {WITHDRAWAL_ACCOUNT_NAME} <span className="whitespace-nowrap" data-testid="withdrawal-account-number">{account.data ? `(${account.data})` : "…"}</span>
         </h2>
         {!staff && <p className="mt-2 text-3xl font-extrabold tabular-nums" data-testid="slsh-central-balance">
           {isLoading ? "…" : formatSlsh(balanceOf(null))}
         </p>}
         <p className="mt-1 text-xs opacity-80">{staff ? "Sawirka ka akhri lacagta meheraddaada oo keliya, hubi, kadib kaydi. Lacagta waxaa loo wareejiyaa Withdrawal Money. Sarrif ma jiro." : "Wadarta lacagta caddaanka ah ee laga soo jaray meheradaha. Sarrif laguma sameeyo."}</p>
+        {account.isError && <p role="alert" className="mt-2 text-sm">Lambarka akoonka dhexe lama soo dejin karin. Mar kale fur tab-kan.</p>}
         {canSave ? (
           <>
             <input
@@ -174,7 +177,7 @@ export function SlshWithdrawalTab({ ctx }: { ctx: UserContextDto }) {
             <Button
               type="button"
               size="lg"
-              disabled={reading || saving}
+              disabled={reading || saving || !account.data || account.isError}
               onClick={() => fileRef.current?.click()}
               className="mt-4 h-auto w-full gap-2 whitespace-normal bg-gold py-3 text-base font-bold text-gold-foreground hover:bg-gold/90"
             >
@@ -320,6 +323,7 @@ export function SlshWithdrawalTab({ ctx }: { ctx: UserContextDto }) {
                   </p>
                   <span className="text-sm font-extrabold tabular-nums text-foreground">+{formatSlsh(Number(batch.total_amount))}</span>
                 </div>
+                <p className="mt-1 text-xs text-muted-foreground">Withdrawal Money ({batch.central_account_number ?? "Lambarkii hore lama diiwaangelin"})</p>
                 <ul className="mt-1.5 space-y-0.5">
                   {data.entries
                     .filter((e) => e.batch_id === batch.id)
