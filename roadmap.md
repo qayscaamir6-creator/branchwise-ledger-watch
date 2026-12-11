@@ -49,3 +49,7 @@
 - [x] Fit all six reconciliation columns and complete branch names on phone screens.
 - [x] Auto-save Admin Guud's SOO GUDBIYAY / LAGA JARAY edits, green 'Kaydi Xisaabta 💾' button with confirmation, and a day selector (Shalay | Maanta | Taariikh Kale) in the table header (10 Dec 2026).
 - [x] Branch-level privacy: each branch sees only its own table row, status and ledger; company totals for admins only (10 Dec 2026)
+## SLSH cash ledger + AI Screenshot Reader (requested 11 Dec 2026)
+- [x] Separate SLSH ledger: Withdrawal Money (+252672222291) central account and per-branch SLSH balances, no conversion.
+- [x] Upload screenshot → AI extraction → editable SLSH review list → atomic Confirm & Save (debit branches, credit central).
+- [ ] Confirm SLSH defaults — waits on the owner's answers: opening balances (0), who can save (Admin Guud only), unknown names such as 1XPET (Admin picks the branch).

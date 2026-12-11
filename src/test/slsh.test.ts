@@ -1,0 +1,52 @@
+import { describe, expect, it } from "vitest";
+import { applyWithdrawal, canSaveSlshWithdrawal, formatSlsh, matchBranch, parseSlshAmount, validateWithdrawalRows, withdrawalTotal, type WithdrawalRow } from "@/lib/slsh";
+
+const branches = ["Suldaan", "Buundo", "888Star", "BetWinner", "WinWin", "MelBet", "Suld DBBet"].map((name) => ({ id: name, name }));
+
+describe("SLSH withdrawal ledger", () => {
+  it("reads amounts exactly as written, with no conversion", () => {
+    expect(parseSlshAmount("1,833")).toBe(1833);
+    expect(parseSlshAmount("57")).toBe(57);
+    expect(formatSlsh(1833)).toBe("SLSH 1,833");
+  });
+
+  it("rejects zero, negative and unreadable amounts", () => {
+    expect(parseSlshAmount("0")).toBeNull();
+    expect(parseSlshAmount("-5")).toBeNull();
+    expect(parseSlshAmount("abc")).toBeNull();
+  });
+
+  it("matches screenshot names to branches and leaves unknown names for the Admin", () => {
+    expect(matchBranch("SULDAAN ONLINE EXCHANGE", branches)).toBe("Suldaan");
+    expect(matchBranch("DB-Bet", branches)).toBe("Suld DBBet");
+    expect(matchBranch("1XPET", branches)).toBeNull();
+  });
+
+  it("remembers the branch the Admin chose for a name before", () => {
+    expect(matchBranch("1xpet", branches, [{ sourceName: "1XPET", branchId: "MelBet" }])).toBe("MelBet");
+  });
+
+  it("debits each branch and credits the combined total to Withdrawal Money", () => {
+    const rows: WithdrawalRow[] = [
+      { sourceName: "SULDAAN ONLINE EXCHANGE", branchId: "Suldaan", amount: 1833 },
+      { sourceName: "1XPET", branchId: "MelBet", amount: 57 },
+      { sourceName: "DB-Bet", branchId: "Suld DBBet", amount: 140 },
+    ];
+    expect(withdrawalTotal(rows)).toBe(2030);
+    const after = applyWithdrawal({ Suldaan: 5000 }, 100, rows);
+    expect(after.balances).toEqual({ Suldaan: 3167, MelBet: -57, "Suld DBBet": -140 });
+    expect(after.centralBalance).toBe(2130);
+  });
+
+  it("blocks saving a row with no branch or no amount", () => {
+    expect(validateWithdrawalRows([])).not.toBeNull();
+    expect(validateWithdrawalRows([{ sourceName: "1XPET", branchId: null, amount: 57 }])).toContain("dooro meheradda");
+    expect(validateWithdrawalRows([{ sourceName: "Suldaan", branchId: "Suldaan", amount: 0 }])).not.toBeNull();
+    expect(validateWithdrawalRows([{ sourceName: "Suldaan", branchId: "Suldaan", amount: 10 }])).toBeNull();
+  });
+
+  it("lets only Admin Guud save", () => {
+    expect(canSaveSlshWithdrawal(true)).toBe(true);
+    expect(canSaveSlshWithdrawal(false)).toBe(false);
+  });
+});

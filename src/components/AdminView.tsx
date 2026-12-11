@@ -18,6 +18,7 @@ import { useMessagesDeepLink } from "@/hooks/useMessagesDeepLink";
 import { PushBanner } from "./PushBanner";
 import { ReconciliationSheet } from "./ReconciliationSheet";
 import { AppUpdateButton } from "./AppUpdateButton";
+import { SlshWithdrawalTab } from "./SlshWithdrawalTab";
 
 interface AdminViewProps {
   ctx: UserContextDto;
@@ -104,7 +105,7 @@ export function AdminView({ ctx, onSignOut }: AdminViewProps) {
 
         <div ref={tabsRef} className="scroll-mt-28">
         <Tabs value={tab} onValueChange={setTab} className="space-y-5">
-          <TabsList className="grid h-auto w-full grid-cols-2 gap-1 sm:grid-cols-5">
+          <TabsList className="grid h-auto w-full grid-cols-2 gap-1 sm:grid-cols-6">
             <TabsTrigger value="ledger">Xisaabaadka</TabsTrigger>
             <TabsTrigger value="attendance">Xaadiriska</TabsTrigger>
             <TabsTrigger value="accounts">Akoonnada</TabsTrigger>
@@ -112,7 +113,8 @@ export function AdminView({ ctx, onSignOut }: AdminViewProps) {
               Fariimaha
               <UnreadBadge count={messaging.unreadTotal} />
             </TabsTrigger>
-            <TabsTrigger value="audit" className="col-span-2 sm:col-span-1">Diiwaanka Falalka</TabsTrigger>
+            <TabsTrigger value="slsh">Lacagta SLSH</TabsTrigger>
+            <TabsTrigger value="audit">Diiwaanka Falalka</TabsTrigger>
           </TabsList>
 
           <TabsContent value="ledger" className="space-y-5">
@@ -134,6 +136,10 @@ export function AdminView({ ctx, onSignOut }: AdminViewProps) {
 
           <TabsContent value="accounts">
             <AdminAccountsTab ctx={ctx} />
+          </TabsContent>
+
+          <TabsContent value="slsh">
+            <SlshWithdrawalTab ctx={ctx} />
           </TabsContent>
 
           <TabsContent value="audit">

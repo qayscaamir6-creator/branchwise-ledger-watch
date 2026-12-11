@@ -520,6 +520,80 @@ export type Database = {
         }
         Relationships: []
       }
+      slsh_ledger_entries: {
+        Row: {
+          amount: number
+          batch_id: string
+          branch_id: string | null
+          created_at: string
+          id: string
+          source_name: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          batch_id: string
+          branch_id?: string | null
+          created_at?: string
+          id?: string
+          source_name?: string
+        }
+        Update: {
+          amount?: number
+          batch_id?: string
+          branch_id?: string | null
+          created_at?: string
+          id?: string
+          source_name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "slsh_ledger_entries_batch_id_fkey"
+            columns: ["batch_id"]
+            isOneToOne: false
+            referencedRelation: "slsh_withdrawal_batches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "slsh_ledger_entries_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      slsh_withdrawal_batches: {
+        Row: {
+          batch_date: string
+          created_at: string
+          created_by: string
+          created_label: string
+          id: string
+          notes: string
+          total_amount: number
+        }
+        ComputedFields: never
+        Insert: {
+          batch_date: string
+          created_at?: string
+          created_by: string
+          created_label?: string
+          id?: string
+          notes?: string
+          total_amount: number
+        }
+        Update: {
+          batch_date?: string
+          created_at?: string
+          created_by?: string
+          created_label?: string
+          id?: string
+          notes?: string
+          total_amount?: number
+        }
+        Relationships: []
+      }
       staff_members: {
         Row: {
           active: boolean
@@ -774,6 +848,10 @@ export type Database = {
         Returns: undefined
       }
       save_reconciliation_rows: { Args: { _rows: Json }; Returns: undefined }
+      save_slsh_withdrawal: {
+        Args: { _batch_date: string; _items: Json; _notes: string }
+        Returns: string
+      }
       set_attendance_excused: {
         Args: { _excused: boolean; _record_id: string }
         Returns: boolean
@@ -785,6 +863,13 @@ export type Database = {
       shift_for_time: {
         Args: { _at: string; _day: string; _night: string }
         Returns: string
+      }
+      slsh_account_balances: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          balance: number
+          branch_id: string
+        }[]
       }
       staff_check_in: {
         Args: { _shift: string; _staff_id: string }

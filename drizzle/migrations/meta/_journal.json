@@ -197,6 +197,20 @@
       "when": 1796856017320,
       "tag": "0027_branch_level_privacy",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1797029289267,
+      "tag": "0028_slsh_cash_ledger",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1797029300059,
+      "tag": "0029_slsh_policy_speed",
+      "breakpoints": true
     }
   ]
 }
