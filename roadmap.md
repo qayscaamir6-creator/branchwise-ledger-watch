@@ -52,4 +52,5 @@
 ## SLSH cash ledger + AI Screenshot Reader (requested 11 Dec 2026)
 - [x] Separate SLSH ledger: Withdrawal Money (+252672222291) central account and per-branch SLSH balances, no conversion.
 - [x] Upload screenshot → AI extraction → editable SLSH review list → atomic Confirm & Save (debit branches, credit central).
-- [ ] Confirm SLSH defaults — waits on the owner's answers: opening balances (0), who can save (Admin Guud only), unknown names such as 1XPET (Admin picks the branch).
+- [x] Owner confirmed employee own-branch-only screenshot review and saving; opening balances remain 0 and unknown names require Admin matching.
+- [x] Add staff screenshot reader in Xisaabta, enforce branch-scoped atomic SLSH posting and verify UI, privacy and tests.

@@ -1,11 +1,11 @@
 import { useMemo, useRef, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Camera, Loader2, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import type { UserContextDto } from "@/lib/accounting.functions";
-import { readWithdrawalScreenshot } from "@/lib/slsh.functions";
+import { confirmSlshWithdrawal, readWithdrawalScreenshot } from "@/lib/slsh.functions";
 import { currentBusinessDate } from "@/lib/reconciliation";
 import { formatEntryDate } from "@/lib/format";
 import {
@@ -41,7 +41,11 @@ async function imageToDataUrl(file: File): Promise<string> {
 export function SlshWithdrawalTab({ ctx }: { ctx: UserContextDto }) {
   const queryClient = useQueryClient();
   const readScreenshot = useServerFn(readWithdrawalScreenshot);
-  const canSave = canSaveSlshWithdrawal(ctx.isMainAdmin);
+  const confirmWithdrawal = useServerFn(confirmSlshWithdrawal);
+  const readMutation = useMutation({ mutationFn: readScreenshot });
+  const saveMutation = useMutation({ mutationFn: confirmWithdrawal });
+  const staff = ctx.role === "branch";
+  const canSave = canSaveSlshWithdrawal(ctx.isMainAdmin, staff ? ctx.branch?.id ?? null : null);
   const fileRef = useRef<HTMLInputElement>(null);
   const nextKey = useRef(1);
   const [reading, setReading] = useState(false);
@@ -51,11 +55,11 @@ export function SlshWithdrawalTab({ ctx }: { ctx: UserContextDto }) {
   const [batchDate, setBatchDate] = useState(() => currentBusinessDate());
 
   const { data, isLoading, isError } = useQuery({
-    queryKey: ["slsh-ledger"],
+    queryKey: ["slsh-ledger", ctx.userId],
     queryFn: async () => {
       const [balances, batches, entries] = await Promise.all([
         supabase.rpc("slsh_account_balances"),
-        supabase
+        staff ? Promise.resolve({ data: [], error: null }) : supabase
           .from("slsh_withdrawal_batches")
           .select("id, batch_date, total_amount, created_label, created_at")
           .order("batch_date", { ascending: false })
@@ -104,10 +108,10 @@ export function SlshWithdrawalTab({ ctx }: { ctx: UserContextDto }) {
     try {
       const imageDataUrl = await imageToDataUrl(file);
       setPreview(imageDataUrl);
-      const result = await readScreenshot({ data: { imageDataUrl } });
+      const result = await readMutation.mutateAsync({ data: { imageDataUrl } });
       if (result.rows.length === 0) {
-        toast.error("AI-gu sawirka kama helin magacyo iyo lacag SLSH. Gacanta ku geli ama sawir kale soo geli.");
-        setDraft([newRow()]);
+        toast.error(staff ? "Sawirka lagama helin lacagta meheraddaada. Sawir cad oo meheraddaada ah soo geli." : "AI-gu sawirka kama helin magacyo iyo lacag SLSH. Gacanta ku geli ama sawir kale soo geli.");
+        setDraft(staff ? null : [newRow()]);
       } else {
         setDraft(result.rows.map((row) => newRow(row.name, matchBranch(row.name, ctx.branches, aliases) ?? "", String(row.amount))));
         toast.success(`${result.rows.length} saf ayaa laga akhriyay sawirka. Hubi ka hor kaydinta.`);
@@ -122,40 +126,41 @@ export function SlshWithdrawalTab({ ctx }: { ctx: UserContextDto }) {
   };
 
   const handleSave = async () => {
+    if (saving) return;
     const problem = validateWithdrawalRows(parsedRows);
     if (problem) {
       toast.error(problem);
       return;
     }
     setSaving(true);
-    const { error } = await supabase.rpc("save_slsh_withdrawal", {
-      _batch_date: batchDate,
-      _notes: "",
-      _items: parsedRows.map((row) => ({ branch_id: row.branchId, source_name: row.sourceName.trim(), amount: row.amount })),
-    });
-    setSaving(false);
-    if (error) {
-      toast.error(error.message);
-      return;
+    try {
+      await saveMutation.mutateAsync({ data: {
+        batchDate,
+        items: parsedRows.map((row) => ({ branchId: row.branchId ?? "", sourceName: row.sourceName.trim(), amount: row.amount })),
+      } });
+      toast.success(`Waa la kaydiyay ✅ ${formatSlsh(total)} ayaa lagu daray ${WITHDRAWAL_ACCOUNT_NAME}.`);
+      setDraft(null);
+      setPreview(null);
+      await queryClient.invalidateQueries({ queryKey: ["slsh-ledger"] });
+      await queryClient.invalidateQueries({ queryKey: ["audit-log"] });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Lacag-bixinta lama kaydin karin.");
+    } finally {
+      setSaving(false);
     }
-    toast.success(`Waa la kaydiyay ✅ ${formatSlsh(total)} ayaa lagu daray ${WITHDRAWAL_ACCOUNT_NAME}.`);
-    setDraft(null);
-    setPreview(null);
-    await queryClient.invalidateQueries({ queryKey: ["slsh-ledger"] });
-    await queryClient.invalidateQueries({ queryKey: ["audit-log"] });
   };
 
   return (
     <section className="space-y-5" data-testid="slsh-tab">
       <div className="rounded-2xl border border-gold bg-navy p-4 text-navy-foreground shadow-sm">
-        <p className="text-[11px] font-semibold uppercase tracking-wide opacity-80">Akoonka dhexe • SLSH oo keliya</p>
+        <p className="text-[11px] font-semibold uppercase tracking-wide opacity-80">{staff ? `Lacag-bixinta ${ctx.branch?.name ?? ""} • SLSH oo keliya` : "Akoonka dhexe • SLSH oo keliya"}</p>
         <h2 className="mt-0.5 text-lg font-extrabold leading-tight">
           {WITHDRAWAL_ACCOUNT_NAME} <span className="whitespace-nowrap">({WITHDRAWAL_ACCOUNT_NUMBER})</span>
         </h2>
-        <p className="mt-2 text-3xl font-extrabold tabular-nums" data-testid="slsh-central-balance">
+        {!staff && <p className="mt-2 text-3xl font-extrabold tabular-nums" data-testid="slsh-central-balance">
           {isLoading ? "…" : formatSlsh(balanceOf(null))}
-        </p>
-        <p className="mt-1 text-xs opacity-80">Wadarta lacagta caddaanka ah ee laga soo jaray meheradaha. Sarrif laguma sameeyo.</p>
+        </p>}
+        <p className="mt-1 text-xs opacity-80">{staff ? "Sawirka ka akhri lacagta meheraddaada oo keliya, hubi, kadib kaydi. Lacagta waxaa loo wareejiyaa Withdrawal Money. Sarrif ma jiro." : "Wadarta lacagta caddaanka ah ee laga soo jaray meheradaha. Sarrif laguma sameeyo."}</p>
         {canSave ? (
           <>
             <input
@@ -188,7 +193,7 @@ export function SlshWithdrawalTab({ ctx }: { ctx: UserContextDto }) {
             <h3 className="text-base font-bold text-foreground">Hubi liiska ka hor kaydinta (SLSH)</h3>
             <p className="text-xs text-muted-foreground">Sax magaca, meheradda ama lacagta haddii AI-gu khaldamay. Lacag kasta waa SLSH.</p>
           </div>
-          {preview && (
+          {preview && !staff && (
             <img src={preview} alt="Sawirka la soo geliyay" className="max-h-64 w-full rounded-lg border border-border bg-muted object-contain" />
           )}
           <ul className="space-y-2">
@@ -260,7 +265,7 @@ export function SlshWithdrawalTab({ ctx }: { ctx: UserContextDto }) {
               type="button"
               disabled={saving || reading || draft.length === 0}
               onClick={() => void handleSave()}
-              className="h-auto gap-2 whitespace-normal bg-emerald-600 py-3 text-base font-bold text-white hover:bg-emerald-700"
+              className="h-auto gap-2 whitespace-normal bg-income py-3 text-base font-bold text-income-foreground hover:bg-income/90"
             >
               {saving && <Loader2 className="h-4 w-4 shrink-0 animate-spin" />}
               Xaqiiji oo Kaydi (Confirm & Save)
@@ -273,7 +278,7 @@ export function SlshWithdrawalTab({ ctx }: { ctx: UserContextDto }) {
       )}
 
       <div className="space-y-2">
-        <h3 className="text-base font-semibold text-foreground">Haraaga SLSH ee Meheradaha</h3>
+        <h3 className="text-base font-semibold text-foreground">{staff ? "Haraaga SLSH ee Meheraddaada" : "Haraaga SLSH ee Meheradaha"}</h3>
         {isError ? (
           <p className="text-sm text-destructive">Diiwaanka SLSH lama soo dejin karin. Mar kale isku day.</p>
         ) : (
@@ -292,6 +297,13 @@ export function SlshWithdrawalTab({ ctx }: { ctx: UserContextDto }) {
       </div>
 
       <div className="space-y-2">
+        {staff ? <>
+          <h3 className="text-base font-semibold text-foreground">Lacag-bixinnada SLSH ee {ctx.branch?.name}</h3>
+          <ul className="space-y-2" data-testid="slsh-own-history">
+            {data?.entries.map((entry, i) => <li key={i} className="flex justify-between gap-2 rounded-xl border border-border bg-card p-3 text-sm"><span>{formatEntryDate(entry.created_at.slice(0, 10))}</span><span className="font-bold text-destructive">{formatSlsh(Number(entry.amount))}</span></li>)}
+          </ul>
+          {!isLoading && !data?.entries.length && <p className="text-sm text-muted-foreground">Weli lacag-bixin SLSH ah lama kaydin.</p>}
+        </> : <>
         <h3 className="text-base font-semibold text-foreground">Lacag-bixinnadii la kaydiyay</h3>
         {isLoading ? (
           <p className="text-sm text-muted-foreground">Waa la soo dejinayaa...</p>
@@ -325,6 +337,7 @@ export function SlshWithdrawalTab({ ctx }: { ctx: UserContextDto }) {
             ))}
           </ul>
         )}
+        </>}
       </div>
     </section>
   );

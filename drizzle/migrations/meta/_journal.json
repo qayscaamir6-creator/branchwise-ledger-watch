@@ -211,6 +211,13 @@
       "when": 1797029300059,
       "tag": "0029_slsh_policy_speed",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1797030837298,
+      "tag": "0030_slsh_employee_branch_access",
+      "breakpoints": true
     }
   ]
 }

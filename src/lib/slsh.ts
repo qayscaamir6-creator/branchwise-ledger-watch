@@ -87,7 +87,12 @@ export function applyWithdrawal(
   return { balances: next, centralBalance: round2(centralBalance + withdrawalTotal(rows)) };
 }
 
-/** Only Admin Guud saves SLSH withdrawals; Maamulaha Shaqada reads. */
-export function canSaveSlshWithdrawal(isMainAdmin: boolean): boolean {
-  return isMainAdmin;
+/** Staff can post only to their assigned branch; Maamulaha Shaqada remains read-only. */
+export function canSaveSlshWithdrawal(isMainAdmin: boolean, assignedBranchId: string | null = null): boolean {
+  return isMainAdmin || Boolean(assignedBranchId);
+}
+
+/** Used after vision extraction so staff never receive other branches' screenshot rows. */
+export function ownBranchWithdrawalRows<T extends { name: string }>(rows: readonly T[], branch: SlshBranch, aliases: readonly SlshAlias[] = []): T[] {
+  return rows.filter((row) => matchBranch(row.name, [branch], aliases) === branch.id);
 }

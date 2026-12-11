@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyWithdrawal, canSaveSlshWithdrawal, formatSlsh, matchBranch, parseSlshAmount, validateWithdrawalRows, withdrawalTotal, type WithdrawalRow } from "@/lib/slsh";
+import { applyWithdrawal, canSaveSlshWithdrawal, ownBranchWithdrawalRows, formatSlsh, matchBranch, parseSlshAmount, validateWithdrawalRows, withdrawalTotal, type WithdrawalRow } from "@/lib/slsh";
 
 const branches = ["Suldaan", "Buundo", "888Star", "BetWinner", "WinWin", "MelBet", "Suld DBBet"].map((name) => ({ id: name, name }));
 
@@ -45,8 +45,15 @@ describe("SLSH withdrawal ledger", () => {
     expect(validateWithdrawalRows([{ sourceName: "Suldaan", branchId: "Suldaan", amount: 10 }])).toBeNull();
   });
 
-  it("lets only Admin Guud save", () => {
+  it("lets Admin Guud and assigned staff save, but not unassigned or operations admins", () => {
     expect(canSaveSlshWithdrawal(true)).toBe(true);
     expect(canSaveSlshWithdrawal(false)).toBe(false);
+    expect(canSaveSlshWithdrawal(false, "Suldaan")).toBe(true);
+  });
+
+  it("returns only the employee's own screenshot rows and hides unknown names", () => {
+    const rows = [{ name: "SULDAAN ONLINE EXCHANGE", amount: 1833 }, { name: "DB-Bet", amount: 140 }, { name: "1XPET", amount: 57 }];
+    expect(ownBranchWithdrawalRows(rows, { id: "Suldaan", name: "Suldaan" })).toEqual([rows[0]]);
+    expect(ownBranchWithdrawalRows(rows, { id: "MelBet", name: "MelBet" }, [{ sourceName: "1XPET", branchId: "MelBet" }])).toEqual([rows[2]]);
   });
 });

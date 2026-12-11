@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { MAIN_ADMIN_ROLE } from "./account-rules";
-import { canSaveSlshWithdrawal } from "./slsh";
+import { canSaveSlshWithdrawal, ownBranchWithdrawalRows } from "./slsh";
 import { extractWithdrawalRows, type ExtractedRow } from "./slsh.server";
 
 /** About 6 MB of image once decoded; the screen shrinks screenshots well below this. */
@@ -25,8 +25,30 @@ export const readWithdrawalScreenshot = createServerFn({ method: "POST" })
       context.supabase.rpc("has_role", { _user_id: context.userId, _role: MAIN_ADMIN_ROLE }),
     ]);
     if (adminError || mainError) throw new Error("Doorkaaga lama xaqiijin karo. Mar kale isku day.");
-    if (!canSaveSlshWithdrawal(Boolean(isAdmin) && Boolean(isMain))) {
-      throw new Error("Kaliya Admin Guud ayaa akhrin kara sawirka lacag-bixinta.");
+    const { data: assigned, error: assignedError } = await context.supabase.rpc("is_assigned_branch_user", { _user_id: context.userId });
+    if (assignedError) throw new Error("Meheraddaada lama xaqiijin karo.");
+    const main = Boolean(isAdmin) && Boolean(isMain);
+    if (!main && !assigned) throw new Error("Ma lihid oggolaanshaha akhrinta sawirka.");
+    if (main) return { rows: await extractWithdrawalRows(data.imageDataUrl) };
+    const { data: branch, error: branchError } = await context.supabase.from("branches").select("id, name").single();
+    if (branchError || !branch || !canSaveSlshWithdrawal(false, branch.id)) {
+      throw new Error("Meheraddaada lama xaqiijin karo.");
     }
-    return { rows: await extractWithdrawalRows(data.imageDataUrl) };
+    const { data: entries, error: entriesError } = await context.supabase.from("slsh_ledger_entries").select("source_name, branch_id").eq("branch_id", branch.id).order("created_at", { ascending: false }).limit(600);
+    if (entriesError) throw new Error("Diiwaanka meheraddaada lama akhrin karo.");
+    const aliases = (entries ?? []).map((entry) => ({ sourceName: entry.source_name, branchId: branch.id }));
+    return { rows: ownBranchWithdrawalRows(await extractWithdrawalRows(data.imageDataUrl), branch, aliases) };
+  });
+
+const withdrawalInput = z.object({
+  batchDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  items: z.array(z.object({ branchId: z.string().uuid(), sourceName: z.string().trim().max(120), amount: z.number().positive().max(999999999999) })).min(1).max(100),
+});
+
+export const confirmSlshWithdrawal = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => withdrawalInput.parse(d))
+  .handler(async ({ data, context }) => {
+    const { postSlshWithdrawal } = await import("./slsh-ledger.server");
+    return postSlshWithdrawal(context.supabase, data);
   });

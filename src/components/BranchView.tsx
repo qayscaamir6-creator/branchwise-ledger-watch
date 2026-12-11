@@ -16,6 +16,7 @@ import { ReconciliationSheet } from "./ReconciliationSheet";
 import { useDailyClosings } from "@/hooks/useDailyClosings";
 import { effectiveBalance } from "@/lib/reconciliation";
 import { AppUpdateButton } from "./AppUpdateButton";
+import { SlshWithdrawalTab } from "./SlshWithdrawalTab";
 
 interface BranchViewProps {
   ctx: UserContextDto;
@@ -115,6 +116,7 @@ function AssignedBranchView({ ctx, branch, onSignOut }: BranchViewProps & { bran
           </TabsContent>
 
           <TabsContent value="ledger" className="space-y-6">
+            <SlshWithdrawalTab ctx={ctx} />
             <ReconciliationSheet ctx={ctx} />
             <section className="space-y-3">
               <h2 className="text-base font-semibold text-foreground">Diiwaanka Xisaabaadka • {branch.name}</h2>
