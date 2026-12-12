@@ -53,7 +53,7 @@ export function MerchantApiKeysCard({ userId }: { userId: string }) {
         <div className="min-w-0">
           <h2 className="flex items-center gap-2 text-lg font-bold text-foreground">
             <KeyRound className="h-5 w-5 shrink-0" />
-            <span className="truncate">Furayaasha Merchant API</span>
+            <span>Furayaasha Merchant API</span>
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">Admin Guud oo keliya ayaa arki kara ama beddeli kara furayaashan.</p>
         </div>
