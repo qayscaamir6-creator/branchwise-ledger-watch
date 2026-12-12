@@ -62,4 +62,4 @@
 - [x] Theme Admin and employee tabs, attendance and screenshot actions; verify mobile and desktop active states (employee visual fixture).
 
 ## XISAABTA SHIRKADA (requested 12 Dec 2026)
-- [ ] Private Admin Guud-only notes/records tab (title, text, custom fields; create, edit, delete) saved to the database; verify access and persistence.
+- [x] Private Admin Guud-only notes/records tab (title, text, custom fields; create, edit, delete) saved to the database; verify access and persistence.
