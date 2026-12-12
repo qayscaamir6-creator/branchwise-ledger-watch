@@ -9,6 +9,8 @@ import { saveWithdrawalAccountNumber } from "@/lib/slsh.functions";
 import { useWithdrawalAccount } from "@/hooks/useWithdrawalAccount";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { canAccessMerchantCredentials } from "@/lib/merchant-credentials";
+import { MerchantApiKeysCard } from "@/components/MerchantApiKeysCard";
 
 export function AdminSettingsTab({ ctx }: { ctx: UserContextDto }) {
   const canEdit = canEditWithdrawalAccount(ctx.role === "admin", ctx.isMainAdmin);
@@ -28,6 +30,7 @@ export function AdminSettingsTab({ ctx }: { ctx: UserContextDto }) {
   });
   const value = draft ?? account.data ?? "";
   return (
+    <div className="space-y-4">
     <section className="space-y-4 rounded-2xl border border-border bg-card p-4 shadow-sm" data-testid="admin-settings">
       <div>
         <h2 className="text-lg font-bold text-foreground">Dejinta Admin-ka</h2>
@@ -47,5 +50,7 @@ export function AdminSettingsTab({ ctx }: { ctx: UserContextDto }) {
         Kaydi Lambarka Akoonka Dhexe
       </Button> : <p className="text-sm text-muted-foreground">Admin Guud oo keliya ayaa beddeli kara lambarkan.</p>}
     </section>
+    {canAccessMerchantCredentials(ctx.isMainAdmin) && <MerchantApiKeysCard userId={ctx.userId} />}
+    </div>
   );
 }

@@ -232,6 +232,13 @@
       "when": 1797079644023,
       "tag": "0032_company_records",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1797095804740,
+      "tag": "0033_merchant_api_credentials",
+      "breakpoints": true
     }
   ]
 }

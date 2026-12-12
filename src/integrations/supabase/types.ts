@@ -412,6 +412,40 @@ export type Database = {
           },
         ]
       }
+      merchant_api_credentials: {
+        Row: {
+          edahab_api_key: string
+          edahab_secret_key: string
+          id: boolean
+          updated_at: string
+          updated_by: string | null
+          waafi_api_key: string
+          waafi_api_user_id: string
+          waafi_merchant_uid: string
+        }
+        ComputedFields: never
+        Insert: {
+          edahab_api_key?: string
+          edahab_secret_key?: string
+          id?: boolean
+          updated_at?: string
+          updated_by?: string | null
+          waafi_api_key?: string
+          waafi_api_user_id?: string
+          waafi_merchant_uid?: string
+        }
+        Update: {
+          edahab_api_key?: string
+          edahab_secret_key?: string
+          id?: boolean
+          updated_at?: string
+          updated_by?: string | null
+          waafi_api_key?: string
+          waafi_api_user_id?: string
+          waafi_merchant_uid?: string
+        }
+        Relationships: []
+      }
       message_reads: {
         Row: {
           branch_id: string
