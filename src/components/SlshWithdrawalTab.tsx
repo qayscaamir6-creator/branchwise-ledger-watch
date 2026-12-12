@@ -179,7 +179,8 @@ export function SlshWithdrawalTab({ ctx }: { ctx: UserContextDto }) {
               size="lg"
               disabled={reading || saving || !account.data || account.isError}
               onClick={() => fileRef.current?.click()}
-              className="mt-4 h-auto w-full gap-2 whitespace-normal bg-gold py-3 text-base font-bold text-gold-foreground hover:bg-gold/90"
+              data-theme="cash"
+              className="dashboard-action mt-4 h-auto min-h-14 w-full gap-2 whitespace-normal py-3 text-base font-bold"
             >
               {reading ? <Loader2 className="h-5 w-5 shrink-0 animate-spin" /> : <Camera className="h-5 w-5 shrink-0" />}
               {reading ? "AI-gu wuxuu akhrinayaa sawirka…" : "Soo geli Sawirka Lacag-bixinta (Upload Withdrawal Screenshot)"}

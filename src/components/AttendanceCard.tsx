@@ -113,10 +113,10 @@ export function AttendanceCard({ branchId, dayDeadline, nightDeadline }: Attenda
   };
 
   return (
-    <section data-testid="attendance-card" className="space-y-3 rounded-xl border-2 border-primary/25 bg-card p-4">
+    <section data-testid="attendance-card" className="space-y-3 rounded-xl border-2 border-section-attendance/30 bg-section-attendance/5 p-4">
       <div className="space-y-1">
-        <h2 className="flex items-center gap-2 text-base font-bold text-foreground">
-          <Clock className="h-5 w-5 shrink-0 text-primary" />
+        <h2 className="flex items-center gap-2 text-base font-bold text-section-attendance">
+          <Clock className="h-5 w-5 shrink-0 text-section-attendance" />
           Xaadiriska
         </h2>
         <p className="text-xs tabular-nums text-muted-foreground">
@@ -124,7 +124,7 @@ export function AttendanceCard({ branchId, dayDeadline, nightDeadline }: Attenda
         </p>
       </div>
 
-      <Button type="button" size="lg" className="h-14 w-full gap-2 text-base font-bold" onClick={() => setOpen(true)}>
+      <Button type="button" size="lg" data-theme="attendance" className="dashboard-action h-14 w-full gap-2 text-base font-bold" onClick={() => setOpen(true)}>
         <UserCheck className="h-5 w-5" />
         Iska Xaadiiri
       </Button>
@@ -185,7 +185,8 @@ export function AttendanceCard({ branchId, dayDeadline, nightDeadline }: Attenda
                   ))}
                 </select>
               </div>
-              <Button type="button" size="lg" className="h-14 w-full text-base font-bold" disabled={busy || !staffId} onClick={checkIn}>
+              <Button type="button" size="lg" data-theme="attendance" className="dashboard-action h-14 w-full gap-2 text-base font-bold" disabled={busy || !staffId} onClick={checkIn}>
+                <UserCheck aria-hidden="true" className="h-5 w-5 shrink-0" />
                 {busy ? "Waa la qorayaa..." : "Xaadiiri Hadda"}
               </Button>
             </div>

@@ -57,3 +57,6 @@
 
 ## Central withdrawal setting (11 Dec 2026)
 - [x] Save default +252672019612, add Admin setting, dynamically label new SLSH credits, and verify saving and permissions.
+
+## Dashboard visual upgrade
+- [x] Theme Admin and employee tabs, attendance and screenshot actions; verify mobile and desktop active states (employee visual fixture).

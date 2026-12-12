@@ -1,7 +1,7 @@
 import { StopAlarmBar } from "@/components/AlarmControls";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { LogOut } from "lucide-react";
+import { BarChart3, Banknote, ClipboardList, LogOut, MessageSquare, Settings, UserCheck, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import suldaanLogo from "@/assets/suldaan-smart-logo.jpg.asset.json";
@@ -106,17 +106,18 @@ export function AdminView({ ctx, onSignOut }: AdminViewProps) {
 
         <div ref={tabsRef} className="scroll-mt-28">
         <Tabs value={tab} onValueChange={setTab} className="space-y-5">
-          <TabsList className="grid h-auto w-full grid-cols-2 gap-1 sm:grid-cols-4">
-            <TabsTrigger value="ledger">Xisaabaadka</TabsTrigger>
-            <TabsTrigger value="attendance">Xaadiriska</TabsTrigger>
-            <TabsTrigger value="accounts">Akoonnada</TabsTrigger>
-            <TabsTrigger value="messages" className="gap-1.5">
+          <TabsList className="grid h-auto w-full grid-cols-2 gap-2 bg-transparent p-0 sm:grid-cols-4">
+            <TabsTrigger value="ledger" data-theme="accounting" className="dashboard-tab"><BarChart3 aria-hidden="true" />Xisaabaadka</TabsTrigger>
+            <TabsTrigger value="attendance" data-theme="attendance" className="dashboard-tab"><UserCheck aria-hidden="true" />Xaadiriska</TabsTrigger>
+            <TabsTrigger value="accounts" data-theme="accounts" className="dashboard-tab"><Wallet aria-hidden="true" />Akoonnada</TabsTrigger>
+            <TabsTrigger value="messages" data-theme="messages" className="dashboard-tab">
+              <MessageSquare aria-hidden="true" />
               Fariimaha
               <UnreadBadge count={messaging.unreadTotal} />
             </TabsTrigger>
-            <TabsTrigger value="slsh">Lacagta SLSH</TabsTrigger>
-            <TabsTrigger value="audit">Diiwaanka Falalka</TabsTrigger>
-            <TabsTrigger value="settings">Dejinta</TabsTrigger>
+            <TabsTrigger value="slsh" data-theme="cash" className="dashboard-tab"><Banknote aria-hidden="true" />Lacagta SLSH</TabsTrigger>
+            <TabsTrigger value="audit" data-theme="audit" className="dashboard-tab"><ClipboardList aria-hidden="true" />Diiwaanka Falalka</TabsTrigger>
+            <TabsTrigger value="settings" data-theme="settings" className="dashboard-tab"><Settings aria-hidden="true" />Dejinta</TabsTrigger>
           </TabsList>
 
           <TabsContent value="ledger" className="space-y-5">

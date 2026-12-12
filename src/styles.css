@@ -70,6 +70,13 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
+  --color-section-accounting: var(--section-accounting);
+  --color-section-attendance: var(--section-attendance);
+  --color-section-accounts: var(--section-accounts);
+  --color-section-messages: var(--section-messages);
+  --color-section-cash: var(--section-cash);
+  --color-section-audit: var(--section-audit);
+  --color-section-settings: var(--section-settings);
   --color-seen: var(--seen);
   --color-royal: var(--royal);
   --color-royal-foreground: var(--royal-foreground);
@@ -91,6 +98,16 @@
 }
 
 :root {
+  /* Dashboard section identities: independent of branch and financial-status colors. */
+  --section-accounting: oklch(0.48 0.21 260);
+  --section-attendance: oklch(0.46 0.13 160);
+  --section-accounts: oklch(0.48 0.21 290);
+  --section-messages: oklch(0.45 0.09 210);
+  --section-cash: oklch(0.8 0.16 80);
+  --section-audit: oklch(0.49 0.19 15);
+  --section-settings: oklch(0.38 0.025 260);
+  --section-on-color: oklch(0.99 0.002 260);
+  --section-on-cash: oklch(0.25 0.05 65);
   --radius: 0.75rem;
   --background: oklch(0.984 0.004 85);
   --foreground: oklch(0.185 0.015 160);
@@ -289,4 +306,53 @@
 .reconciliation-input::-webkit-inner-spin-button {
   -webkit-appearance: none;
   margin: 0;
+}
+
+/* Shared section tokens keep tabs and their actions visually aligned. */
+[data-theme="accounting"] { --section-color: var(--section-accounting); }
+[data-theme="attendance"] { --section-color: var(--section-attendance); }
+[data-theme="accounts"] { --section-color: var(--section-accounts); }
+[data-theme="messages"] { --section-color: var(--section-messages); }
+[data-theme="cash"] { --section-color: var(--section-cash); --section-ink: var(--section-on-cash); }
+[data-theme="audit"] { --section-color: var(--section-audit); }
+[data-theme="settings"] { --section-color: var(--section-settings); }
+.dashboard-tab {
+  --section-ink: var(--section-on-color);
+  min-height: 48px;
+  gap: 8px;
+  border: 1px solid color-mix(in oklch, var(--section-color) 30%, var(--border));
+  border-bottom-width: 3px;
+  border-radius: 12px;
+  background: color-mix(in oklch, var(--section-color) 9%, var(--card));
+  color: var(--section-color);
+  font-weight: 700;
+  font-size: 13px;
+  padding: 10px 8px;
+}
+.dashboard-tab svg { width: 18px; height: 18px; flex-shrink: 0; }
+.dashboard-tab[data-theme="cash"] { color: var(--section-on-cash); --section-ink: var(--section-on-cash); }
+.dashboard-tab:hover { background: color-mix(in oklch, var(--section-color) 16%, var(--card)); }
+.dashboard-tab[data-state="active"] {
+  background: var(--section-color);
+  color: var(--section-ink);
+  border-color: var(--section-color);
+  box-shadow: 0 3px 8px color-mix(in oklch, var(--section-color) 25%, transparent);
+}
+.dashboard-action {
+  background: var(--section-color);
+  color: var(--section-ink, var(--section-on-color));
+  border: 1px solid color-mix(in oklch, var(--section-color) 75%, var(--foreground));
+  border-radius: 12px;
+  box-shadow: 0 3px 8px color-mix(in oklch, var(--section-color) 20%, transparent);
+}
+.dashboard-action:hover { background: color-mix(in oklch, var(--section-color) 90%, var(--foreground)); }
+.dashboard-tab:focus-visible, .dashboard-action:focus-visible { outline: 2px solid var(--section-color); outline-offset: 3px; }
+.dark {
+  --section-on-cash: oklch(0.25 0.05 65);
+}
+.dark .dashboard-tab:not([data-state="active"]) {
+  color: color-mix(in oklch, var(--section-color) 45%, var(--foreground));
+}
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-tab, .dashboard-action { transition: none; }
 }

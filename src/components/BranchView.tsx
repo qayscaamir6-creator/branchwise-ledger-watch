@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { LogOut } from "lucide-react";
+import { Calculator, Clock, LogOut, MessageSquare } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import suldaanLogo from "@/assets/suldaan-smart-logo.jpg.asset.json";
 import type { UserContextDto } from "@/lib/accounting.functions";
@@ -99,17 +99,22 @@ function AssignedBranchView({ ctx, branch, onSignOut }: BranchViewProps & { bran
           </p>
         )}
 
-        <AttendanceCard branchId={branch.id} dayDeadline={branch.shift_start_time} nightDeadline={branch.night_shift_start_time} />
 
         <div ref={tabsRef} className="scroll-mt-28">
         <Tabs value={tab} onValueChange={setTab} className="space-y-5">
-          <TabsList className="grid w-full grid-cols-2">
-            <TabsTrigger value="ledger">Xisaabta</TabsTrigger>
-            <TabsTrigger value="messages" className="gap-1.5">
+          <TabsList className="grid h-auto w-full grid-cols-2 gap-2 bg-transparent p-0 sm:grid-cols-3">
+            <TabsTrigger value="ledger" data-theme="accounting" className="dashboard-tab"><Calculator aria-hidden="true" />Xisaabta</TabsTrigger>
+            <TabsTrigger value="attendance" data-theme="attendance" className="dashboard-tab"><Clock aria-hidden="true" />Xaadiriska</TabsTrigger>
+            <TabsTrigger value="messages" data-theme="messages" className="dashboard-tab">
+              <MessageSquare aria-hidden="true" />
               Fariimaha
               <UnreadBadge count={messaging.unreadTotal} />
             </TabsTrigger>
           </TabsList>
+
+          <TabsContent value="attendance">
+            <AttendanceCard branchId={branch.id} dayDeadline={branch.shift_start_time} nightDeadline={branch.night_shift_start_time} />
+          </TabsContent>
 
           <TabsContent value="messages">
             <MessagesPanel messaging={messaging} openThread={openThread} />
