@@ -225,6 +225,13 @@
       "when": 1797031496163,
       "tag": "0031_central_withdrawal_account_setting",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1797079644023,
+      "tag": "0032_company_records",
+      "breakpoints": true
     }
   ]
 }

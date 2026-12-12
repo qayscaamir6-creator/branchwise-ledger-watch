@@ -1,7 +1,7 @@
 import { StopAlarmBar } from "@/components/AlarmControls";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { BarChart3, Banknote, ClipboardList, LogOut, MessageSquare, Settings, UserCheck, Wallet } from "lucide-react";
+import { BarChart3, Banknote, ClipboardList, LogOut, NotebookPen, MessageSquare, Settings, UserCheck, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import suldaanLogo from "@/assets/suldaan-smart-logo.jpg.asset.json";
@@ -20,6 +20,8 @@ import { ReconciliationSheet } from "./ReconciliationSheet";
 import { AppUpdateButton } from "./AppUpdateButton";
 import { SlshWithdrawalTab } from "./SlshWithdrawalTab";
 import { AdminSettingsTab } from "./AdminSettingsTab";
+import { CompanyRecordsTab } from "./CompanyRecordsTab";
+import { canAccessCompanyRecords } from "@/lib/company-records";
 
 interface AdminViewProps {
   ctx: UserContextDto;
@@ -45,6 +47,8 @@ export function AdminView({ ctx, onSignOut }: AdminViewProps) {
       return data ?? [];
     },
   });
+
+  const showCompanyRecords = canAccessCompanyRecords(ctx.role === "admin", ctx.isMainAdmin);
 
   const branchMap = useMemo(() => new Map(ctx.branches.map((b) => [b.id, b])), [ctx.branches]);
 
@@ -110,6 +114,7 @@ export function AdminView({ ctx, onSignOut }: AdminViewProps) {
             <TabsTrigger value="ledger" data-theme="accounting" className="dashboard-tab"><BarChart3 aria-hidden="true" />Xisaabaadka</TabsTrigger>
             <TabsTrigger value="attendance" data-theme="attendance" className="dashboard-tab"><UserCheck aria-hidden="true" />Xaadiriska</TabsTrigger>
             <TabsTrigger value="accounts" data-theme="accounts" className="dashboard-tab"><Wallet aria-hidden="true" />Akoonnada</TabsTrigger>
+            {showCompanyRecords && <TabsTrigger value="records" data-theme="records" className="dashboard-tab"><NotebookPen aria-hidden="true" />XISAABTA SHIRKADA</TabsTrigger>}
             <TabsTrigger value="messages" data-theme="messages" className="dashboard-tab">
               <MessageSquare aria-hidden="true" />
               Fariimaha
@@ -140,6 +145,12 @@ export function AdminView({ ctx, onSignOut }: AdminViewProps) {
           <TabsContent value="accounts">
             <AdminAccountsTab ctx={ctx} />
           </TabsContent>
+
+          {showCompanyRecords && (
+            <TabsContent value="records">
+              <CompanyRecordsTab ctx={ctx} />
+            </TabsContent>
+          )}
 
           <TabsContent value="slsh">
             <SlshWithdrawalTab ctx={ctx} />

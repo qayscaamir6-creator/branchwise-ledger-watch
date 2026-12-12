@@ -225,6 +225,37 @@ export type Database = {
         }
         Relationships: []
       }
+      company_records: {
+        Row: {
+          body: string
+          created_at: string
+          created_by: string
+          fields: NonNullable<Json>
+          id: string
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          body?: string
+          created_at?: string
+          created_by?: string
+          fields?: NonNullable<Json>
+          id?: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          created_by?: string
+          fields?: NonNullable<Json>
+          id?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       daily_closings: {
         Row: {
           branch_id: string
