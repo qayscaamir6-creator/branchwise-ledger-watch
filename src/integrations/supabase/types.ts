@@ -106,6 +106,7 @@ export type Database = {
           currency_code: string
           id: number
           updated_at: string
+          welcome_message: string
         }
         ComputedFields: never
         Insert: {
@@ -114,6 +115,7 @@ export type Database = {
           currency_code?: string
           id?: number
           updated_at?: string
+          welcome_message?: string
         }
         Update: {
           admin_whatsapp_phone?: string
@@ -121,6 +123,7 @@ export type Database = {
           currency_code?: string
           id?: number
           updated_at?: string
+          welcome_message?: string
         }
         Relationships: []
       }
@@ -873,6 +876,10 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      current_welcome_message: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
       current_withdrawal_account_number: {
         Args: Record<PropertyKey, never>
         Returns: string
@@ -935,6 +942,7 @@ export type Database = {
         Args: { _branch_id: string; _day: string; _night: string }
         Returns: boolean
       }
+      set_welcome_message: { Args: { _message: string }; Returns: string }
       set_withdrawal_account_number: {
         Args: { _number: string }
         Returns: string

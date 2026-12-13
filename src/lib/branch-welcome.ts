@@ -19,3 +19,19 @@ export function welcomeDismissalKey(sessionId: string): string {
 export function shouldShowBranchWelcome(sessionId: string | null, dismissed: string | null): boolean {
   return Boolean(sessionId) && dismissed !== "dismissed";
 }
+
+export const WELCOME_MESSAGE_MAX = 500;
+/** Shown until Admin Guud saves a message of their own. */
+export const DEFAULT_WELCOME_MESSAGE = "Waxaad ku soo biirtay nidaamka casriga ah ee SULDAAN ONLINE BUSINESS. Shaqo wacan!";
+
+/** Trimmed message ready to save ("" restores the default), or null when it is too long. */
+export function normalizeWelcomeMessage(value: string): string | null {
+  const trimmed = value.trim();
+  return trimmed.length <= WELCOME_MESSAGE_MAX ? trimmed : null;
+}
+
+/** The text the welcome popup shows: Admin Guud's saved message, else the default. */
+export function welcomeMessageText(saved: string | null | undefined): string {
+  const trimmed = (saved ?? "").trim();
+  return trimmed.length > 0 ? trimmed : DEFAULT_WELCOME_MESSAGE;
+}

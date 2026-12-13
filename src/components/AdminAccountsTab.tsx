@@ -23,6 +23,8 @@ import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescript
 import { adminLabelForRoles, canEditAccount, MAIN_ADMIN_ROLE, normalizeLoginUsername, validateCoAdminUsername } from "@/lib/account-rules";
 import { canDeleteAccount, displayLogin, usernameFromBranchName, validateBranchName, validateBranchUsername, validateNewPassword } from "@/lib/account-rules";
 
+import { StaffTeamsCard } from "./StaffTeamsCard";
+
 type AccountSelection = { user_id: string; email: string; full_name: string };
 
 interface AdminAccountsTabProps {
@@ -190,6 +192,7 @@ export function AdminAccountsTab({ ctx }: AdminAccountsTabProps) {
 
   return (
     <div className="space-y-6">
+      <StaffTeamsCard ctx={ctx} />
       <Card className="border-border shadow-xs">
         <CardHeader className="pb-3">
           <CardTitle className="text-base">Samee Akoon Meherad</CardTitle>

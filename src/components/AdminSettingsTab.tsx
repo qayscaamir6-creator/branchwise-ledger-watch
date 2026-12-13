@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { canAccessMerchantCredentials } from "@/lib/merchant-credentials";
 import { MerchantApiKeysCard } from "@/components/MerchantApiKeysCard";
+import { WelcomeMessageCard } from "@/components/WelcomeMessageCard";
 
 export function AdminSettingsTab({ ctx }: { ctx: UserContextDto }) {
   const canEdit = canEditWithdrawalAccount(ctx.role === "admin", ctx.isMainAdmin);
@@ -50,6 +51,7 @@ export function AdminSettingsTab({ ctx }: { ctx: UserContextDto }) {
         Kaydi Lambarka Akoonka Dhexe
       </Button> : <p className="text-sm text-muted-foreground">Admin Guud oo keliya ayaa beddeli kara lambarkan.</p>}
     </section>
+    {ctx.isMainAdmin && <WelcomeMessageCard />}
     {canAccessMerchantCredentials(ctx.isMainAdmin) && <MerchantApiKeysCard userId={ctx.userId} />}
     </div>
   );

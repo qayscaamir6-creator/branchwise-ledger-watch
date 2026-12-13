@@ -69,3 +69,8 @@
 ## Admin navigation layout (13 Dec 2026)
 - [x] Split navigation into four pastel top cards and a fixed emerald-active bottom bar; Fariimaha defaults on load/reload; all eight destinations and chat clearance verified on mobile/desktop.
 - [x] Apply and verify premium Admin emerald gradient, exact mint-gray background, white elevated cards and frosted emerald-pill navigation on desktop and phone; chat composer clears the bar.
+
+## Shift enforcement and welcome message (13 Dec 2026)
+- [x] Team assignment in Akoonnada, shift-start check-in lock, report countdown and deadline lock on the employee screen (employee screen checked with stand-in staff and a set clock; no real check-in made).
+- [x] Editable welcome popup message in Dejinta (Admin Guud only) and popup text padding on phones (360px checked).
+- [x] Lock stays until the whole team checks in (owner answer); one report per day confirmed.

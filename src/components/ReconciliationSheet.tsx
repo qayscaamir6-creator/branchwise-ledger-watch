@@ -36,6 +36,8 @@ import { Textarea } from "@/components/ui/textarea";
 
 interface ReconciliationSheetProps {
   ctx: UserContextDto;
+  /** Opens this day's sheet, e.g. the report a missed deadline still requires. */
+  focusDate?: string | null;
 }
 
 type SaveRow = { branch_id: string; closing_date: string; submitted_amount: number; deducted_amount?: number; notes: string };
@@ -69,7 +71,7 @@ function DifferenceCell({ difference }: { difference: number | null }) {
 }
 
 /** The daily reconciliation table: target capital, today's closing balance and the difference for every branch. */
-export function ReconciliationSheet({ ctx }: ReconciliationSheetProps) {
+export function ReconciliationSheet({ ctx, focusDate }: ReconciliationSheetProps) {
   const queryClient = useQueryClient();
   const isAdmin = ctx.role === "admin" && ctx.isMainAdmin;
   const ownBranchId = ctx.branch?.id ?? null;
@@ -170,6 +172,11 @@ export function ReconciliationSheet({ ctx }: ReconciliationSheetProps) {
     clearSheet();
     setDate(next);
   };
+
+  useEffect(() => {
+    if (focusDate) changeDate(focusDate);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusDate]);
 
   // Nothing typed is lost when the phone hides the app or the sheet closes.
   useEffect(() => {

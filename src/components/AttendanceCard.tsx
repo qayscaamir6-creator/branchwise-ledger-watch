@@ -1,20 +1,18 @@
 import { useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { Clock, UserCheck } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { useBranchAttendance, useBranchStaff } from "@/hooks/useBranchAttendance";
 import {
-  ATTENDANCE_COLUMNS,
   SHIFTS,
   SHIFT_LABEL,
   formatClock,
-  previousDay,
   shiftLabel,
   shortTime,
   todayInZone,
   type AttendanceRow,
   type Shift,
-  type StaffRow,
 } from "@/lib/attendance";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -37,35 +35,8 @@ export function AttendanceCard({ branchId, dayDeadline, nightDeadline }: Attenda
   const [shift, setShift] = useState<Shift>("day");
   const [busy, setBusy] = useState(false);
 
-  const { data: staff = [] } = useQuery({
-    queryKey: ["staff", branchId],
-    queryFn: async (): Promise<StaffRow[]> => {
-      const { data, error } = await supabase
-        .from("staff_members")
-        .select("id, branch_id, full_name, shift, active")
-        .eq("branch_id", branchId)
-        .eq("active", true)
-        .order("full_name");
-      if (error) throw error;
-      return data ?? [];
-    },
-  });
-
-  const { data: records = [] } = useQuery({
-    queryKey: ["attendance", "today", branchId],
-    queryFn: async (): Promise<AttendanceRow[]> => {
-      // Yesterday is included so a night shift that is still open after midnight stays on screen.
-      const { data, error } = await supabase
-        .from("attendance_records")
-        .select(ATTENDANCE_COLUMNS)
-        .eq("branch_id", branchId)
-        .gte("work_date", previousDay(todayInZone()))
-        .order("clock_in_at", { ascending: false })
-        .limit(100);
-      if (error) throw error;
-      return data ?? [];
-    },
-  });
+  const { data: staff = [] } = useBranchStaff(branchId);
+  const { data: records = [] } = useBranchAttendance(branchId);
 
   const today = todayInZone();
   const visible = records.filter((r) => r.work_date === today || r.clock_out_at === null);

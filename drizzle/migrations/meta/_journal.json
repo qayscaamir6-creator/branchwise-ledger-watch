@@ -239,6 +239,13 @@
       "when": 1797095804740,
       "tag": "0033_merchant_api_credentials",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1797182207278,
+      "tag": "0034_welcome_message_setting",
+      "breakpoints": true
     }
   ]
 }

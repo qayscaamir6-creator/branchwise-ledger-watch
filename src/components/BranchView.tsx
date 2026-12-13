@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Calculator, Clock, LogOut, MessageSquare } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -18,6 +19,7 @@ import { effectiveBalance } from "@/lib/reconciliation";
 import { AppUpdateButton } from "./AppUpdateButton";
 import { SlshWithdrawalTab } from "./SlshWithdrawalTab";
 import { ThemeToggle } from "./ThemeToggle";
+import { ShiftEnforcement } from "./ShiftEnforcement";
 
 interface BranchViewProps {
   ctx: UserContextDto;
@@ -33,6 +35,10 @@ function AssignedBranchView({ ctx, branch, onSignOut }: BranchViewProps & { bran
   const { latest } = useDailyClosings();
   const messaging = useMessaging(ctx);
   const { tab, setTab, openThread, tabsRef } = useMessagesDeepLink("ledger");
+  /** A missed report deadline leaves only the daily sheet usable until that report is sent. */
+  const [reportLockDate, setReportLockDate] = useState<string | null>(null);
+  const reportLocked = reportLockDate !== null;
+  const activeTab = reportLocked ? "ledger" : tab;
 
   const { data: entries = [], isLoading } = useQuery({
     queryKey: ["branch-entries", branch.id],
@@ -86,6 +92,7 @@ function AssignedBranchView({ ctx, branch, onSignOut }: BranchViewProps & { bran
 
       <main className="mx-auto max-w-5xl space-y-6 px-4 pt-5">
         <PushBanner />
+        <ShiftEnforcement branch={branch} currencyCode={ctx.currencyCode} onReportLock={setReportLockDate} onOpenReport={() => setTab("ledger")} onSignOut={onSignOut} />
 
 
         {status === "below" && (
@@ -105,11 +112,11 @@ function AssignedBranchView({ ctx, branch, onSignOut }: BranchViewProps & { bran
 
 
         <div ref={tabsRef} className="scroll-mt-28">
-        <Tabs value={tab} onValueChange={setTab} className="space-y-5">
+        <Tabs value={activeTab} onValueChange={(next) => { if (!reportLocked) setTab(next); }} className="space-y-5">
           <TabsList className="grid h-auto w-full grid-cols-2 gap-2 bg-transparent p-0 sm:grid-cols-3">
             <TabsTrigger value="ledger" data-theme="accounting" className="dashboard-tab"><Calculator aria-hidden="true" />Xisaabta</TabsTrigger>
-            <TabsTrigger value="attendance" data-theme="attendance" className="dashboard-tab"><Clock aria-hidden="true" />Xaadiriska</TabsTrigger>
-            <TabsTrigger value="messages" data-theme="messages" className="dashboard-tab">
+            <TabsTrigger value="attendance" disabled={reportLocked} data-theme="attendance" className="dashboard-tab"><Clock aria-hidden="true" />Xaadiriska</TabsTrigger>
+            <TabsTrigger value="messages" disabled={reportLocked} data-theme="messages" className="dashboard-tab">
               <MessageSquare aria-hidden="true" />
               Fariimaha
               <UnreadBadge count={messaging.unreadTotal} />
@@ -125,12 +132,14 @@ function AssignedBranchView({ ctx, branch, onSignOut }: BranchViewProps & { bran
           </TabsContent>
 
           <TabsContent value="ledger" className="space-y-6">
-            <SlshWithdrawalTab ctx={ctx} />
-            <ReconciliationSheet ctx={ctx} />
-            <section className="space-y-3">
-              <h2 className="text-base font-semibold text-foreground">Diiwaanka Xisaabaadka • {branch.name}</h2>
-              <DailyLedger ctx={ctx} branchId={branch.id} entries={entries} isLoading={isLoading} />
-            </section>
+            {!reportLocked && <SlshWithdrawalTab ctx={ctx} />}
+            <ReconciliationSheet ctx={ctx} focusDate={reportLockDate} />
+            {!reportLocked && (
+              <section className="space-y-3">
+                <h2 className="text-base font-semibold text-foreground">Diiwaanka Xisaabaadka • {branch.name}</h2>
+                <DailyLedger ctx={ctx} branchId={branch.id} entries={entries} isLoading={isLoading} />
+              </section>
+            )}
           </TabsContent>
         </Tabs>
         </div>
