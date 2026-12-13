@@ -357,7 +357,7 @@ function ThreadView({
                 )}
                 <div
                   style={isPerson && !navy && senderBranch ? { borderColor: branchColor(senderBranch.branch_number) } : undefined}
-                  className={`max-w-[85%] rounded-2xl px-3 py-2 text-sm ${
+                  className={`${isPerson ? "person-message-bubble" : ""} max-w-[85%] rounded-2xl px-3 py-2 text-sm ${
                     message.kind === BALANCE_LOW_KIND
                       ? "border-2 border-expense bg-expense-soft text-foreground"
                       : message.kind === BALANCE_ABOVE_KIND

@@ -66,3 +66,4 @@
 
 ## Admin navigation layout (13 Dec 2026)
 - [x] Split navigation into four pastel top cards and a fixed emerald-active bottom bar; Fariimaha defaults on load/reload; all eight destinations and chat clearance verified on mobile/desktop.
+- [x] Apply and verify premium Admin emerald gradient, exact mint-gray background, white elevated cards and frosted emerald-pill navigation on desktop and phone; chat composer clears the bar.

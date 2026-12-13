@@ -70,36 +70,38 @@ export function AdminView({ ctx, onSignOut }: AdminViewProps) {
 
   return (
     <Tabs value={tab} onValueChange={setTab} className="admin-dashboard min-h-screen bg-background">
-      <header className="sticky top-0 z-10 border-b border-border bg-card/95 backdrop-blur">
-        <div className="mx-auto grid max-w-5xl grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-4 py-3">
+      <header className="admin-header sticky top-0 z-10 border-b border-border">
+        <div className="admin-header-banner">
+        <div className="mx-auto grid max-w-5xl grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-4 py-4">
           <div className="flex min-w-0 items-center gap-2.5">
             <img
               src={suldaanLogo.url}
               alt=""
-              className="h-12 w-12 shrink-0 rounded-xl border border-border object-cover sm:h-14 sm:w-14"
+              className="admin-header-logo h-12 w-12 shrink-0 rounded-xl border object-cover sm:h-14 sm:w-14"
             />
             <div className="min-w-0">
-              <h1 className={`font-extrabold uppercase leading-tight tracking-tight text-primary sm:text-2xl ${ctx.isMainAdmin ? "text-xl" : "text-base"}`}>
+              <h1 className={`font-extrabold uppercase leading-tight tracking-tight sm:text-2xl ${ctx.isMainAdmin ? "text-xl" : "text-base"}`}>
                 {ctx.isMainAdmin ? "SULDAAN SMART • ADMIN" : "SULDAAN SMART • MAAMULAHA SHAQADA & SHAQAALAHA"}
               </h1>
-              <p className="text-[11px] font-semibold uppercase leading-tight tracking-wide text-muted-foreground sm:text-xs">XISAABAADKA SHIRKADDA SULDAAN ONLINE BUSINESS</p>
+              <p className="admin-header-secondary text-[11px] font-semibold uppercase leading-tight tracking-wide sm:text-xs">XISAABAADKA SHIRKADDA SULDAAN ONLINE BUSINESS</p>
               {ctx.adminLabel && (
                 <p className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[11px] font-semibold text-foreground" data-testid="admin-label">
                   <span className={`whitespace-nowrap rounded-md px-2 py-0.5 ${ctx.isMainAdmin ? "bg-navy text-navy-foreground" : "border border-gold bg-gold-soft text-xs font-bold text-gold-foreground shadow-xs"}`}>{ctx.isMainAdmin ? ctx.adminLabel : `⭐ ${ctx.adminLabel}`}</span>
-                  {ctx.fullName ? <span className="min-w-0 truncate text-muted-foreground">{ctx.fullName}</span> : null}
+                  {ctx.fullName ? <span className="admin-header-secondary min-w-0 truncate">{ctx.fullName}</span> : null}
                 </p>
               )}
             </div>
           </div>
-          <Button variant="ghost" size="sm" onClick={onSignOut} className="gap-1.5 text-muted-foreground">
+          <Button variant="ghost" size="sm" onClick={onSignOut} className="admin-sign-out gap-1.5">
             <LogOut className="h-4 w-4" />
             Ka bax
           </Button>
         </div>
+        </div>
         <div className="mx-auto max-w-5xl">
           <StopAlarmBar />
         </div>
-        <div className="mx-auto flex max-w-5xl justify-end px-4 pb-2">
+        <div className="mx-auto flex max-w-5xl justify-end px-4 pb-2 pt-2">
           <AppUpdateButton />
         </div>
         <div className="mx-auto max-w-5xl px-4 pb-3">
