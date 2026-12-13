@@ -59,6 +59,7 @@
 - [x] Save default +252672019612, add Admin setting, dynamically label new SLSH credits, and verify saving and permissions.
 
 ## Dashboard visual upgrade
+- [x] Verify employee section order on phone and desktop with sample data: daily sheet first, three-column tabs below, Withdrawal Money at the bottom; all three tabs open and dark mode remains intact.
 - [x] Verify employee Dirista Xisaabta stays visible after submission while preserving the one-report-per-day lock; phone/desktop sample checks and 143 tests pass. Owner asked to keep this layout.
 - [x] Verify compact three-column employee navigation and dark daily summary on phone/desktop with sample data, including positive/negative differences and all tabs; preserve header, balance banner and Withdrawal Money card. Existing 143 tests pass.
 - [x] Add mandatory installed-app update screen and safe cleanup; tests cover open/focus/60-second checks, initial installs, dismissal prevention and retry. Live detection across published releases remains unverified.

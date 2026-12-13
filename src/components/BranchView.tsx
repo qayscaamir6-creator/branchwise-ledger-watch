@@ -111,6 +111,8 @@ function AssignedBranchView({ ctx, branch, onSignOut }: BranchViewProps & { bran
         )}
 
 
+        <ReconciliationSheet ctx={ctx} focusDate={reportLockDate} />
+
         <div ref={tabsRef} className="scroll-mt-28">
         <Tabs value={activeTab} onValueChange={(next) => { if (!reportLocked) setTab(next); }} className="space-y-5">
           <TabsList aria-label="Qaybaha meheradda" className="employee-tabs grid h-auto w-full grid-cols-3 gap-1.5 bg-transparent p-0">
@@ -132,8 +134,6 @@ function AssignedBranchView({ ctx, branch, onSignOut }: BranchViewProps & { bran
           </TabsContent>
 
           <TabsContent value="ledger" className="space-y-6">
-            {!reportLocked && <SlshWithdrawalTab ctx={ctx} />}
-            <ReconciliationSheet ctx={ctx} focusDate={reportLockDate} />
             {!reportLocked && (
               <section className="space-y-3">
                 <h2 className="text-base font-semibold text-foreground">Diiwaanka Xisaabaadka • {branch.name}</h2>
@@ -143,6 +143,7 @@ function AssignedBranchView({ ctx, branch, onSignOut }: BranchViewProps & { bran
           </TabsContent>
         </Tabs>
         </div>
+        {!reportLocked && <SlshWithdrawalTab ctx={ctx} />}
       </main>
     </div>
   );
