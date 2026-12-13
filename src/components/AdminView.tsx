@@ -22,6 +22,7 @@ import { SlshWithdrawalTab } from "./SlshWithdrawalTab";
 import { AdminSettingsTab } from "./AdminSettingsTab";
 import { CompanyRecordsTab } from "./CompanyRecordsTab";
 import { canAccessCompanyRecords } from "@/lib/company-records";
+import { ThemeToggle } from "./ThemeToggle";
 
 interface AdminViewProps {
   ctx: UserContextDto;
@@ -92,10 +93,13 @@ export function AdminView({ ctx, onSignOut }: AdminViewProps) {
               )}
             </div>
           </div>
+          <div className="flex shrink-0 flex-col items-end gap-2 sm:flex-row sm:items-center">
+          <ThemeToggle onBanner />
           <Button variant="ghost" size="sm" onClick={onSignOut} className="admin-sign-out gap-1.5">
             <LogOut className="h-4 w-4" />
             Ka bax
           </Button>
+          </div>
         </div>
         </div>
         <div className="mx-auto max-w-5xl">

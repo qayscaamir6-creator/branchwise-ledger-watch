@@ -183,14 +183,15 @@
 
 .dark {
   color-scheme: dark;
-  --background: oklch(0.129 0.042 264.695);
-  --foreground: oklch(0.984 0.003 247.858);
-  --card: oklch(0.208 0.042 265.755);
-  --card-foreground: oklch(0.984 0.003 247.858);
-  --popover: oklch(0.208 0.042 265.755);
-  --popover-foreground: oklch(0.984 0.003 247.858);
-  --primary: oklch(0.929 0.013 255.508);
-  --primary-foreground: oklch(0.208 0.042 265.755);
+  /* Exact #0F172A / #1E293B / #F8FAFC palette. */
+  --background: oklch(0.2076819144 0.039824319 265.754874);
+  --foreground: oklch(0.9841518631 0.003412665 247.857544);
+  --card: oklch(0.279495236 0.0368481155 260.030984);
+  --card-foreground: var(--foreground);
+  --popover: var(--card);
+  --popover-foreground: var(--foreground);
+  --primary: oklch(0.78 0.15 162);
+  --primary-foreground: var(--background);
   --secondary: oklch(0.279 0.041 260.031);
   --secondary-foreground: oklch(0.984 0.003 247.858);
   --muted: oklch(0.279 0.041 260.031);
@@ -201,7 +202,17 @@
   --destructive-foreground: oklch(0.984 0.003 247.858);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.551 0.027 264.364);
+  --ring: var(--primary);
+  --income: oklch(0.78 0.15 162);
+  --income-soft: oklch(0.3 0.055 162);
+  --expense: oklch(0.75 0.15 25);
+  --expense-soft: oklch(0.3 0.055 25);
+  --expense-foreground: oklch(0.2 0.04 25);
+  --gold: oklch(0.8 0.14 80);
+  --gold-soft: oklch(0.3 0.045 80);
+  --gold-foreground: oklch(0.88 0.09 80);
+  --chat-wallpaper: var(--background);
+  --chat-pattern: oklch(0.8 0.03 260 / 4%);
   --chart-1: oklch(0.488 0.243 264.376);
   --chart-2: oklch(0.696 0.17 162.48);
   --chart-3: oklch(0.769 0.188 70.08);
@@ -488,14 +499,16 @@
   box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--income) 14%, transparent);
 }
 .admin-quick-card:focus-visible, .admin-bottom-tab:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
-.dark .admin-bottom-tab[data-state="active"] { color: var(--income-soft); background: var(--income); }
+.dark .admin-bottom-tab[data-state="active"] { color: var(--income); background: var(--income-soft); }
 .dark .admin-quick-card svg { color: color-mix(in oklch, var(--section-color) 55%, var(--foreground)); }
 .dark .admin-dashboard {
-  --admin-background: oklch(0.17 0.022 165);
-  --admin-surface: oklch(0.23 0.025 165);
-  --admin-border: oklch(0.32 0.025 165);
+  --admin-background: oklch(0.2076819144 0.039824319 265.754874);
+  --admin-surface: oklch(0.279495236 0.0368481155 260.030984);
+  --admin-border: oklch(0.4 0.035 260);
   --admin-shadow-color: oklch(0.08 0.015 165 / 0.25);
 }
+.dark .bg-income { color: var(--background); }
+.dark input, .dark textarea, .dark select { color-scheme: dark; }
 @media (min-width: 640px) {
   .admin-quick-access { gap: 12px; }
   .admin-quick-card { font-size: 13px; min-height: 80px; }

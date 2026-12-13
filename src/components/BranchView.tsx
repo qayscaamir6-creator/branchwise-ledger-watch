@@ -17,6 +17,7 @@ import { useDailyClosings } from "@/hooks/useDailyClosings";
 import { effectiveBalance } from "@/lib/reconciliation";
 import { AppUpdateButton } from "./AppUpdateButton";
 import { SlshWithdrawalTab } from "./SlshWithdrawalTab";
+import { ThemeToggle } from "./ThemeToggle";
 
 interface BranchViewProps {
   ctx: UserContextDto;
@@ -70,10 +71,13 @@ function AssignedBranchView({ ctx, branch, onSignOut }: BranchViewProps & { bran
               <p data-testid="branch-account-badge" className="mt-1 inline-block max-w-full break-words rounded-md bg-royal px-2 py-1 text-[11px] font-extrabold uppercase leading-tight tracking-wide text-royal-foreground sm:text-xs">AKOONKA MEHERADDA • {branch.name}</p>
             </div>
           </div>
+          <div className="flex shrink-0 flex-col items-end gap-2 sm:flex-row sm:items-center">
+          <ThemeToggle />
           <Button variant="ghost" size="sm" onClick={onSignOut} className="gap-1.5 text-muted-foreground">
             <LogOut className="h-4 w-4" />
             Ka bax
           </Button>
+          </div>
         </div>
         <div className="mx-auto flex max-w-5xl justify-end px-4 pb-2">
           <AppUpdateButton />

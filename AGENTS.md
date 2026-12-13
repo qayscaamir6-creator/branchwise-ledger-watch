@@ -59,3 +59,4 @@ use the editor.
 - Reconciliation uses shared maths and save_reconciliation_rows; RLS and triggers lock staff submissions and limit numeric edits to main_admin to block bypasses.
 - Keep Admin quick-access and bottom navigation within one Tabs root, with shared safe-area-aware bar height and content clearance; this preserves tab panels and prevents chat overlap.
 - Scope premium Admin surface tokens and personal chat-bubble styling to `.admin-dashboard` so employee colors and financial alert identities remain unchanged.
+- ThemeProvider owns the root dark class and localStorage preference; both headers use ThemeToggle so portal dialogs and navigation share one theme.
