@@ -59,6 +59,7 @@
 - [x] Save default +252672019612, add Admin setting, dynamically label new SLSH credits, and verify saving and permissions.
 
 ## Dashboard visual upgrade
+- [x] Add mandatory installed-app update screen and safe cleanup; tests cover open/focus/60-second checks, initial installs, dismissal prevention and retry. Live detection across published releases remains unverified.
 - [x] Add shared saved Sun/Moon theme switching to both headers; persistence tests pass and Admin dark cards, table, dialog and navigation verified on mobile/desktop. Employee signed-in screen not exercised.
 - [x] Theme Admin and employee tabs, attendance and screenshot actions; verify mobile and desktop active states (employee visual fixture).
 

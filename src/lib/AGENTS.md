@@ -1,6 +1,7 @@
 # src/lib rules
 
 - Manual app updates use updateApplication: check only /sw.js, clear navigation runtime caches and reload, preserving auth storage and the separate push worker so staff remain signed in and subscribed.
+- ForceUpdateScreen owns PWA registration and checks the generated worker on open, focus, visibility and 60-second intervals; initial installs and offline failures never force updates. Force cleanup deletes only this origin's app caches and /sw.js registrations, preserving push and localStorage.
 
 - Phone push goes through dispatchPendingPushes (src/lib/push.server.ts) with the database claim (claim_pending_push_messages) so each message is pushed once; who is notified and what it opens is decided by pushPayloadFor in browser-safe src/lib/push.ts, reusing the messages.ts routing rules.
 - Web Push crypto is hand-rolled on Web Crypto + @noble/curves (src/lib/web-push.server.ts) because the Worker runtime cannot run the Node web-push package; the VAPID key pair is derived from the VAPID_PRIVATE_KEY secret, never stored in code.

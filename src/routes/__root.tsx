@@ -12,7 +12,7 @@ import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
-import { registerPwa } from "../lib/pwa";
+import { ForceUpdateScreen } from "../components/ForceUpdateScreen";
 import { Toaster } from "../components/ui/sonner";
 import { ThemeProvider } from "../components/ThemeProvider";
 
@@ -135,15 +135,12 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
 
-  useEffect(() => {
-    void registerPwa();
-  }, []);
-
   return (
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <Outlet />
+      <ForceUpdateScreen />
       <Toaster position="top-center" richColors />
       </ThemeProvider>
     </QueryClientProvider>

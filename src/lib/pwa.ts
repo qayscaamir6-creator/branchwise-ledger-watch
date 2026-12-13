@@ -74,9 +74,9 @@ async function unregisterAppServiceWorkers(): Promise<void> {
   }
 }
 
-export async function registerPwa(): Promise<void> {
+export async function registerPwa(): Promise<ServiceWorkerRegistration | undefined> {
   if (typeof window === "undefined" || !("serviceWorker" in navigator)) {
-    return;
+    return undefined;
   }
 
   const eligible = shouldRegisterServiceWorker({
@@ -88,11 +88,11 @@ export async function registerPwa(): Promise<void> {
 
   if (!eligible) {
     await unregisterAppServiceWorkers();
-    return;
+    return undefined;
   }
 
   try {
-    const registration = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
+    const registration = await navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" });
     if ("caches" in window && !window.location.pathname.startsWith("/~oauth")) {
       try {
         const cache = await window.caches.open(`workbox-runtime-${registration.scope}`);
@@ -104,9 +104,73 @@ export async function registerPwa(): Promise<void> {
         // Ignore cache warm-up failures
       }
     }
+    return registration;
   } catch {
     // Ignore registration failures
+    return undefined;
   }
+}
+
+/** Use the browser's generated-worker version detection, not a separate version polling endpoint. */
+export function watchAppUpdates(registration: ServiceWorkerRegistration, onUpdate: () => void): () => void {
+  const workers = new Map<ServiceWorker, () => void>();
+  let checking = false;
+  let stopped = false;
+  const hadController = Boolean(navigator.serviceWorker.controller);
+  const inspect = () => {
+    if (registration.waiting && hadController) onUpdate();
+    const worker = registration.installing;
+    if (!worker || workers.has(worker)) return;
+    const changed = () => {
+      if (!stopped && worker.state === "installed" && hadController) onUpdate();
+    };
+    workers.set(worker, changed);
+    worker.addEventListener("statechange", changed);
+    changed();
+  };
+  const check = async () => {
+    if (stopped || checking || !navigator.onLine || document.visibilityState === "hidden") return;
+    checking = true;
+    try { await registration.update(); inspect(); } catch { /* Offline/server failure is not an update. */ }
+    finally { checking = false; }
+  };
+  registration.addEventListener("updatefound", inspect);
+  window.addEventListener("focus", check);
+  document.addEventListener("visibilitychange", check);
+  const interval = window.setInterval(check, 60000);
+  inspect();
+  void check();
+  return () => {
+    stopped = true;
+    window.clearInterval(interval);
+    registration.removeEventListener("updatefound", inspect);
+    window.removeEventListener("focus", check);
+    document.removeEventListener("visibilitychange", check);
+    for (const [worker, changed] of workers) worker.removeEventListener("statechange", changed);
+  };
+}
+
+export function isAppCache(name: string, origin: string): boolean {
+  return name === "same-origin-hashed-assets" ||
+    (name.startsWith("workbox-") && name.endsWith(`${origin}/`));
+}
+
+/** Evict only app caches/workers: push workers, auth and theme storage survive. */
+export async function forceUpdateApplication(): Promise<void> {
+  if (!navigator.onLine) throw new Error("Internet-ka ku xidh si aad app-ka u cusboonaysiiso.");
+  if ("caches" in window) {
+    const names = await window.caches.keys();
+    await Promise.all(names.filter((name) => isAppCache(name, window.location.origin)).map((name) => window.caches.delete(name)));
+  }
+  if ("serviceWorker" in navigator) {
+    const registrations = await navigator.serviceWorker.getRegistrations();
+    await Promise.all(registrations.filter((reg) => {
+      const worker = reg.active ?? reg.waiting ?? reg.installing;
+      return worker ? new URL(worker.scriptURL).pathname === "/sw.js" : false;
+    }).map((reg) => reg.unregister()));
+  }
+  // reload(true) is obsolete; uncached navigation plus app-cache eviction is the supported path.
+  window.location.reload();
 }
 
 /** Refresh installed app code without removing auth storage or push subscriptions. */
