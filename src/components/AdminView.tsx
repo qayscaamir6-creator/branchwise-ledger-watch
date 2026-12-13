@@ -20,7 +20,7 @@ import { ReconciliationSheet } from "./ReconciliationSheet";
 import { AppUpdateButton } from "./AppUpdateButton";
 import { SlshWithdrawalTab } from "./SlshWithdrawalTab";
 import { AdminSettingsTab } from "./AdminSettingsTab";
-import { CompanyRecordsTab } from "./CompanyRecordsTab";
+import { CompanyRecordsGate } from "./CompanyRecordsGate";
 import { canAccessCompanyRecords } from "@/lib/company-records";
 import { ThemeToggle } from "./ThemeToggle";
 
@@ -146,7 +146,7 @@ export function AdminView({ ctx, onSignOut }: AdminViewProps) {
 
           {showCompanyRecords && (
             <TabsContent value="records">
-              <CompanyRecordsTab ctx={ctx} />
+              <CompanyRecordsGate ctx={ctx} />
             </TabsContent>
           )}
 

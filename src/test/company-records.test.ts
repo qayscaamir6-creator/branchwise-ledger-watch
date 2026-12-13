@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canAccessCompanyRecords, parseRecordFields, recordMatches, validateRecordDraft } from "@/lib/company-records";
+import { validateNewRecordsPin, canAccessCompanyRecords, parseRecordFields, recordMatches, validateRecordDraft } from "@/lib/company-records";
 
 describe("XISAABTA SHIRKADA records", () => {
   it("is open to Admin Guud only", () => {
@@ -39,5 +39,19 @@ describe("XISAABTA SHIRKADA records", () => {
     expect(recordMatches(record, "diseem")).toBe(true);
     expect(recordMatches(record, "")).toBe(true);
     expect(recordMatches(record, "mushahar")).toBe(false);
+  });
+});
+
+describe("XISAABTA SHIRKADA Password/PIN", () => {
+  it("needs at least 4 characters", () => {
+    expect(validateNewRecordsPin("123", "123").ok).toBe(false);
+    expect(validateNewRecordsPin("1234", "1234")).toEqual({ ok: true, pin: "1234" });
+  });
+  it("rejects more than 64 characters", () => {
+    expect(validateNewRecordsPin("a".repeat(65), "a".repeat(65)).ok).toBe(false);
+  });
+  it("requires both entries to match exactly", () => {
+    expect(validateNewRecordsPin("sir-1234", "sir-1235").ok).toBe(false);
+    expect(validateNewRecordsPin("sir 1234", "sir 1234").ok).toBe(true);
   });
 });

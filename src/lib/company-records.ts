@@ -62,3 +62,16 @@ export function recordMatches(record: RecordDraft, query: string): boolean {
   if (!q) return true;
   return [record.title, record.body, ...record.fields.flatMap((f) => [f.label, f.value])].some((text) => text.toLowerCase().includes(q));
 }
+
+export const RECORDS_PIN_MIN = 4;
+export const RECORDS_PIN_MAX = 64;
+
+export type PinValidation = { ok: true; pin: string } | { ok: false; error: string };
+
+/** Rules for a new XISAABTA SHIRKADA Password/PIN; set_company_records_pin enforces the same length. */
+export function validateNewRecordsPin(pin: string, confirmation: string): PinValidation {
+  if (pin.length < RECORDS_PIN_MIN) return { ok: false, error: `Furaha sirta ahi waa inuu ahaadaa ugu yaraan ${RECORDS_PIN_MIN} xaraf ama lambar.` };
+  if (pin.length > RECORDS_PIN_MAX) return { ok: false, error: `Furaha sirta ahi kama badnaan karo ${RECORDS_PIN_MAX} xaraf.` };
+  if (pin !== confirmation) return { ok: false, error: "Labada fure isma laha. Mar kale geli." };
+  return { ok: true, pin };
+}

@@ -246,6 +246,13 @@
       "when": 1797182207278,
       "tag": "0034_welcome_message_setting",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1797195472695,
+      "tag": "0035_company_records_pin_lock",
+      "breakpoints": true
     }
   ]
 }

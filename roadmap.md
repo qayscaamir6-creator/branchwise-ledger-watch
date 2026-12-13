@@ -77,3 +77,6 @@
 - [x] Team assignment in Akoonnada, shift-start check-in lock, report countdown and deadline lock on the employee screen (employee screen checked with stand-in staff and a set clock; no real check-in made).
 - [x] Editable welcome popup message in Dejinta (Admin Guud only) and popup text padding on phones (360px checked).
 - [x] Lock stays until the whole team checks in (owner answer); one report per day confirmed.
+
+## XISAABTA SHIRKADA lock (13 Dec 2026)
+- [x] Password/PIN lock screen, first-time setup, change option, auto re-lock on tab switch; verified as Admin Guud on a phone size, test secret removed afterwards. No reset path for a forgotten secret yet.

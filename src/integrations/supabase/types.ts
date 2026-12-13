@@ -259,6 +259,47 @@ export type Database = {
         }
         Relationships: []
       }
+      company_records_lock: {
+        Row: {
+          id: boolean
+          pin_hash: string
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          id?: boolean
+          pin_hash: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          id?: boolean
+          pin_hash?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
+      company_records_unlocks: {
+        Row: {
+          expires_at: string
+          session_key: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          expires_at: string
+          session_key: string
+          user_id: string
+        }
+        Update: {
+          expires_at?: string
+          session_key?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       daily_closings: {
         Row: {
           branch_id: string
@@ -876,6 +917,18 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      company_records_pin_is_set: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      company_records_session_key: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      company_records_unlocked: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       current_welcome_message: {
         Args: Record<PropertyKey, never>
         Returns: string
@@ -919,6 +972,10 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      lock_company_records: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       log_admin_action: {
         Args: { _action: string; _actor: string; _details: string }
         Returns: undefined
@@ -941,6 +998,10 @@ export type Database = {
       set_branch_shift_times: {
         Args: { _branch_id: string; _day: string; _night: string }
         Returns: boolean
+      }
+      set_company_records_pin: {
+        Args: { _current_pin?: string; _new_pin: string }
+        Returns: undefined
       }
       set_welcome_message: { Args: { _message: string }; Returns: string }
       set_withdrawal_account_number: {
@@ -1008,6 +1069,7 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      unlock_company_records: { Args: { _pin: string }; Returns: boolean }
     }
     Enums: {
       app_role: "admin" | "branch" | "main_admin"

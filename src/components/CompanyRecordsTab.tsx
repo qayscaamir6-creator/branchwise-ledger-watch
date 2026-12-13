@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2, Lock, Pencil, Plus, Save, Search, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
@@ -40,7 +40,9 @@ function formatWhen(iso: string): string {
   return new Intl.DateTimeFormat("en-GB", { dateStyle: "short", timeStyle: "short", timeZone: "Africa/Mogadishu" }).format(new Date(iso));
 }
 
-export function CompanyRecordsTab({ ctx }: { ctx: UserContextDto }) {
+export const COMPANY_RECORDS_QUERY_KEY = "company-records";
+
+export function CompanyRecordsTab({ ctx, actions }: { ctx: UserContextDto; actions?: ReactNode }) {
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState<{ id: string | null; draft: RecordDraft } | null>(null);
   const [deleting, setDeleting] = useState<CompanyRecord | null>(null);
@@ -121,6 +123,7 @@ export function CompanyRecordsTab({ ctx }: { ctx: UserContextDto }) {
           <Plus className="h-4 w-4" aria-hidden="true" />
           Xog Cusub
         </Button>
+        {actions && <div className="col-span-2 flex flex-wrap gap-2 border-t border-border pt-3">{actions}</div>}
       </div>
 
       {(records.data?.length ?? 0) > 0 && (
