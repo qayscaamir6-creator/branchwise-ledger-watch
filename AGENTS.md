@@ -60,3 +60,4 @@ use the editor.
 - Keep Admin quick-access and bottom navigation within one Tabs root, with shared safe-area-aware bar height and content clearance; this preserves tab panels and prevents chat overlap.
 - Scope premium Admin surface tokens and personal chat-bubble styling to `.admin-dashboard` so employee colors and financial alert identities remain unchanged.
 - ThemeProvider owns the root dark class and localStorage preference; both headers use ThemeToggle so portal dialogs and navigation share one theme.
+- Render the employee daily reconciliation as a scoped dark summary using the existing sheet rows and maths; retain the Admin table so presentation changes do not change accounting or editing permissions.

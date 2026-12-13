@@ -99,6 +99,13 @@
 }
 
 :root {
+  --employee-summary-background: #0f172a;
+  --employee-summary-surface: #1e293b;
+  --employee-summary-border: #334155;
+  --employee-summary-foreground: #f8fafc;
+  --employee-summary-muted: #cbd5e1;
+  --employee-summary-positive: #34d399;
+  --employee-summary-negative: #fda4af;
   /* Premium Admin surfaces; mint background is exactly #F2F6F4 in sRGB. */
   --admin-background: oklch(0.9695592664 0.004988617 165.008023);
   --admin-surface: oklch(1 0 0);
@@ -352,6 +359,24 @@
   padding: 10px 8px;
 }
 .dashboard-tab svg { width: 18px; height: 18px; flex-shrink: 0; }
+.employee-tabs .dashboard-tab { min-width: 0; min-height: 44px; gap: 4px; padding: 8px 4px; font-size: 12px; white-space: nowrap; }
+.employee-tabs .dashboard-tab svg { width: 16px; height: 16px; }
+.employee-daily-summary {
+  --card: var(--employee-summary-background);
+  --foreground: var(--employee-summary-foreground);
+  --muted-foreground: var(--employee-summary-muted);
+  --border: var(--employee-summary-border);
+  --background: var(--employee-summary-background);
+  --accent: var(--employee-summary-surface);
+  --accent-foreground: var(--employee-summary-foreground);
+  background: var(--employee-summary-background);
+  color: var(--employee-summary-foreground);
+}
+.employee-daily-summary .summary-highlight, .employee-daily-summary .summary-mini { background: var(--employee-summary-surface); border: 1px solid var(--employee-summary-border); }
+.employee-daily-summary .summary-label { color: var(--employee-summary-muted); font-size: 10px; font-weight: 700; letter-spacing: 0.04em; line-height: 1.5; }
+.employee-daily-summary .summary-amount { font-size: clamp(1.25rem, 5.5vw, 2rem); font-weight: 800; line-height: 1.2; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.employee-daily-summary .summary-difference[data-sign="positive"] { color: var(--employee-summary-positive); }
+.employee-daily-summary .summary-difference[data-sign="negative"], .employee-daily-summary .summary-deduction { color: var(--employee-summary-negative); }
 .dashboard-tab[data-theme="cash"] { color: var(--section-on-cash); --section-ink: var(--section-on-cash); }
 .dashboard-tab:hover { background: color-mix(in oklch, var(--section-color) 16%, var(--card)); }
 .dashboard-tab[data-state="active"] {

@@ -113,7 +113,7 @@ function AssignedBranchView({ ctx, branch, onSignOut }: BranchViewProps & { bran
 
         <div ref={tabsRef} className="scroll-mt-28">
         <Tabs value={activeTab} onValueChange={(next) => { if (!reportLocked) setTab(next); }} className="space-y-5">
-          <TabsList className="grid h-auto w-full grid-cols-2 gap-2 bg-transparent p-0 sm:grid-cols-3">
+          <TabsList aria-label="Qaybaha meheradda" className="employee-tabs grid h-auto w-full grid-cols-3 gap-1.5 bg-transparent p-0">
             <TabsTrigger value="ledger" data-theme="accounting" className="dashboard-tab"><Calculator aria-hidden="true" />Xisaabta</TabsTrigger>
             <TabsTrigger value="attendance" disabled={reportLocked} data-theme="attendance" className="dashboard-tab"><Clock aria-hidden="true" />Xaadiriska</TabsTrigger>
             <TabsTrigger value="messages" disabled={reportLocked} data-theme="messages" className="dashboard-tab">

@@ -378,7 +378,7 @@ export function ReconciliationSheet({ ctx, focusDate }: ReconciliationSheetProps
         </div>
       )}
 
-      <div className="overflow-hidden rounded-lg border border-border bg-card shadow-xs">
+      <div className={companyView ? "overflow-hidden rounded-lg border border-border bg-card shadow-xs" : "employee-daily-summary overflow-hidden rounded-2xl border border-border shadow-lg"}>
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-2.5">
           <h2 className="text-base font-bold text-foreground">Shaxda Xisaabta Maalinlaha ah</h2>
           <span className="text-xs font-semibold tabular-nums text-muted-foreground" data-testid="sheet-date">{formatEntryDate(date)}</span>
@@ -415,7 +415,32 @@ export function ReconciliationSheet({ ctx, focusDate }: ReconciliationSheetProps
             <ChevronRight className="h-4 w-4" />
           </Button>
         </div>
-        <div className="w-full">
+        {!companyView && <div className="space-y-4 p-4 sm:p-6">
+          {rows.map((row) => {
+            const difference = row.closing !== null && hasSubmittedAmount(row) ? closingDifference(row.closing, row.target) : null;
+            return (
+              <section key={row.branchId} aria-label={`Soo koobidda: ${row.name}`} className="space-y-4">
+                <p className="text-base font-bold break-words">Meheradda: {row.name}</p>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="summary-highlight min-w-0 rounded-xl p-3 sm:p-4">
+                    <p className="summary-label">XIDHITAANKA</p>
+                    <p data-testid={`remaining-${row.name}`} className="summary-amount mt-2">{row.closing === null ? "—" : formatSheetMoney(row.closing)}</p>
+                  </div>
+                  <div className="summary-highlight min-w-0 rounded-xl p-3 sm:p-4">
+                    <p className="summary-label">ISBEDDELKA</p>
+                    <p data-testid={`difference-${row.name}`} data-sign={difference === null ? "none" : difference > 0 ? "positive" : difference < 0 ? "negative" : "equal"} className="summary-amount summary-difference mt-2">{difference === null ? "—" : difference > 0 ? formatDifference(difference) : formatSheetMoney(difference)}</p>
+                  </div>
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  <div className="summary-mini min-w-0 rounded-xl p-2.5 sm:p-4"><p className="summary-label">TARGET</p><p className="mt-2 break-words text-sm font-bold tabular-nums sm:text-lg">{formatSheetMoney(row.target)}</p></div>
+                  <div className="summary-mini min-w-0 rounded-xl p-2.5 sm:p-4"><p className="summary-label">SOO GUDBIYAY</p><p className="mt-2 break-words text-sm font-bold tabular-nums sm:text-lg">{formatSheetMoney(row.submitted ?? 0)}</p></div>
+                  <div className="summary-mini min-w-0 rounded-xl p-2.5 sm:p-4"><p className="summary-label">LAGA JARAY (-)</p><p className="summary-deduction mt-2 break-words text-sm font-bold tabular-nums sm:text-lg">−{formatSheetMoney(row.deducted ?? 0)}</p></div>
+                </div>
+              </section>
+            );
+          })}
+        </div>}
+        {companyView && <div className="w-full">
           <table data-testid="reconciliation-table" className="w-full table-fixed border-collapse text-[10px] tabular-nums sm:text-sm">
             <colgroup>
               <col className="w-[20%]" /><col className="w-[14%]" /><col className="w-[17%]" />
@@ -509,7 +534,7 @@ export function ReconciliationSheet({ ctx, focusDate }: ReconciliationSheetProps
               </tr>
             </tfoot>}
           </table>
-        </div>
+        </div>}
       </div>
 
       {isAdmin && (
