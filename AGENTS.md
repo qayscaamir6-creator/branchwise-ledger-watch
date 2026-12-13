@@ -57,3 +57,4 @@ use the editor.
 - Actor tags come from the database (admin_label): only triggers and service-role log_admin_action write admin_audit_log, and a trigger overwrites internal_messages.sender_label.
 
 - Reconciliation uses shared maths and save_reconciliation_rows; RLS and triggers lock staff submissions and limit numeric edits to main_admin to block bypasses.
+- Keep Admin quick-access and bottom navigation within one Tabs root, with shared safe-area-aware bar height and content clearance; this preserves tab panels and prevents chat overlap.

@@ -63,3 +63,6 @@
 
 ## XISAABTA SHIRKADA (requested 12 Dec 2026)
 - [x] Private Admin Guud-only notes/records tab (title, text, custom fields; create, edit, delete) saved to the database; verify access and persistence.
+
+## Admin navigation layout (13 Dec 2026)
+- [x] Split navigation into four pastel top cards and a fixed emerald-active bottom bar; Fariimaha defaults on load/reload; all eight destinations and chat clearance verified on mobile/desktop.

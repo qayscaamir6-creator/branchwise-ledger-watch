@@ -32,7 +32,7 @@ export function AdminView({ ctx, onSignOut }: AdminViewProps) {
   const queryClient = useQueryClient();
   const [selectedBranchId] = useState<string>("all");
   const messaging = useMessaging(ctx);
-  const { tab, setTab, openThread, tabsRef } = useMessagesDeepLink("ledger");
+  const { tab, setTab, openThread, tabsRef } = useMessagesDeepLink("messages");
 
   const { data: entries = [], isLoading } = useQuery({
     queryKey: ["admin-all-entries"],
@@ -69,7 +69,7 @@ export function AdminView({ ctx, onSignOut }: AdminViewProps) {
   };
 
   return (
-    <div className="min-h-screen bg-background pb-12">
+    <Tabs value={tab} onValueChange={setTab} className="admin-dashboard min-h-screen bg-background">
       <header className="sticky top-0 z-10 border-b border-border bg-card/95 backdrop-blur">
         <div className="mx-auto grid max-w-5xl grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-4 py-3">
           <div className="flex min-w-0 items-center gap-2.5">
@@ -102,29 +102,21 @@ export function AdminView({ ctx, onSignOut }: AdminViewProps) {
         <div className="mx-auto flex max-w-5xl justify-end px-4 pb-2">
           <AppUpdateButton />
         </div>
+        <div className="mx-auto max-w-5xl px-4 pb-3">
+          <TabsList aria-label="Qaybaha degdegga ah" className="admin-quick-access">
+            <TabsTrigger value="attendance" data-theme="attendance" className="admin-quick-card"><UserCheck aria-hidden="true" /><span>Xaadiriska</span></TabsTrigger>
+            <TabsTrigger value="accounts" data-theme="accounts" className="admin-quick-card"><Wallet aria-hidden="true" /><span>Akoonnada</span></TabsTrigger>
+            <TabsTrigger value="slsh" data-theme="cash" className="admin-quick-card"><Banknote aria-hidden="true" /><span>Lacagta SLSH</span></TabsTrigger>
+            <TabsTrigger value="audit" data-theme="audit" className="admin-quick-card"><ClipboardList aria-hidden="true" /><span>Diiwaanka Falalka</span></TabsTrigger>
+          </TabsList>
+        </div>
       </header>
 
       <main className="mx-auto max-w-5xl space-y-6 px-4 pt-5">
         <PushBanner />
 
 
-        <div ref={tabsRef} className="scroll-mt-28">
-        <Tabs value={tab} onValueChange={setTab} className="space-y-5">
-          <TabsList className="grid h-auto w-full grid-cols-2 gap-2 bg-transparent p-0 sm:grid-cols-4">
-            <TabsTrigger value="ledger" data-theme="accounting" className="dashboard-tab"><BarChart3 aria-hidden="true" />Xisaabaadka</TabsTrigger>
-            <TabsTrigger value="attendance" data-theme="attendance" className="dashboard-tab"><UserCheck aria-hidden="true" />Xaadiriska</TabsTrigger>
-            <TabsTrigger value="accounts" data-theme="accounts" className="dashboard-tab"><Wallet aria-hidden="true" />Akoonnada</TabsTrigger>
-            {showCompanyRecords && <TabsTrigger value="records" data-theme="records" className="dashboard-tab"><NotebookPen aria-hidden="true" />XISAABTA SHIRKADA</TabsTrigger>}
-            <TabsTrigger value="messages" data-theme="messages" className="dashboard-tab">
-              <MessageSquare aria-hidden="true" />
-              Fariimaha
-              <UnreadBadge count={messaging.unreadTotal} />
-            </TabsTrigger>
-            <TabsTrigger value="slsh" data-theme="cash" className="dashboard-tab"><Banknote aria-hidden="true" />Lacagta SLSH</TabsTrigger>
-            <TabsTrigger value="audit" data-theme="audit" className="dashboard-tab"><ClipboardList aria-hidden="true" />Diiwaanka Falalka</TabsTrigger>
-            <TabsTrigger value="settings" data-theme="settings" className="dashboard-tab"><Settings aria-hidden="true" />Dejinta</TabsTrigger>
-          </TabsList>
-
+        <div ref={tabsRef} className="scroll-mt-64 space-y-5">
           <TabsContent value="ledger" className="space-y-5">
             <ReconciliationSheet ctx={ctx} />
 
@@ -167,9 +159,19 @@ export function AdminView({ ctx, onSignOut }: AdminViewProps) {
           <TabsContent value="messages">
             <MessagesPanel messaging={messaging} openThread={openThread} />
           </TabsContent>
-        </Tabs>
         </div>
       </main>
-    </div>
+      <div className="admin-bottom-bar">
+        <TabsList aria-label="Qaybaha ugu muhiimsan" className={`admin-bottom-tabs ${showCompanyRecords ? "grid-cols-4" : "grid-cols-3"}`}>
+          <TabsTrigger value="ledger" className="admin-bottom-tab"><BarChart3 aria-hidden="true" /><span>Xisaabaadka</span></TabsTrigger>
+          <TabsTrigger value="messages" className="admin-bottom-tab">
+            <span className="relative inline-flex"><MessageSquare aria-hidden="true" /><span className="absolute -right-4 -top-2"><UnreadBadge count={messaging.unreadTotal} /></span></span>
+            <span>Fariimaha</span>
+          </TabsTrigger>
+          {showCompanyRecords && <TabsTrigger value="records" className="admin-bottom-tab"><NotebookPen aria-hidden="true" /><span>Xisaabta Shirkada</span></TabsTrigger>}
+          <TabsTrigger value="settings" className="admin-bottom-tab"><Settings aria-hidden="true" /><span>Dejinta</span></TabsTrigger>
+        </TabsList>
+      </div>
+    </Tabs>
   );
 }
