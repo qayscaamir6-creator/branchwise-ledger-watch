@@ -579,11 +579,12 @@ export function ReconciliationSheet({ ctx, focusDate }: ReconciliationSheetProps
         </div>
       </section>}
 
-      <div className="space-y-3">
-        {!isAdmin && ownBranchId !== null && canSubmit && (
+      <div className={companyView ? "space-y-3" : "space-y-3 rounded-2xl border border-border bg-card p-4 shadow-sm"}>
+        {!companyView && <h3 className="text-base font-bold text-foreground">Dirista Xisaabta</h3>}
+        {!isAdmin && ownBranchId !== null && (
           <div className="space-y-1.5">
             <Label htmlFor="initial-submission">Lacagta maanta la soo gudbinayo</Label>
-            <Input id="initial-submission" type="number" inputMode="decimal" min="0" step="0.01" placeholder="0"
+            <Input id="initial-submission" type="number" inputMode="decimal" min="0" step="0.01" placeholder="0" disabled={!canSubmit}
               value={inputs[ownBranchId] ?? "0"}
               onChange={(e) => editCell("submitted", ownBranchId, e.target.value)} />
           </div>
@@ -595,7 +596,7 @@ export function ReconciliationSheet({ ctx, focusDate }: ReconciliationSheetProps
           <Label htmlFor="sheet-notes">Faahfaahin</Label>
           <Textarea id="sheet-notes" value={notes} readOnly={!canSubmit} maxLength={2000} rows={2} onChange={(e) => { notesDirtyRef.current = true; setNotes(e.target.value); setSubmitted(false); }} placeholder="Faahfaahin dheeraad ah (ikhtiyaari)" />
         </div>
-        {canSubmit && !isAdmin && <Button type="submit" disabled={submitting || loadingClosings || closingsError} className="h-12 w-full gap-2 bg-income text-base font-extrabold text-white hover:bg-income/90">
+        {!isAdmin && ownBranchId !== null && <Button type="submit" disabled={!canSubmit || submitting || loadingClosings || closingsError} className="h-12 w-full gap-2 bg-income text-base font-extrabold text-white hover:bg-income/90">
           <Send className="h-4 w-4" />
           {submitting ? "Waa la dirayaa..." : "U dir maamulaha Xisaabta"}
         </Button>}
