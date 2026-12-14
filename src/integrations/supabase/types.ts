@@ -14,6 +14,40 @@ export type Database = {
   }
   public: {
     Tables: {
+      account_presence: {
+        Row: {
+          branch_id: string
+          last_seen_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          branch_id: string
+          last_seen_at?: string
+          user_id: string
+        }
+        Update: {
+          branch_id?: string
+          last_seen_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "account_presence_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "account_presence_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
       accounting_entries: {
         Row: {
           branch_id: string
@@ -982,6 +1016,10 @@ export type Database = {
       }
       mark_messages_read: { Args: { _message_ids: string[] }; Returns: number }
       mark_voice_played: { Args: { _message_id: string }; Returns: boolean }
+      record_account_heartbeat: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
       refresh_branch_balance_state: {
         Args: { _branch_id: string }
         Returns: undefined

@@ -253,6 +253,13 @@
       "when": 1797195472695,
       "tag": "0035_company_records_pin_lock",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1797262445925,
+      "tag": "0036_account_activity_presence",
+      "breakpoints": true
     }
   ]
 }

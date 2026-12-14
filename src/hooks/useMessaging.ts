@@ -10,6 +10,8 @@ import { PUSH_KINDS, TRANSACTION_KIND } from "@/lib/push";
 import { dispatchPushes } from "@/lib/push.functions";
 import { playSirenBurst } from "@/lib/siren";
 
+import { usePresence, presenceKey } from "./usePresence";
+
 const ADMIN_ALARM_MS = 60_000;
 const BRANCH_ALARM_MS = 6000;
 
@@ -20,6 +22,7 @@ export const ADMIN_NAME = "Maamulka (Admin)";
 
 export function useMessaging(ctx: UserContextDto) {
   const queryClient = useQueryClient();
+  const presence = usePresence(ctx);
   const isAdmin = ctx.role === "admin";
   const viewerBranchId = isAdmin ? null : (ctx.branch?.id ?? null);
   const branches = useMemo(
@@ -95,6 +98,14 @@ export function useMessaging(ctx: UserContextDto) {
       void queryClient.invalidateQueries({ queryKey: ["admin-all-entries"] });
       void queryClient.invalidateQueries({ queryKey: ["branch-entries"] });
     };
+    let presenceTimer: ReturnType<typeof setTimeout> | undefined;
+    const refreshPresence = () => {
+      if (!ctx.isMainAdmin || presenceTimer) return;
+      presenceTimer = setTimeout(() => {
+        presenceTimer = undefined;
+        void queryClient.invalidateQueries({ queryKey: presenceKey(ctx.userId) });
+      }, 200);
+    };
     const channel = supabase
       .channel(`internal-messages-${ctx.userId}-${Math.random().toString(36).slice(2)}`)
       .on(
@@ -159,21 +170,28 @@ export function useMessaging(ctx: UserContextDto) {
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "branches" }, () => {
         void queryClient.invalidateQueries({ queryKey: ["my-context"] });
         refreshAudit();
-      })
-      .subscribe((status) => {
+      });
+    if (ctx.isMainAdmin) {
+      channel
+        .on("postgres_changes", { event: "INSERT", schema: "public", table: "account_presence" }, refreshPresence)
+        .on("postgres_changes", { event: "UPDATE", schema: "public", table: "account_presence" }, refreshPresence);
+    }
+    channel.subscribe((status) => {
         if (status === "SUBSCRIBED") {
           if (subscribedBefore) {
             refresh();
             refreshReceipts();
+            refreshPresence();
           }
           subscribedBefore = true;
         }
       });
 
     return () => {
+      if (presenceTimer) clearTimeout(presenceTimer);
       void supabase.removeChannel(channel);
     };
-  }, [queryClient, ctx.userId, viewerBranchId]);
+  }, [queryClient, ctx.userId, viewerBranchId, ctx.isMainAdmin]);
 
   const unreadByThread = useMemo(
     () => countUnread(messages, viewerBranchId, reads),
@@ -208,6 +226,7 @@ export function useMessaging(ctx: UserContextDto) {
   );
 
   return {
+    presence,
     isAdmin,
     userId: ctx.userId,
     viewerBranchId,

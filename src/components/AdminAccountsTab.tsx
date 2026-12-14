@@ -23,15 +23,20 @@ import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescript
 import { adminLabelForRoles, canEditAccount, MAIN_ADMIN_ROLE, normalizeLoginUsername, validateCoAdminUsername } from "@/lib/account-rules";
 import { canDeleteAccount, displayLogin, usernameFromBranchName, validateBranchName, validateBranchUsername, validateNewPassword } from "@/lib/account-rules";
 
+import { PresenceBadge } from "./PresenceBadge";
+import { latestShopSeen } from "@/lib/presence";
+import type { AccountPresence } from "@/hooks/usePresence";
+
 import { StaffTeamsCard } from "./StaffTeamsCard";
 
 type AccountSelection = { user_id: string; email: string; full_name: string };
 
 interface AdminAccountsTabProps {
   ctx: UserContextDto;
+  presence: AccountPresence;
 }
 
-export function AdminAccountsTab({ ctx }: AdminAccountsTabProps) {
+export function AdminAccountsTab({ ctx, presence }: AdminAccountsTabProps) {
   const queryClient = useQueryClient();
   const listUsersFn = useServerFn(adminListUsers);
   const createBranchAccFn = useServerFn(adminCreateBranchAccount);
@@ -284,6 +289,7 @@ export function AdminAccountsTab({ ctx }: AdminAccountsTabProps) {
               <div key={u.user_id} className="flex flex-col gap-3 rounded-lg border border-border bg-card p-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium text-foreground">{u.full_name || displayLogin(u.email)}</p>
+                  {ctx.isMainAdmin && adminLabelForRoles(u.roles) === null && <PresenceBadge lastSeen={presence.rows.find((r) => r.user_id === u.user_id)?.last_seen_at} nowMs={presence.nowMs} unavailable={presence.unavailable} loading={presence.loading} />}
                   <p className="truncate text-xs text-muted-foreground">
                     {u.roles.includes(MAIN_ADMIN_ROLE)
                       ? `${displayLogin(u.email)} • Admin Guud (username: admin)`
@@ -331,6 +337,7 @@ export function AdminAccountsTab({ ctx }: AdminAccountsTabProps) {
             return (
               <div key={b.id} className="space-y-2 rounded-lg border border-border bg-card p-3">
                 <h3 className="text-sm font-medium">Meherad {b.branch_number}</h3>
+                {ctx.isMainAdmin && <PresenceBadge lastSeen={latestShopSeen(presence.rows, b.id)} nowMs={presence.nowMs} unavailable={presence.unavailable} loading={presence.loading} />}
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   <div className="space-y-1">
                     <Label className="text-[11px] text-muted-foreground">Magaca</Label>

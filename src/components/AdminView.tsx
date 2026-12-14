@@ -141,7 +141,7 @@ export function AdminView({ ctx, onSignOut }: AdminViewProps) {
           </TabsContent>
 
           <TabsContent value="accounts">
-            <AdminAccountsTab ctx={ctx} />
+            <AdminAccountsTab ctx={ctx} presence={messaging.presence} />
           </TabsContent>
 
           {showCompanyRecords && (

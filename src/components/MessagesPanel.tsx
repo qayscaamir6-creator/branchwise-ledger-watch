@@ -34,6 +34,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { formatDuration } from "@/lib/format";
 import { VoiceRecorder, type RecordedAudio } from "./VoiceRecorder";
 import { BranchBadge } from "./BranchBadge";
+import { PresenceBadge } from "./PresenceBadge";
+import { latestShopSeen } from "@/lib/presence";
 import { branchColor } from "@/lib/branch-colors";
 
 interface MessagesPanelProps {
@@ -159,6 +161,7 @@ export function MessagesPanel({ messaging, openThread }: MessagesPanelProps) {
                   <p className="flex items-center gap-1.5 truncate text-sm font-semibold text-foreground">
                     <span className="truncate">{thread.title}</span>
                   </p>
+                  {messaging.presence?.enabled && thread.branchNumber !== null && <PresenceBadge lastSeen={latestShopSeen(messaging.presence.rows, thread.key)} nowMs={messaging.presence.nowMs} unavailable={messaging.presence.unavailable} loading={messaging.presence.loading} />}
                   <p className="mt-0.5 truncate text-xs text-muted-foreground">{preview}</p>
                 </div>
                 <div className="flex shrink-0 flex-col items-end gap-1">
@@ -315,6 +318,7 @@ function ThreadView({
         )}
         <div className="min-w-0">
           <h2 className="truncate text-sm font-semibold text-foreground">{thread.title}</h2>
+          {messaging.presence?.enabled && thread.branchNumber !== null && <PresenceBadge lastSeen={latestShopSeen(messaging.presence.rows, thread.key)} nowMs={messaging.presence.nowMs} unavailable={messaging.presence.unavailable} loading={messaging.presence.loading} />}
           {isBroadcast && <p className="truncate text-xs text-muted-foreground">Admin-ka iyo dhammaan meheradaha ayaa arka waxa halkan lagu qoro</p>}
           {thread.readOnly && <p className="truncate text-xs text-muted-foreground">Akhris keliya</p>}
           {!isBroadcast && !thread.readOnly && (

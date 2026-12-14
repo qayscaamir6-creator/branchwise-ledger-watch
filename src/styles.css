@@ -539,3 +539,34 @@
   .admin-quick-card { font-size: 13px; min-height: 80px; }
   .admin-bottom-tab { font-size: 13px; }
 }
+
+/* Account activity uses semantic status colours in both dashboard themes. */
+.presence-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  margin-block: 3px;
+  border-radius: 999px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--muted-foreground);
+  overflow-wrap: anywhere;
+}
+.presence-dot {
+  width: 7px;
+  height: 7px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--muted-foreground);
+}
+.presence-badge[data-online="true"] {
+  padding: 2px 7px;
+  background: var(--income-soft);
+  color: var(--income);
+  font-weight: 700;
+}
+.presence-badge[data-online="true"] .presence-dot {
+  background: var(--income);
+  box-shadow: 0 0 7px color-mix(in oklab, var(--income) 60%, transparent);
+}
