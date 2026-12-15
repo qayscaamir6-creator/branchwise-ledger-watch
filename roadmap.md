@@ -82,5 +82,5 @@
 - [x] Password/PIN lock screen, first-time setup, change option, auto re-lock on tab switch; verified as Admin Guud on a phone size, test secret removed afterwards. No reset path for a forgotten secret yet.
 
 ## Shop activity presence
-- [ ] Store server-timed account activity with Main Admin-only reads; add 30-second foreground heartbeats and shared realtime updates.
-- [ ] Show account/shop status in Akoonnada and chats, verify 60-second expiry, UTC+3, privacy and mobile display.
+- [x] Store server-timed account activity with Main Admin-only reads; add 30-second foreground heartbeats and shared realtime updates.
+- [x] Show account/shop status in Akoonnada and chats, verify 60-second expiry, UTC+3, privacy and mobile display.
