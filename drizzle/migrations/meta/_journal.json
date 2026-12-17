@@ -260,6 +260,13 @@
       "when": 1797262445925,
       "tag": "0036_account_activity_presence",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1797477384698,
+      "tag": "0037_staff_files_and_company_rules",
+      "breakpoints": true
     }
   ]
 }

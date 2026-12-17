@@ -84,3 +84,7 @@
 ## Shop activity presence
 - [x] Store server-timed account activity with Main Admin-only reads; add 30-second foreground heartbeats and shared realtime updates.
 - [x] Show account/shop status in Akoonnada and chats, verify 60-second expiry, UTC+3, privacy and mobile display.
+
+## Staff files and company rules (17 Dec 2026)
+- [ ] Faylasha Shaqaalaha for Admin Guud and Maamulaha Shaqada: details, three private documents, Call/WhatsApp.
+- [ ] Xeerarka Shirkadda: readable by all employees, managed by both admins, with last-updated times.

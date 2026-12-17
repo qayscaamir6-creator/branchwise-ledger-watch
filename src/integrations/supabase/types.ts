@@ -334,6 +334,37 @@ export type Database = {
         }
         Relationships: []
       }
+      company_rules: {
+        Row: {
+          body: string
+          created_at: string
+          created_by: string
+          id: string
+          title: string
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          body?: string
+          created_at?: string
+          created_by?: string
+          id?: string
+          title: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          created_by?: string
+          id?: string
+          title?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
       daily_closings: {
         Row: {
           branch_id: string
@@ -775,6 +806,63 @@ export type Database = {
             columns: ["branch_id"]
             isOneToOne: false
             referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      staff_profiles: {
+        Row: {
+          created_at: string
+          guarantor_doc_path: string | null
+          guarantor_name: string
+          guarantor_phone: string
+          home_address: string
+          id_photo_path: string | null
+          monthly_salary: number
+          phone: string
+          photo_path: string | null
+          staff_id: string
+          start_date: string | null
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          guarantor_doc_path?: string | null
+          guarantor_name?: string
+          guarantor_phone?: string
+          home_address?: string
+          id_photo_path?: string | null
+          monthly_salary?: number
+          phone?: string
+          photo_path?: string | null
+          staff_id: string
+          start_date?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          guarantor_doc_path?: string | null
+          guarantor_name?: string
+          guarantor_phone?: string
+          home_address?: string
+          id_photo_path?: string | null
+          monthly_salary?: number
+          phone?: string
+          photo_path?: string | null
+          staff_id?: string
+          start_date?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "staff_profiles_staff_id_fkey"
+            columns: ["staff_id"]
+            isOneToOne: true
+            referencedRelation: "staff_members"
             referencedColumns: ["id"]
           },
         ]
