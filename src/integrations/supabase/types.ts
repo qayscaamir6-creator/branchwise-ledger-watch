@@ -1117,6 +1117,16 @@ export type Database = {
         Args: { _batch_date: string; _items: Json; _notes: string }
         Returns: string
       }
+      save_staff_file: {
+        Args: {
+          _branch_id: string
+          _full_name: string
+          _profile: Json
+          _shift: string
+          _staff_id: string
+        }
+        Returns: string
+      }
       set_attendance_excused: {
         Args: { _excused: boolean; _record_id: string }
         Returns: boolean
