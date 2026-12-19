@@ -165,6 +165,7 @@ export function useMessaging(ctx: UserContextDto) {
       })
       .on("postgres_changes", { event: "*", schema: "public", table: "staff_members" }, () => {
         void queryClient.invalidateQueries({ queryKey: ["staff"] });
+        void queryClient.invalidateQueries({ queryKey: ["staff-files"] });
         refreshAudit();
       })
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "branches" }, () => {

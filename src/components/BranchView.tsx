@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Calculator, Clock, LogOut, MessageSquare } from "lucide-react";
+import { Calculator, Clock, LogOut, MessageSquare, ScrollText } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import suldaanLogo from "@/assets/suldaan-smart-logo.jpg.asset.json";
 import type { UserContextDto } from "@/lib/accounting.functions";
@@ -20,6 +20,7 @@ import { AppUpdateButton } from "./AppUpdateButton";
 import { SlshWithdrawalTab } from "./SlshWithdrawalTab";
 import { ThemeToggle } from "./ThemeToggle";
 import { ShiftEnforcement } from "./ShiftEnforcement";
+import { CompanyRulesTab } from "./CompanyRulesTab";
 
 interface BranchViewProps {
   ctx: UserContextDto;
@@ -38,7 +39,8 @@ function AssignedBranchView({ ctx, branch, onSignOut }: BranchViewProps & { bran
   /** A missed report deadline leaves only the daily sheet usable until that report is sent. */
   const [reportLockDate, setReportLockDate] = useState<string | null>(null);
   const reportLocked = reportLockDate !== null;
-  const activeTab = reportLocked ? "ledger" : tab;
+  // Reading company rules stays available even when a shift report is overdue.
+  const activeTab = reportLocked && tab !== "rules" ? "ledger" : tab;
 
   const { data: entries = [], isLoading } = useQuery({
     queryKey: ["branch-entries", branch.id],
@@ -114,8 +116,8 @@ function AssignedBranchView({ ctx, branch, onSignOut }: BranchViewProps & { bran
         <ReconciliationSheet ctx={ctx} focusDate={reportLockDate} />
 
         <div ref={tabsRef} className="scroll-mt-28">
-        <Tabs value={activeTab} onValueChange={(next) => { if (!reportLocked) setTab(next); }} className="space-y-5">
-          <TabsList aria-label="Qaybaha meheradda" className="employee-tabs grid h-auto w-full grid-cols-3 gap-1.5 bg-transparent p-0">
+        <Tabs value={activeTab} onValueChange={(next) => { if (!reportLocked || next === "rules" || next === "ledger") setTab(next); }} className="space-y-5">
+          <TabsList aria-label="Qaybaha meheradda" className="employee-tabs employee-tabs-four grid h-auto w-full grid-cols-4 gap-1.5 bg-transparent p-0">
             <TabsTrigger value="ledger" data-theme="accounting" className="dashboard-tab"><Calculator aria-hidden="true" />Xisaabta</TabsTrigger>
             <TabsTrigger value="attendance" disabled={reportLocked} data-theme="attendance" className="dashboard-tab"><Clock aria-hidden="true" />Xaadiriska</TabsTrigger>
             <TabsTrigger value="messages" disabled={reportLocked} data-theme="messages" className="dashboard-tab">
@@ -123,6 +125,7 @@ function AssignedBranchView({ ctx, branch, onSignOut }: BranchViewProps & { bran
               Fariimaha
               <UnreadBadge count={messaging.unreadTotal} />
             </TabsTrigger>
+            <TabsTrigger value="rules" data-theme="rules" className="dashboard-tab"><ScrollText aria-hidden="true" />Xeerarka</TabsTrigger>
           </TabsList>
 
           <TabsContent value="attendance">
@@ -131,6 +134,10 @@ function AssignedBranchView({ ctx, branch, onSignOut }: BranchViewProps & { bran
 
           <TabsContent value="messages">
             <MessagesPanel messaging={messaging} openThread={openThread} />
+          </TabsContent>
+
+          <TabsContent value="rules">
+            <CompanyRulesTab ctx={ctx} />
           </TabsContent>
 
           <TabsContent value="ledger" className="space-y-6">

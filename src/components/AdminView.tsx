@@ -1,7 +1,7 @@
 import { StopAlarmBar } from "@/components/AlarmControls";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { BarChart3, Banknote, ClipboardList, LogOut, NotebookPen, MessageSquare, Settings, UserCheck, Wallet } from "lucide-react";
+import { BarChart3, Banknote, ClipboardList, IdCard, LogOut, NotebookPen, MessageSquare, ScrollText, Settings, UserCheck, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import suldaanLogo from "@/assets/suldaan-smart-logo.jpg.asset.json";
@@ -23,6 +23,8 @@ import { AdminSettingsTab } from "./AdminSettingsTab";
 import { CompanyRecordsGate } from "./CompanyRecordsGate";
 import { canAccessCompanyRecords } from "@/lib/company-records";
 import { ThemeToggle } from "./ThemeToggle";
+import { StaffFilesTab } from "./StaffFilesTab";
+import { CompanyRulesTab } from "./CompanyRulesTab";
 
 interface AdminViewProps {
   ctx: UserContextDto;
@@ -115,6 +117,10 @@ export function AdminView({ ctx, onSignOut }: AdminViewProps) {
             <TabsTrigger value="slsh" data-theme="cash" className="admin-quick-card"><Banknote aria-hidden="true" /><span>Lacagta SLSH</span></TabsTrigger>
             <TabsTrigger value="audit" data-theme="audit" className="admin-quick-card"><ClipboardList aria-hidden="true" /><span>Diiwaanka Falalka</span></TabsTrigger>
           </TabsList>
+          <TabsList aria-label="Shaqaalaha iyo xeerarka" className="mt-2 grid h-auto w-full grid-cols-2 gap-2 bg-transparent p-0">
+            <TabsTrigger value="staff-files" data-theme="staff" className="dashboard-tab min-w-0 whitespace-normal text-center"><IdCard aria-hidden="true" /><span>Faylasha Shaqaalaha</span></TabsTrigger>
+            <TabsTrigger value="rules" data-theme="rules" className="dashboard-tab min-w-0 whitespace-normal text-center"><ScrollText aria-hidden="true" /><span>Xeerarka Shirkadda</span></TabsTrigger>
+          </TabsList>
         </div>
       </header>
 
@@ -142,6 +148,14 @@ export function AdminView({ ctx, onSignOut }: AdminViewProps) {
 
           <TabsContent value="accounts">
             <AdminAccountsTab ctx={ctx} presence={messaging.presence} />
+          </TabsContent>
+
+          <TabsContent value="staff-files">
+            <StaffFilesTab ctx={ctx} />
+          </TabsContent>
+
+          <TabsContent value="rules">
+            <CompanyRulesTab ctx={ctx} />
           </TabsContent>
 
           {showCompanyRecords && (
