@@ -21,6 +21,7 @@ import { SlshWithdrawalTab } from "./SlshWithdrawalTab";
 import { ThemeToggle } from "./ThemeToggle";
 import { ShiftEnforcement } from "./ShiftEnforcement";
 import { CompanyRulesTab } from "./CompanyRulesTab";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "./ui/dialog";
 
 interface BranchViewProps {
   ctx: UserContextDto;
@@ -39,8 +40,7 @@ function AssignedBranchView({ ctx, branch, onSignOut }: BranchViewProps & { bran
   /** A missed report deadline leaves only the daily sheet usable until that report is sent. */
   const [reportLockDate, setReportLockDate] = useState<string | null>(null);
   const reportLocked = reportLockDate !== null;
-  // Reading company rules stays available even when a shift report is overdue.
-  const activeTab = reportLocked && tab !== "rules" ? "ledger" : tab;
+  const activeTab = reportLocked ? "ledger" : tab;
 
   const { data: entries = [], isLoading } = useQuery({
     queryKey: ["branch-entries", branch.id],
@@ -90,6 +90,26 @@ function AssignedBranchView({ ctx, branch, onSignOut }: BranchViewProps & { bran
         <div className="mx-auto flex max-w-5xl justify-end px-4 pb-2">
           <AppUpdateButton />
         </div>
+        <div className="mx-auto max-w-5xl px-4 pb-3">
+          <Dialog>
+            <DialogTrigger asChild>
+              <Button data-theme="rules" className="dashboard-action h-auto w-full justify-start gap-3 px-4 py-3">
+                <ScrollText className="h-7 w-7 shrink-0" aria-hidden="true" />
+                <span className="min-w-0 text-left">
+                  <span className="block text-sm font-extrabold">Xeerarka Shirkadda</span>
+                  <span className="block text-xs font-medium">Shuruudaha shaqada • Akhris keliya</span>
+                </span>
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-2xl">
+              <DialogHeader>
+                <DialogTitle>Xeerarka Shirkadda</DialogTitle>
+                <DialogDescription>Shaqaaluhu way akhrin karaan. Admin Guud iyo Maamulaha Shaqada oo keliya ayaa wax ka beddeli kara.</DialogDescription>
+              </DialogHeader>
+              <CompanyRulesTab ctx={ctx} />
+            </DialogContent>
+          </Dialog>
+        </div>
       </header>
 
       <main className="mx-auto max-w-5xl space-y-6 px-4 pt-5">
@@ -116,8 +136,8 @@ function AssignedBranchView({ ctx, branch, onSignOut }: BranchViewProps & { bran
         <ReconciliationSheet ctx={ctx} focusDate={reportLockDate} />
 
         <div ref={tabsRef} className="scroll-mt-28">
-        <Tabs value={activeTab} onValueChange={(next) => { if (!reportLocked || next === "rules" || next === "ledger") setTab(next); }} className="space-y-5">
-          <TabsList aria-label="Qaybaha meheradda" className="employee-tabs employee-tabs-four grid h-auto w-full grid-cols-4 gap-1.5 bg-transparent p-0">
+        <Tabs value={activeTab} onValueChange={(next) => { if (!reportLocked || next === "ledger") setTab(next); }} className="space-y-5">
+          <TabsList aria-label="Qaybaha meheradda" className="employee-tabs grid h-auto w-full grid-cols-3 gap-1.5 bg-transparent p-0">
             <TabsTrigger value="ledger" data-theme="accounting" className="dashboard-tab"><Calculator aria-hidden="true" />Xisaabta</TabsTrigger>
             <TabsTrigger value="attendance" disabled={reportLocked} data-theme="attendance" className="dashboard-tab"><Clock aria-hidden="true" />Xaadiriska</TabsTrigger>
             <TabsTrigger value="messages" disabled={reportLocked} data-theme="messages" className="dashboard-tab">
@@ -125,7 +145,6 @@ function AssignedBranchView({ ctx, branch, onSignOut }: BranchViewProps & { bran
               Fariimaha
               <UnreadBadge count={messaging.unreadTotal} />
             </TabsTrigger>
-            <TabsTrigger value="rules" data-theme="rules" className="dashboard-tab"><ScrollText aria-hidden="true" />Xeerarka</TabsTrigger>
           </TabsList>
 
           <TabsContent value="attendance">
@@ -134,10 +153,6 @@ function AssignedBranchView({ ctx, branch, onSignOut }: BranchViewProps & { bran
 
           <TabsContent value="messages">
             <MessagesPanel messaging={messaging} openThread={openThread} />
-          </TabsContent>
-
-          <TabsContent value="rules">
-            <CompanyRulesTab ctx={ctx} />
           </TabsContent>
 
           <TabsContent value="ledger" className="space-y-6">
