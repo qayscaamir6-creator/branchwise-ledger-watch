@@ -86,5 +86,5 @@
 - [x] Show account/shop status in Akoonnada and chats, verify 60-second expiry, UTC+3, privacy and mobile display.
 
 ## Staff files and company rules (17 Dec 2026)
-- [ ] Faylasha Shaqaalaha for Admin Guud and Maamulaha Shaqada: details, three private documents, Call/WhatsApp.
-- [ ] Xeerarka Shirkadda: readable by all employees, managed by both admins, with last-updated times.
+- [x] Faylasha Shaqaalaha for Admin Guud and Maamulaha Shaqada: details, three private documents, Call/WhatsApp. Live Admin uploads/editing checked; temporary documents removed and test staff deactivated to retain attendance history.
+- [x] Xeerarka Shirkadda: readable by all employees, managed by both admins, with last-updated times. Live Admin add/edit/reload/delete checked; employee and Manager views checked with sample role data, not real signed-in accounts.
