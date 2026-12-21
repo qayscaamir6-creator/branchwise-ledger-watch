@@ -88,3 +88,9 @@
 ## Staff files and company rules (17 Dec 2026)
 - [x] Faylasha Shaqaalaha for Admin Guud and Maamulaha Shaqada: details, three private documents, Call/WhatsApp. Live Admin uploads/editing checked; temporary documents removed and test staff deactivated to retain attendance history.
 - [x] Xeerarka Shirkadda: readable by all employees, managed by both admins, with last-updated times. Live Admin add/edit/reload/delete checked; employee and Manager views checked with sample role data, not real signed-in accounts.
+
+## Rules visibility, ordering and private staff lock
+- [x] Show employee rules prominently below app updates; verify read-only opening on phone and desktop with sample role data.
+- [ ] Order rules first-created first and give each rule its own distinct color.
+- [ ] Restrict staff files to Admin Guud with a private password/PIN lock, setup and change controls.
+- [ ] Verify rule order/colors and staff lock permissions and behaviour.
