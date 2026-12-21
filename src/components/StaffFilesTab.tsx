@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FileText, IdCard, Loader2, MessageSquare, Pencil, Phone, Plus, Save, Search, ShieldCheck, UserRound } from "lucide-react";
 import { toast } from "sonner";
@@ -49,9 +49,9 @@ function ContactLinks({ phone }: { phone: string }) {
   </div>;
 }
 
-export function StaffFilesTab({ ctx }: { ctx: UserContextDto }) {
+export function StaffFilesTab({ ctx, actions }: { ctx: UserContextDto; actions?: ReactNode }) {
   const queryClient = useQueryClient();
-  const allowed = canAccessStaffFiles(ctx.role);
+  const allowed = canAccessStaffFiles(ctx.role, ctx.isMainAdmin);
   const [page, setPage] = useState(0);
   const [search, setSearch] = useState("");
   const [viewing, setViewing] = useState<StaffFile | null>(null);
@@ -136,8 +136,8 @@ export function StaffFilesTab({ ctx }: { ctx: UserContextDto }) {
   return <section className="space-y-4" data-theme="staff" data-testid="staff-files">
     <div className="space-y-3 rounded-2xl border border-border bg-card p-5 shadow-sm">
       <div className="flex items-center gap-3"><span className="rounded-xl bg-income-soft p-3 text-income"><IdCard className="h-6 w-6" aria-hidden="true" /></span><h2 className="text-xl font-bold text-foreground">Faylasha Shaqaalaha</h2></div>
-      <p className="flex items-start gap-2 text-sm leading-relaxed text-muted-foreground"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />Xog gaar ah: Admin Guud iyo Maamulaha Shaqada oo keliya ayaa arki kara. Shaqaalaha caadiga ahi ma arkaan faylashan.</p>
-      <Button className="dashboard-action gap-2" onClick={() => startEditor(null)}><Plus className="h-4 w-4" aria-hidden="true" />Ku dar Shaqaale Cusub</Button>
+      <p className="flex items-start gap-2 text-sm leading-relaxed text-muted-foreground"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />Xog gaar ah: Admin Guud oo keliya ayaa arki kara, furihiisa sirta ah kadib. Maamulaha Shaqada iyo shaqaaluhu ma arkaan faylashan.</p>
+      <div className="flex flex-wrap gap-2"><Button className="dashboard-action gap-2" onClick={() => startEditor(null)}><Plus className="h-4 w-4" aria-hidden="true" />Ku dar Shaqaale Cusub</Button>{actions}</div>
     </div>
     <div className="relative"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" /><Input className="h-11 pl-9" aria-label="Raadi shaqaalaha" placeholder="Raadi magaca shaqaalaha…" value={search} onChange={(event) => { setPage(0); setSearch(event.target.value); }} /></div>
     {staff.isPending && <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />Faylasha waa la soo dejinayaa…</p>}

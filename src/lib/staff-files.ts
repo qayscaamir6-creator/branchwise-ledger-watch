@@ -1,4 +1,4 @@
-/** Browser-safe rules for Faylasha Shaqaalaha (private employee files for Admin Guud and Maamulaha Shaqada). */
+/** Browser-safe rules for Faylasha Shaqaalaha (private employee files for Admin Guud only, behind a secret). */
 import type { Shift } from "./attendance";
 
 export const STAFF_DOCS_BUCKET = "staff-documents";
@@ -18,9 +18,9 @@ export type StaffDoc = (typeof STAFF_DOCS)[number];
 export type StaffDocKind = StaffDoc["kind"];
 export type StaffDocColumn = StaffDoc["column"];
 
-/** Both admins open staff files; shop accounts never do. The database policies enforce the same rule. */
-export function canAccessStaffFiles(role: string): boolean {
-  return role === "admin";
+/** Only Admin Guud opens staff files; the Manager and shop accounts never do. The database policies enforce the same rule. */
+export function canAccessStaffFiles(role: string, isMainAdmin: boolean): boolean {
+  return role === "admin" && isMainAdmin;
 }
 
 export interface StaffFileDraft {

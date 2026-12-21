@@ -4,7 +4,7 @@ import { Clock, Loader2, Pencil, Plus, Save, ScrollText, Trash2 } from "lucide-r
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import type { UserContextDto } from "@/lib/accounting.functions";
-import { canManageCompanyRules, canReadCompanyRules, formatRuleTime, RULE_BODY_MAX, RULE_TITLE_MAX, validateRuleDraft, type RuleDraft } from "@/lib/company-rules";
+import { canManageCompanyRules, canReadCompanyRules, formatRuleTime, ruleColorIndex, RULE_BODY_MAX, RULE_TITLE_MAX, validateRuleDraft, type RuleDraft } from "@/lib/company-rules";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { Textarea } from "./ui/textarea";
@@ -24,7 +24,7 @@ export function CompanyRulesTab({ ctx }: { ctx: UserContextDto }) {
     queryKey: ["company-rules", ctx.userId, page],
     enabled: canReadCompanyRules(ctx.role),
     queryFn: async () => {
-      const { data, error, count } = await supabase.from("company_rules").select("id, title, body, updated_at", { count: "exact" }).order("updated_at", { ascending: false }).order("id").range(page * PAGE_SIZE, (page + 1) * PAGE_SIZE - 1);
+      const { data, error, count } = await supabase.from("company_rules").select("id, title, body, updated_at", { count: "exact" }).order("created_at", { ascending: true }).order("id").range(page * PAGE_SIZE, (page + 1) * PAGE_SIZE - 1);
       if (error) throw error;
       return { rows: data ?? [], total: count ?? 0 };
     },
@@ -43,7 +43,7 @@ export function CompanyRulesTab({ ctx }: { ctx: UserContextDto }) {
       if (error) throw error;
       if (!data?.length) throw new Error("Xeerka lama kaydin. Mar kale isku day.");
     },
-    onSuccess: async () => { setEditing(null); setPage(0); await changed(); toast.success("Xeerka waa la kaydiyay ✅"); },
+    onSuccess: async () => { setEditing(null); await changed(); toast.success("Xeerka waa la kaydiyay ✅"); },
     onError: (error) => toast.error(error.message),
   });
   const remove = useMutation({
@@ -68,8 +68,8 @@ export function CompanyRulesTab({ ctx }: { ctx: UserContextDto }) {
       {rules.isError && <div role="alert" className="space-y-2 rounded-xl border border-destructive p-4 text-destructive"><p>Xeerarka lama soo dejin karin.</p><Button variant="outline" onClick={() => void rules.refetch()}>Mar kale isku day</Button></div>}
       {rules.isSuccess && rules.data.rows.length === 0 && <p className="rounded-2xl border border-dashed border-border bg-card p-6 text-center text-sm text-muted-foreground">Weli xeerar lama darin.{canManage ? " Taabo Ku dar Xeer Cusub si aad u bilowdo." : " Maamulka ayaa halkan ku dari doona xeerarka shirkadda."}</p>}
       <div className="space-y-3">
-        {rules.data?.rows.map((rule) => <article key={rule.id} className="space-y-3 rounded-2xl border border-border border-l-4 border-l-income bg-card p-5 shadow-sm" aria-label={rule.title}>
-          <h3 className="break-words text-lg font-bold text-foreground">{rule.title}</h3>
+        {rules.data?.rows.map((rule, index) => <article key={rule.id} data-rule-color={ruleColorIndex(page * PAGE_SIZE + index)} className="rule-card space-y-3 rounded-2xl border bg-card p-5 shadow-sm" aria-label={rule.title}>
+          <h3 className="rule-title break-words text-lg font-bold">{rule.title}</h3>
           {rule.body && <p className="whitespace-pre-wrap break-words text-sm leading-7 text-foreground">{rule.body}</p>}
           <p className="flex items-start gap-1.5 border-t border-border pt-3 text-xs text-muted-foreground"><Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /><span>La cusboonaysiiyay <time dateTime={rule.updated_at}>{formatRuleTime(rule.updated_at)}</time> (UTC+3)</span></p>
           {canManage && <div className="flex flex-wrap gap-2"><Button variant="outline" size="sm" className="gap-1.5" onClick={() => setEditing({ id: rule.id, draft: { title: rule.title, body: rule.body } })}><Pencil className="h-4 w-4" aria-hidden="true" />Wax ka beddel</Button><Button variant="outline" size="sm" className="gap-1.5 text-destructive" onClick={() => setDeleting(rule)}><Trash2 className="h-4 w-4" aria-hidden="true" />Tirtir</Button></div>}

@@ -23,7 +23,8 @@ import { AdminSettingsTab } from "./AdminSettingsTab";
 import { CompanyRecordsGate } from "./CompanyRecordsGate";
 import { canAccessCompanyRecords } from "@/lib/company-records";
 import { ThemeToggle } from "./ThemeToggle";
-import { StaffFilesTab } from "./StaffFilesTab";
+import { StaffFilesGate } from "./StaffFilesGate";
+import { canAccessStaffFiles } from "@/lib/staff-files";
 import { CompanyRulesTab } from "./CompanyRulesTab";
 
 interface AdminViewProps {
@@ -35,6 +36,7 @@ export function AdminView({ ctx, onSignOut }: AdminViewProps) {
   const queryClient = useQueryClient();
   const [selectedBranchId] = useState<string>("all");
   const messaging = useMessaging(ctx);
+  const showStaffFiles = canAccessStaffFiles(ctx.role, ctx.isMainAdmin);
   const { tab, setTab, openThread, tabsRef } = useMessagesDeepLink("messages");
 
   const { data: entries = [], isLoading } = useQuery({
@@ -117,8 +119,8 @@ export function AdminView({ ctx, onSignOut }: AdminViewProps) {
             <TabsTrigger value="slsh" data-theme="cash" className="admin-quick-card"><Banknote aria-hidden="true" /><span>Lacagta SLSH</span></TabsTrigger>
             <TabsTrigger value="audit" data-theme="audit" className="admin-quick-card"><ClipboardList aria-hidden="true" /><span>Diiwaanka Falalka</span></TabsTrigger>
           </TabsList>
-          <TabsList aria-label="Shaqaalaha iyo xeerarka" className="mt-2 grid h-auto w-full grid-cols-2 gap-2 bg-transparent p-0">
-            <TabsTrigger value="staff-files" data-theme="staff" className="dashboard-tab min-w-0 whitespace-normal text-center"><IdCard aria-hidden="true" /><span>Faylasha Shaqaalaha</span></TabsTrigger>
+          <TabsList aria-label="Shaqaalaha iyo xeerarka" className={`mt-2 grid h-auto w-full gap-2 bg-transparent p-0 ${showStaffFiles ? "grid-cols-2" : "grid-cols-1"}`}>
+            {showStaffFiles && <TabsTrigger value="staff-files" data-theme="staff" className="dashboard-tab min-w-0 whitespace-normal text-center"><IdCard aria-hidden="true" /><span>Faylasha Shaqaalaha</span></TabsTrigger>}
             <TabsTrigger value="rules" data-theme="rules" className="dashboard-tab min-w-0 whitespace-normal text-center"><ScrollText aria-hidden="true" /><span>Xeerarka Shirkadda</span></TabsTrigger>
           </TabsList>
         </div>
@@ -150,9 +152,11 @@ export function AdminView({ ctx, onSignOut }: AdminViewProps) {
             <AdminAccountsTab ctx={ctx} presence={messaging.presence} />
           </TabsContent>
 
-          <TabsContent value="staff-files">
-            <StaffFilesTab ctx={ctx} />
-          </TabsContent>
+          {showStaffFiles && (
+            <TabsContent value="staff-files">
+              <StaffFilesGate ctx={ctx} />
+            </TabsContent>
+          )}
 
           <TabsContent value="rules">
             <CompanyRulesTab ctx={ctx} />

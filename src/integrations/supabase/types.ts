@@ -774,6 +774,47 @@ export type Database = {
         }
         Relationships: []
       }
+      staff_files_lock: {
+        Row: {
+          id: boolean
+          pin_hash: string
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          id?: boolean
+          pin_hash: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          id?: boolean
+          pin_hash?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
+      staff_files_unlocks: {
+        Row: {
+          expires_at: string
+          session_key: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          expires_at: string
+          session_key: string
+          user_id: string
+        }
+        Update: {
+          expires_at?: string
+          session_key?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       staff_members: {
         Row: {
           active: boolean
@@ -1098,6 +1139,7 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: undefined
       }
+      lock_staff_files: { Args: Record<PropertyKey, never>; Returns: undefined }
       log_admin_action: {
         Args: { _action: string; _actor: string; _details: string }
         Returns: undefined
@@ -1136,6 +1178,10 @@ export type Database = {
         Returns: boolean
       }
       set_company_records_pin: {
+        Args: { _current_pin?: string; _new_pin: string }
+        Returns: undefined
+      }
+      set_staff_files_pin: {
         Args: { _current_pin?: string; _new_pin: string }
         Returns: undefined
       }
@@ -1205,7 +1251,20 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      staff_files_pin_is_set: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      staff_files_session_key: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      staff_files_unlocked: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       unlock_company_records: { Args: { _pin: string }; Returns: boolean }
+      unlock_staff_files: { Args: { _pin: string }; Returns: boolean }
     }
     Enums: {
       app_role: "admin" | "branch" | "main_admin"

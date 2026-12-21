@@ -274,6 +274,13 @@
       "when": 1797619397084,
       "tag": "0038_save_staff_file_atomically",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1797813173381,
+      "tag": "0039_private_staff_files_pin_lock",
+      "breakpoints": true
     }
   ]
 }

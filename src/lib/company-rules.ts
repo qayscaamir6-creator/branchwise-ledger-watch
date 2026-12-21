@@ -32,3 +32,9 @@ export function validateRuleDraft(draft: RuleDraft): RuleValidation {
 export function formatRuleTime(iso: string): string {
   return new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Africa/Mogadishu" }).format(new Date(iso));
 }
+
+/** Rules are listed in the order they were written; each position gets its own colour token (--rule-N in styles.css). */
+export const RULE_COLOR_COUNT = 12;
+export function ruleColorIndex(position: number): number {
+  return (Math.max(0, Math.floor(position)) % RULE_COLOR_COUNT) + 1;
+}

@@ -573,3 +573,47 @@
   background: var(--income);
   box-shadow: 0 0 7px color-mix(in oklab, var(--income) 60%, transparent);
 }
+
+/* One colour per company rule, in list order. */
+:root {
+  --rule-1: oklch(0.5 0.16 255);
+  --rule-2: oklch(0.5 0.16 25);
+  --rule-3: oklch(0.5 0.16 150);
+  --rule-4: oklch(0.5 0.16 300);
+  --rule-5: oklch(0.5 0.16 75);
+  --rule-6: oklch(0.5 0.16 200);
+  --rule-7: oklch(0.5 0.16 350);
+  --rule-8: oklch(0.5 0.16 120);
+  --rule-9: oklch(0.5 0.16 275);
+  --rule-10: oklch(0.5 0.16 50);
+  --rule-11: oklch(0.5 0.16 180);
+  --rule-12: oklch(0.5 0.16 325);
+}
+.dark {
+  --rule-1: oklch(0.78 0.13 255);
+  --rule-2: oklch(0.78 0.13 25);
+  --rule-3: oklch(0.78 0.13 150);
+  --rule-4: oklch(0.78 0.13 300);
+  --rule-5: oklch(0.78 0.13 75);
+  --rule-6: oklch(0.78 0.13 200);
+  --rule-7: oklch(0.78 0.13 350);
+  --rule-8: oklch(0.78 0.13 120);
+  --rule-9: oklch(0.78 0.13 275);
+  --rule-10: oklch(0.78 0.13 50);
+  --rule-11: oklch(0.78 0.13 180);
+  --rule-12: oklch(0.78 0.13 325);
+}
+.rule-card[data-rule-color="1"] { --rule-color: var(--rule-1); }
+.rule-card[data-rule-color="2"] { --rule-color: var(--rule-2); }
+.rule-card[data-rule-color="3"] { --rule-color: var(--rule-3); }
+.rule-card[data-rule-color="4"] { --rule-color: var(--rule-4); }
+.rule-card[data-rule-color="5"] { --rule-color: var(--rule-5); }
+.rule-card[data-rule-color="6"] { --rule-color: var(--rule-6); }
+.rule-card[data-rule-color="7"] { --rule-color: var(--rule-7); }
+.rule-card[data-rule-color="8"] { --rule-color: var(--rule-8); }
+.rule-card[data-rule-color="9"] { --rule-color: var(--rule-9); }
+.rule-card[data-rule-color="10"] { --rule-color: var(--rule-10); }
+.rule-card[data-rule-color="11"] { --rule-color: var(--rule-11); }
+.rule-card[data-rule-color="12"] { --rule-color: var(--rule-12); }
+.rule-card { border-color: color-mix(in oklch, var(--rule-color) 35%, var(--border)); border-left: 6px solid var(--rule-color); background: color-mix(in oklch, var(--rule-color) 7%, var(--card)); }
+.rule-card .rule-title { color: var(--rule-color); }

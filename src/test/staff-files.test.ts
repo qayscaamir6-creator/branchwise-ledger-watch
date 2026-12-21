@@ -1,15 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { STAFF_DOCS, STAFF_DOC_MAX_BYTES, callHref, canAccessStaffFiles, documentFileError, documentPath, phoneDigits, validateStaffFileDraft, whatsappHref, type StaffFileDraft } from "@/lib/staff-files";
-import { canManageCompanyRules, canReadCompanyRules, formatRuleTime, validateRuleDraft } from "@/lib/company-rules";
+import { RULE_COLOR_COUNT, canManageCompanyRules, canReadCompanyRules, formatRuleTime, ruleColorIndex, validateRuleDraft } from "@/lib/company-rules";
 
 const draft: StaffFileDraft = { fullName: " Cali Xasan ", branchId: "b1", shift: "night", phone: "063 4411223", monthlySalary: "250", homeAddress: " Jigjiga Yar ", guarantorName: "Faarax", guarantorPhone: "+252 63 5550000", startDate: "2026-11-01" };
 const [photo, , guarantor] = STAFF_DOCS;
 
 describe("Faylasha Shaqaalaha", () => {
-  it("opens for Admin Guud and the Manager only, never for employees", () => {
-    expect(canAccessStaffFiles("admin")).toBe(true);
-    expect(canAccessStaffFiles("branch")).toBe(false);
-    expect(canAccessStaffFiles("unassigned")).toBe(false);
+  it("opens for Admin Guud only, never for the Manager or employees", () => {
+    expect(canAccessStaffFiles("admin", true)).toBe(true);
+    expect(canAccessStaffFiles("admin", false)).toBe(false);
+    expect(canAccessStaffFiles("branch", false)).toBe(false);
+    expect(canAccessStaffFiles("unassigned", false)).toBe(false);
   });
 
   it("saves the trimmed details with the salary as a number", () => {
@@ -56,6 +57,12 @@ describe("Xeerarka Shirkadda", () => {
   it("requires a title and trims the rule", () => {
     expect(validateRuleDraft({ title: "  ", body: "x" }).ok).toBe(false);
     expect(validateRuleDraft({ title: " Waqtiga shaqada ", body: " 11:00 " })).toEqual({ ok: true, rule: { title: "Waqtiga shaqada", body: "11:00" } });
+  });
+
+  it("gives each rule in the list its own colour", () => {
+    const colors = Array.from({ length: RULE_COLOR_COUNT }, (_, position) => ruleColorIndex(position));
+    expect(colors[0]).toBe(1);
+    expect(new Set(colors).size).toBe(RULE_COLOR_COUNT);
   });
 
   it("shows the update time in East Africa Time", () => {
