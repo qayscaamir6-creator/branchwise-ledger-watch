@@ -68,7 +68,7 @@ export function CompanyRulesTab({ ctx }: { ctx: UserContextDto }) {
       {rules.isError && <div role="alert" className="space-y-2 rounded-xl border border-destructive p-4 text-destructive"><p>Xeerarka lama soo dejin karin.</p><Button variant="outline" onClick={() => void rules.refetch()}>Mar kale isku day</Button></div>}
       {rules.isSuccess && rules.data.rows.length === 0 && <p className="rounded-2xl border border-dashed border-border bg-card p-6 text-center text-sm text-muted-foreground">Weli xeerar lama darin.{canManage ? " Taabo Ku dar Xeer Cusub si aad u bilowdo." : " Maamulka ayaa halkan ku dari doona xeerarka shirkadda."}</p>}
       <div className="space-y-3">
-        {rules.data?.rows.map((rule, index) => <article key={rule.id} data-rule-color={ruleColorIndex(page * PAGE_SIZE + index)} className="rule-card space-y-3 rounded-2xl border bg-card p-5 shadow-sm" aria-label={rule.title}>
+        {rules.data?.rows.map((rule, index) => <article key={rule.id} data-rule-color={ruleColorIndex(page * PAGE_SIZE + index)} className="rule-card space-y-3 rounded-2xl border p-5 shadow-sm" aria-label={rule.title}>
           <h3 className="rule-title break-words text-lg font-bold">{rule.title}</h3>
           {rule.body && <p className="whitespace-pre-wrap break-words text-sm leading-7 text-foreground">{rule.body}</p>}
           <p className="flex items-start gap-1.5 border-t border-border pt-3 text-xs text-muted-foreground"><Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /><span>La cusboonaysiiyay <time dateTime={rule.updated_at}>{formatRuleTime(rule.updated_at)}</time> (UTC+3)</span></p>
