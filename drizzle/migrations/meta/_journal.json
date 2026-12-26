@@ -295,6 +295,13 @@
       "when": 1798276918645,
       "tag": "0041_connect_smart_attendance_boundaries",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1798328395118,
+      "tag": "0042_custom_business_modules",
+      "breakpoints": true
     }
   ]
 }

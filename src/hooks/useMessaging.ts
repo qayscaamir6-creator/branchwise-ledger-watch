@@ -98,6 +98,10 @@ export function useMessaging(ctx: UserContextDto) {
       void queryClient.invalidateQueries({ queryKey: ["admin-all-entries"] });
       void queryClient.invalidateQueries({ queryKey: ["branch-entries"] });
     };
+    const refreshFeatures = () => {
+      void queryClient.invalidateQueries({ queryKey: ["features"] });
+      void queryClient.invalidateQueries({ queryKey: ["my-file"] });
+    };
     let presenceTimer: ReturnType<typeof setTimeout> | undefined;
     const refreshPresence = () => {
       if (!ctx.isMainAdmin || presenceTimer) return;
@@ -167,6 +171,22 @@ export function useMessaging(ctx: UserContextDto) {
         void queryClient.invalidateQueries({ queryKey: ["staff"] });
         void queryClient.invalidateQueries({ queryKey: ["staff-files"] });
         refreshAudit();
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "staff_account_assignments" }, () => {
+        void queryClient.invalidateQueries({ queryKey: ["staff"] });
+        void queryClient.invalidateQueries({ queryKey: ["staff-files"] });
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "attendance_settings" }, () => {
+        void queryClient.invalidateQueries({ queryKey: ["attendance-settings"] });
+      })
+      // Permission switches and custom sections change what every dashboard shows, without a reload.
+      .on("postgres_changes", { event: "*", schema: "public", table: "feature_permissions" }, refreshFeatures)
+      .on("postgres_changes", { event: "*", schema: "public", table: "feature_registry" }, refreshFeatures)
+      .on("postgres_changes", { event: "*", schema: "public", table: "module_items" }, () => {
+        void queryClient.invalidateQueries({ queryKey: ["module-items"] });
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "staff_document_submissions" }, () => {
+        void queryClient.invalidateQueries({ queryKey: ["staff-files"] });
       })
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "branches" }, () => {
         void queryClient.invalidateQueries({ queryKey: ["my-context"] });

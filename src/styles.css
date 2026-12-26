@@ -617,3 +617,18 @@
 .rule-card[data-rule-color="12"] { --rule-color: var(--rule-12); }
 .rule-card { border-color: color-mix(in oklch, var(--rule-color) 35%, var(--border)); border-left: 6px solid var(--rule-color); background: color-mix(in oklch, var(--rule-color) 7%, var(--card)); }
 .rule-card .rule-title { color: var(--rule-color); }
+
+/* Staff file export: only the plain sheet prints, never the app around it. */
+.staff-print-sheet { display: none; }
+@media print {
+  body.printing-staff-file > :not(.staff-print-sheet) { display: none !important; }
+  body.printing-staff-file > .staff-print-sheet { display: block; padding: 24px; color: #000; background: #fff; font-size: 13px; }
+  .staff-print-sheet h1 { font-size: 18px; font-weight: 800; }
+  .staff-print-sheet h2 { margin: 8px 0 12px; font-size: 16px; font-weight: 700; }
+  .staff-print-sheet table { width: 100%; border-collapse: collapse; }
+  .staff-print-sheet th, .staff-print-sheet td { border: 1px solid #999; padding: 6px 8px; text-align: left; vertical-align: top; }
+  .staff-print-sheet th { width: 40%; font-weight: 600; }
+  .staff-print-sheet figure { margin-top: 16px; break-inside: avoid; }
+  .staff-print-sheet figcaption { margin-bottom: 4px; font-weight: 700; }
+  .staff-print-sheet img { max-width: 100%; max-height: 420px; }
+}

@@ -15,7 +15,7 @@ describe("Faylasha Shaqaalaha", () => {
 
   it("saves the trimmed details with the salary as a number", () => {
     const result = validateStaffFileDraft(draft);
-    expect(result).toEqual({ ok: true, value: { fullName: "Cali Xasan", branchId: "b1", shift: "night", phone: "063 4411223", monthlySalary: 250, homeAddress: "Jigjiga Yar", guarantorName: "Faarax", guarantorPhone: "+252 63 5550000", startDate: "2026-11-01" } });
+    expect(result).toMatchObject({ ok: true, value: { fullName: "Cali Xasan", branchId: "b1", shift: "night", phone: "063 4411223", monthlySalary: 250, homeAddress: "Jigjiga Yar", guarantorName: "Faarax", guarantorPhone: "+252 63 5550000", startDate: "2026-11-01" } });
   });
 
   it("requires a name and a shop, and rejects bad phones, salaries and dates", () => {

@@ -534,20 +534,32 @@ export type Database = {
       }
       feature_registry: {
         Row: {
+          created_at: string
+          description: string
           employee_default: string
+          hidden: boolean
+          is_custom: boolean
           key: string
           label: string
           manager_default: string
         }
         ComputedFields: never
         Insert: {
+          created_at?: string
+          description?: string
           employee_default?: string
+          hidden?: boolean
+          is_custom?: boolean
           key: string
           label: string
           manager_default?: string
         }
         Update: {
+          created_at?: string
+          description?: string
           employee_default?: string
+          hidden?: boolean
+          is_custom?: boolean
           key?: string
           label?: string
           manager_default?: string
@@ -726,6 +738,45 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
+      }
+      module_items: {
+        Row: {
+          body: string
+          created_at: string
+          created_by: string
+          feature_key: string
+          id: string
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          body?: string
+          created_at?: string
+          created_by?: string
+          feature_key: string
+          id?: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          created_by?: string
+          feature_key?: string
+          id?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "module_items_feature_key_fkey"
+            columns: ["feature_key"]
+            isOneToOne: false
+            referencedRelation: "feature_registry"
+            referencedColumns: ["key"]
+          },
+        ]
       }
       profiles: {
         Row: {

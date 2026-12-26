@@ -19,7 +19,7 @@ export function StaffTeamsCard({ ctx }: { ctx: UserContextDto }) {
   const { data: staff = [], isPending, isError } = useQuery({
     queryKey: ["staff", "all"],
     queryFn: async (): Promise<StaffRow[]> => {
-      const { data, error } = await supabase.from("staff_members").select("id, branch_id, full_name, shift, active").order("full_name");
+      const { data, error } = await supabase.from("staff_members").select("id, branch_id, full_name, shift, active, preferred_shift").order("full_name");
       if (error) throw error;
       return data ?? [];
     },
