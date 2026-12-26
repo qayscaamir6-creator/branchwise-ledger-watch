@@ -281,6 +281,20 @@
       "when": 1797813173381,
       "tag": "0039_private_staff_files_pin_lock",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1798276877123,
+      "tag": "0040_smart_attendance_hr_permissions",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1798276918645,
+      "tag": "0041_connect_smart_attendance_boundaries",
+      "breakpoints": true
     }
   ]
 }

@@ -166,13 +166,19 @@ export type Database = {
           branch_id: string
           clock_in_at: string
           clock_out_at: string | null
+          covered_account_ids: string[]
           excused: boolean
           excused_at: string | null
           excused_by: string | null
+          grace_minutes: number
           id: string
           is_late: boolean
           late_minutes: number
+          penalty_amount: number
+          scheduled_end_at: string | null
+          scheduled_start_at: string | null
           shift: string
+          shift_key: string | null
           shift_start_time: string | null
           staff_id: string | null
           user_id: string
@@ -183,13 +189,19 @@ export type Database = {
           branch_id: string
           clock_in_at?: string
           clock_out_at?: string | null
+          covered_account_ids?: string[]
           excused?: boolean
           excused_at?: string | null
           excused_by?: string | null
+          grace_minutes?: number
           id?: string
           is_late?: boolean
           late_minutes?: number
+          penalty_amount?: number
+          scheduled_end_at?: string | null
+          scheduled_start_at?: string | null
           shift?: string
+          shift_key?: string | null
           shift_start_time?: string | null
           staff_id?: string | null
           user_id: string
@@ -199,13 +211,19 @@ export type Database = {
           branch_id?: string
           clock_in_at?: string
           clock_out_at?: string | null
+          covered_account_ids?: string[]
           excused?: boolean
           excused_at?: string | null
           excused_by?: string | null
+          grace_minutes?: number
           id?: string
           is_late?: boolean
           late_minutes?: number
+          penalty_amount?: number
+          scheduled_end_at?: string | null
+          scheduled_start_at?: string | null
           shift?: string
+          shift_key?: string | null
           shift_start_time?: string | null
           staff_id?: string | null
           user_id?: string
@@ -227,6 +245,46 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      attendance_settings: {
+        Row: {
+          afternoon_end: string
+          afternoon_start: string
+          day_end: string
+          day_start: string
+          grace_minutes: number
+          id: boolean
+          late_penalty: number
+          night_end: string
+          night_start: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          afternoon_end?: string
+          afternoon_start?: string
+          day_end?: string
+          day_start?: string
+          grace_minutes?: number
+          id?: boolean
+          late_penalty?: number
+          night_end?: string
+          night_start?: string
+          updated_at?: string
+        }
+        Update: {
+          afternoon_end?: string
+          afternoon_start?: string
+          day_end?: string
+          day_start?: string
+          grace_minutes?: number
+          id?: boolean
+          late_penalty?: number
+          night_end?: string
+          night_start?: string
+          updated_at?: string
+        }
+        Relationships: []
       }
       branches: {
         Row: {
@@ -438,6 +496,61 @@ export type Database = {
           report_date?: string
           updated_at?: string
           updated_by?: string
+        }
+        Relationships: []
+      }
+      feature_permissions: {
+        Row: {
+          audience: string
+          feature_key: string
+          level: string
+          subject: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          audience: string
+          feature_key: string
+          level: string
+          subject?: string
+          updated_at?: string
+        }
+        Update: {
+          audience?: string
+          feature_key?: string
+          level?: string
+          subject?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "feature_permissions_feature_key_fkey"
+            columns: ["feature_key"]
+            isOneToOne: false
+            referencedRelation: "feature_registry"
+            referencedColumns: ["key"]
+          },
+        ]
+      }
+      feature_registry: {
+        Row: {
+          employee_default: string
+          key: string
+          label: string
+          manager_default: string
+        }
+        ComputedFields: never
+        Insert: {
+          employee_default?: string
+          key: string
+          label: string
+          manager_default?: string
+        }
+        Update: {
+          employee_default?: string
+          key?: string
+          label?: string
+          manager_default?: string
         }
         Relationships: []
       }
@@ -774,6 +887,95 @@ export type Database = {
         }
         Relationships: []
       }
+      staff_account_assignments: {
+        Row: {
+          branch_id: string
+          staff_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          branch_id: string
+          staff_id: string
+        }
+        Update: {
+          branch_id?: string
+          staff_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "staff_account_assignments_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "staff_account_assignments_staff_id_fkey"
+            columns: ["staff_id"]
+            isOneToOne: false
+            referencedRelation: "staff_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      staff_document_submissions: {
+        Row: {
+          branch_id: string
+          documents: NonNullable<Json>
+          info: NonNullable<Json>
+          review_note: string
+          reviewed_at: string | null
+          reviewed_by: string | null
+          rules_accepted: boolean
+          staff_id: string
+          status: string
+          submitted_at: string
+          submitted_by: string
+        }
+        ComputedFields: never
+        Insert: {
+          branch_id: string
+          documents?: NonNullable<Json>
+          info?: NonNullable<Json>
+          review_note?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          rules_accepted?: boolean
+          staff_id: string
+          status?: string
+          submitted_at?: string
+          submitted_by: string
+        }
+        Update: {
+          branch_id?: string
+          documents?: NonNullable<Json>
+          info?: NonNullable<Json>
+          review_note?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          rules_accepted?: boolean
+          staff_id?: string
+          status?: string
+          submitted_at?: string
+          submitted_by?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "staff_document_submissions_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "staff_document_submissions_staff_id_fkey"
+            columns: ["staff_id"]
+            isOneToOne: true
+            referencedRelation: "staff_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       staff_files_lock: {
         Row: {
           id: boolean
@@ -822,6 +1024,7 @@ export type Database = {
           created_at: string
           full_name: string
           id: string
+          preferred_shift: string
           shift: string
         }
         ComputedFields: never
@@ -831,6 +1034,7 @@ export type Database = {
           created_at?: string
           full_name: string
           id?: string
+          preferred_shift?: string
           shift?: string
         }
         Update: {
@@ -839,6 +1043,7 @@ export type Database = {
           created_at?: string
           full_name?: string
           id?: string
+          preferred_shift?: string
           shift?: string
         }
         Relationships: [
@@ -853,12 +1058,18 @@ export type Database = {
       }
       staff_profiles: {
         Row: {
+          allowance: number
+          commission_rate: number
+          contract_path: string | null
           created_at: string
+          employment_status: string
           guarantor_doc_path: string | null
           guarantor_name: string
           guarantor_phone: string
+          guarantor_relation: string
           home_address: string
           id_photo_path: string | null
+          job_title: string
           monthly_salary: number
           phone: string
           photo_path: string | null
@@ -866,15 +1077,23 @@ export type Database = {
           start_date: string | null
           updated_at: string
           updated_by: string | null
+          verification_checklist: NonNullable<Json>
+          wallet_number: string
         }
         ComputedFields: never
         Insert: {
+          allowance?: number
+          commission_rate?: number
+          contract_path?: string | null
           created_at?: string
+          employment_status?: string
           guarantor_doc_path?: string | null
           guarantor_name?: string
           guarantor_phone?: string
+          guarantor_relation?: string
           home_address?: string
           id_photo_path?: string | null
+          job_title?: string
           monthly_salary?: number
           phone?: string
           photo_path?: string | null
@@ -882,14 +1101,22 @@ export type Database = {
           start_date?: string | null
           updated_at?: string
           updated_by?: string | null
+          verification_checklist?: NonNullable<Json>
+          wallet_number?: string
         }
         Update: {
+          allowance?: number
+          commission_rate?: number
+          contract_path?: string | null
           created_at?: string
+          employment_status?: string
           guarantor_doc_path?: string | null
           guarantor_name?: string
           guarantor_phone?: string
+          guarantor_relation?: string
           home_address?: string
           id_photo_path?: string | null
+          job_title?: string
           monthly_salary?: number
           phone?: string
           photo_path?: string | null
@@ -897,6 +1124,8 @@ export type Database = {
           start_date?: string | null
           updated_at?: string
           updated_by?: string | null
+          verification_checklist?: NonNullable<Json>
+          wallet_number?: string
         }
         Relationships: [
           {
@@ -1037,6 +1266,20 @@ export type Database = {
         Returns: string
       }
       admin_label: { Args: { _user_id: string }; Returns: string }
+      assign_staff_accounts: {
+        Args: { _accounts: string[]; _shift: string; _staff_id: string }
+        Returns: undefined
+      }
+      attendance_payroll: {
+        Args: { _month: string }
+        Returns: {
+          days_worked: number
+          deduction: number
+          excused_count: number
+          late_count: number
+          staff_id: string
+        }[]
+      }
       attendance_shift_timing: {
         Args: { _deadline: string; _shift: string; _timestamp: string }
         Returns: {
@@ -1052,6 +1295,21 @@ export type Database = {
           id: string
           name: string
         }[]
+      }
+      branch_shift_staff: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          accounts: Json
+          active: boolean
+          branch_id: string
+          full_name: string
+          id: string
+          shift: string
+        }[]
+      }
+      can_submit_staff_documents: {
+        Args: { _staff_id: string }
+        Returns: boolean
       }
       claim_pending_push_messages: {
         Args: Record<PropertyKey, never>
@@ -1080,6 +1338,37 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      clock_in_accounts: {
+        Args: { _accounts: string[]; _shift: string; _staff_id: string }
+        Returns: {
+          branch_id: string
+          clock_in_at: string
+          clock_out_at: string | null
+          covered_account_ids: string[]
+          excused: boolean
+          excused_at: string | null
+          excused_by: string | null
+          grace_minutes: number
+          id: string
+          is_late: boolean
+          late_minutes: number
+          penalty_amount: number
+          scheduled_end_at: string | null
+          scheduled_start_at: string | null
+          shift: string
+          shift_key: string | null
+          shift_start_time: string | null
+          staff_id: string | null
+          user_id: string
+          work_date: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "attendance_records"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       company_records_pin_is_set: {
         Args: Record<PropertyKey, never>
         Returns: boolean
@@ -1092,6 +1381,15 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: boolean
       }
+      correct_attendance: {
+        Args: {
+          _accounts: string[]
+          _clock_in: string
+          _clock_out: string
+          _record_id: string
+        }
+        Returns: undefined
+      }
       current_welcome_message: {
         Args: Record<PropertyKey, never>
         Returns: string
@@ -1100,6 +1398,11 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: string
       }
+      feature_access: {
+        Args: { _key: string; _write?: boolean }
+        Returns: boolean
+      }
+      feature_level: { Args: { _key: string }; Returns: string }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -1146,12 +1449,36 @@ export type Database = {
       }
       mark_messages_read: { Args: { _message_ids: string[] }; Returns: number }
       mark_voice_played: { Args: { _message_id: string }; Returns: boolean }
+      my_feature_levels: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          key: string
+          level: string
+        }[]
+      }
+      my_staff_document_status: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          full_name: string
+          has_contract: boolean
+          has_guarantor: boolean
+          has_id: boolean
+          review_note: string
+          rules_accepted: boolean
+          staff_id: string
+          status: string
+        }[]
+      }
       record_account_heartbeat: {
         Args: Record<PropertyKey, never>
         Returns: string
       }
       refresh_branch_balance_state: {
         Args: { _branch_id: string }
+        Returns: undefined
+      }
+      review_staff_documents: {
+        Args: { _approve: boolean; _note?: string; _staff_id: string }
         Returns: undefined
       }
       save_reconciliation_rows: { Args: { _rows: Json }; Returns: undefined }
@@ -1201,19 +1528,35 @@ export type Database = {
           branch_id: string
         }[]
       }
+      smart_attendance_timing: {
+        Args: { _at: string; _end: string; _grace: number; _start: string }
+        Returns: {
+          ends_at: string
+          is_late: boolean
+          late_minutes: number
+          starts_at: string
+          work_date: string
+        }[]
+      }
       staff_check_in: {
         Args: { _shift: string; _staff_id: string }
         Returns: {
           branch_id: string
           clock_in_at: string
           clock_out_at: string | null
+          covered_account_ids: string[]
           excused: boolean
           excused_at: string | null
           excused_by: string | null
+          grace_minutes: number
           id: string
           is_late: boolean
           late_minutes: number
+          penalty_amount: number
+          scheduled_end_at: string | null
+          scheduled_start_at: string | null
           shift: string
+          shift_key: string | null
           shift_start_time: string | null
           staff_id: string | null
           user_id: string
@@ -1232,13 +1575,19 @@ export type Database = {
           branch_id: string
           clock_in_at: string
           clock_out_at: string | null
+          covered_account_ids: string[]
           excused: boolean
           excused_at: string | null
           excused_by: string | null
+          grace_minutes: number
           id: string
           is_late: boolean
           late_minutes: number
+          penalty_amount: number
+          scheduled_end_at: string | null
+          scheduled_start_at: string | null
           shift: string
+          shift_key: string | null
           shift_start_time: string | null
           staff_id: string | null
           user_id: string
@@ -1262,6 +1611,15 @@ export type Database = {
       staff_files_unlocked: {
         Args: Record<PropertyKey, never>
         Returns: boolean
+      }
+      submit_staff_documents: {
+        Args: {
+          _documents: Json
+          _info: Json
+          _rules_accepted: boolean
+          _staff_id: string
+        }
+        Returns: undefined
       }
       unlock_company_records: { Args: { _pin: string }; Returns: boolean }
       unlock_staff_files: { Args: { _pin: string }; Returns: boolean }

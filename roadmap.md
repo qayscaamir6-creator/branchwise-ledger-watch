@@ -94,3 +94,9 @@
 - [ ] Order rules first-created first and give each rule its own distinct color.
 - [ ] Restrict staff files to Admin Guud with a private password/PIN lock, setup and change controls.
 - [ ] Verify rule order/colors and staff lock permissions and behaviour.
+
+## Smart attendance, HR verification and dynamic permissions
+- [ ] A: Three shifts, editable grace/penalty, one-step multi-platform clock-in, active timer, correction/waive and payroll deductions.
+- [ ] B: Four-section HR editor, private employee document submissions, locked review/approval/return and print/PDF.
+- [ ] C: Central feature registry, Main Admin permission matrix, role/account overrides and enforced live access.
+- [ ] Confirm identity for individual employee permissions — account override in use while answer is pending.
