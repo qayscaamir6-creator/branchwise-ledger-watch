@@ -254,3 +254,39 @@ export function shiftTeamLock(
   const waitingIds = staff.filter((member) => member.active && toShiftKey(member.preferred_shift ?? member.shift) === key && !present.has(member.id)).map((member) => member.id);
   return { locked: waitingIds.length > 0, waitingIds };
 }
+
+/** A person may clock in for their own shift up to this long before it starts; the database applies the same window. */
+export const EARLY_CLOCK_IN_MINUTES = 60;
+
+/**
+ * The shift a clock-in lands on without anyone choosing: the person's own shift when it opens within the hour,
+ * otherwise the shift running now. The database decides the same way, so the screen and the record agree.
+ */
+export function smartShift(settings: AttendanceSettings, preferred: string | null | undefined, now: Date = new Date()): { key: ShiftKey; workDate: string } {
+  const own = toShiftKey(preferred);
+  const untilOwn = (minutesOf(shiftWindow(settings, own).start) - minutesOf(formatClock(now.toISOString())) + 1440) % 1440;
+  const at = minutesOf(formatClock(now.toISOString()));
+  // An early arrival keeps today's date; a start time after midnight is left to the running shift.
+  if (preferred && untilOwn > 0 && untilOwn <= EARLY_CLOCK_IN_MINUTES && at + untilOwn < 1440) return { key: own, workDate: todayInZone(now) };
+  return { key: activeShiftKey(settings, now), workDate: activeShiftWorkDate(settings, now) };
+}
+
+/**
+ * Whose name the shared shop phone fills in by itself: the only person on the account, else the one person still
+ * expected for the shift, else the one person working now. With more than one possibility nobody is guessed.
+ */
+export function pickClockInStaff(
+  staff: ReadonlyArray<{ id: string; shift: string }>,
+  records: ReadonlyArray<Pick<AttendanceRow, "staff_id" | "shift" | "shift_key" | "work_date" | "clock_out_at">>,
+  settings: AttendanceSettings,
+  now: Date = new Date(),
+): string | null {
+  if (staff.length === 1) return staff[0]?.id ?? null;
+  const expected = staff.filter((member) => {
+    const { key, workDate } = smartShift(settings, member.shift, now);
+    return toShiftKey(member.shift) === key && !records.some((row) => row.staff_id === member.id && row.work_date === workDate && toShiftKey(row.shift_key ?? row.shift) === key);
+  });
+  if (expected.length === 1) return expected[0]?.id ?? null;
+  const working = staff.filter((member) => records.some((row) => row.staff_id === member.id && row.clock_out_at === null));
+  return working.length === 1 ? (working[0]?.id ?? null) : null;
+}

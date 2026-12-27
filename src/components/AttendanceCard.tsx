@@ -1,80 +1,92 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Clock, LogOut, Play, Timer } from "lucide-react";
+import { Clock, LogOut, Play, Timer, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { useAttendanceSettings, useBranchAttendance, useShiftStaff } from "@/hooks/useBranchAttendance";
+import { useAttendanceSettings, useBranchAttendance, useMyAttendance, useShiftStaff } from "@/hooks/useBranchAttendance";
 import { useNow } from "@/hooks/useNow";
 import {
   DEFAULT_ATTENDANCE_SETTINGS,
-  SHIFT_KEYS,
   SHIFT_KEY_LABEL,
   activeShiftKey,
   formatClock,
   formatElapsed,
+  pickClockInStaff,
   recordPenalty,
   shiftKeyLabel,
   shiftWindow,
-  todayInZone,
+  smartShift,
   type AttendanceRow,
-  type ShiftKey,
 } from "@/lib/attendance";
 import { formatMoney } from "@/lib/format";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
-
-const selectClass =
-  "h-12 w-full rounded-md border border-input bg-background px-3 text-base text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring";
 
 interface AttendanceCardProps {
   branchId: string;
   userId: string;
   currencyCode: string;
-  /** "Aragti Keliya": the card shows who is working but cannot clock anyone in or out. */
+  /** "Aragti Keliya": the card shows the shift but cannot clock anyone in or out. */
   readOnly: boolean;
 }
 
-/** One-step clock-in on the shared shop phone: name, shift and every account covered; the server sets the time. */
+/** "27/12" for a YYYY-MM-DD work date. */
+function shortDate(date: string): string {
+  const [, month, day] = date.split("-");
+  return `${day ?? ""}/${month ?? ""}`;
+}
+
+/**
+ * One-tap clock-in on the shop phone: the name, the shift and the assigned accounts are filled in, the server sets the time
+ * and closes any shift left open. Only the chosen person's own shifts are shown.
+ */
 export function AttendanceCard({ branchId, userId, currencyCode, readOnly }: AttendanceCardProps) {
   const queryClient = useQueryClient();
   const now = useNow();
-  const { data: staff = [] } = useShiftStaff(userId);
-  const { data: records = [] } = useBranchAttendance(branchId);
+  const { data: staff = [], isLoading: staffLoading } = useShiftStaff(userId);
+  const { data: branchRecords = [] } = useBranchAttendance(branchId);
   const settings = useAttendanceSettings().data ?? DEFAULT_ATTENDANCE_SETTINGS;
-  const [staffId, setStaffId] = useState("");
-  const [shift, setShift] = useState<ShiftKey | null>(null);
-  const [accounts, setAccounts] = useState<string[]>([]);
+  const [picked, setPicked] = useState<string | null>(null);
+  const [choosing, setChoosing] = useState(false);
+  const [skipped, setSkipped] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
 
-  const member = staff.find((s) => s.id === staffId);
-  const chosenShift = shift ?? activeShiftKey(settings, new Date(now));
+  // The name is recomputed once a minute, not every second, so the screen does not flicker between people.
+  const minute = Math.floor(now / 60_000);
+  const guessed = useMemo(
+    () => pickClockInStaff(staff, branchRecords, settings, new Date(minute * 60_000)),
+    [staff, branchRecords, settings, minute],
+  );
+  const me = choosing ? undefined : staff.find((s) => s.id === (picked ?? guessed));
+  const { data: mine = [] } = useMyAttendance(me?.id ?? null);
+  const active = mine.find((r) => r.clock_out_at === null);
+  const history = mine.filter((r) => r.id !== active?.id);
+  const detected = me ? smartShift(settings, me.shift, new Date(now)) : null;
+  const accounts = me ? me.accounts.filter((a) => !skipped.includes(a.id)) : [];
   const accountNames = useMemo(() => new Map(staff.flatMap((s) => s.accounts.map((a) => [a.id, a.name] as const))), [staff]);
-  const staffName = (id: string | null) => staff.find((s) => s.id === id)?.full_name ?? "Shaqaale";
-  const today = todayInZone(new Date(now));
-  const open = records.filter((r) => r.clock_out_at === null);
-  const finished = records.filter((r) => r.clock_out_at !== null && r.work_date === today);
 
-  // Choosing a name ticks every account the Admin assigned to that person.
-  useEffect(() => {
-    setAccounts(member ? member.accounts.map((a) => a.id) : []);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [staffId]);
+  // A name picked by hand lasts for the shift it was picked in, so the next shift's employee is never clocked in under it.
+  const runningShift = activeShiftKey(settings, new Date(minute * 60_000));
+  useEffect(() => { setPicked(null); setChoosing(false); }, [runningShift]);
+
+  // Every account the Admin assigned is ticked again whenever the name changes.
+  useEffect(() => { setSkipped([]); }, [me?.id]);
+
+  const choose = (id: string) => { setPicked(id); setChoosing(false); };
 
   const clockIn = async () => {
-    if (!member) { toast.error("Dooro magacaaga."); return; }
+    if (!me || !detected) return;
     if (accounts.length === 0) { toast.error("Calaamadee ugu yaraan hal akoon."); return; }
     setBusy(true);
-    const { data, error } = await supabase.rpc("clock_in_accounts", { _staff_id: member.id, _shift: chosenShift, _accounts: accounts });
+    const { data, error } = await supabase.rpc("clock_in_accounts", { _staff_id: me.id, _shift: detected.key, _accounts: accounts.map((a) => a.id) });
     setBusy(false);
     if (error) { toast.error(error.message); return; }
+    setPicked(me.id);
     await queryClient.invalidateQueries({ queryKey: ["attendance"] });
     if (data?.is_late) {
-      toast.error(`Daahay ⏰ — ${member.full_name} wuxuu daahay ${data.late_minutes} daqiiqo. Ganaax: ${formatMoney(Number(data.penalty_amount), currencyCode)}. Admin-ka waa la ogeysiiyay.`, { duration: 9000 });
+      toast.error(`Daahay ⏰ — ${me.full_name} wuxuu daahay ${data.late_minutes} daqiiqo. Ganaax: ${formatMoney(Number(data.penalty_amount), currencyCode)}. Admin-ka waa la ogeysiiyay.`, { duration: 9000 });
     } else {
-      toast.success(`${member.full_name} wuxuu bilaabay shaqada ${formatClock(data?.clock_in_at)}. Shaqo wacan!`);
+      toast.success(`${me.full_name} wuxuu bilaabay shaqada ${formatClock(data?.clock_in_at)}. Shaqo wacan!`);
     }
-    setStaffId("");
-    setShift(null);
   };
 
   const clockOut = async (record: AttendanceRow) => {
@@ -83,7 +95,7 @@ export function AttendanceCard({ branchId, userId, currencyCode, readOnly }: Att
     setBusy(false);
     if (error) { toast.error(error.message); return; }
     await queryClient.invalidateQueries({ queryKey: ["attendance"] });
-    toast.success(`${staffName(record.staff_id)} wuu dhameeyay shaqada.`);
+    toast.success(`${me?.full_name ?? "Shaqaale"} wuu dhameeyay shaqada.`);
   };
 
   const covered = (r: AttendanceRow) => r.covered_account_ids.map((id) => accountNames.get(id) ?? "Akoon").join(", ");
@@ -95,93 +107,90 @@ export function AttendanceCard({ branchId, userId, currencyCode, readOnly }: Att
 
   return (
     <section data-testid="attendance-card" className="space-y-4 rounded-xl border-2 border-section-attendance/30 bg-section-attendance/5 p-4">
-      <div className="space-y-1">
-        <h2 className="flex items-center gap-2 text-base font-bold text-section-attendance"><Clock className="h-5 w-5 shrink-0" aria-hidden="true" />Xaadiriska</h2>
-        <p className="text-xs tabular-nums text-muted-foreground">
-          {SHIFT_KEYS.map((key) => `${SHIFT_KEY_LABEL[key]} ${shiftWindow(settings, key).start}–${shiftWindow(settings, key).end}`).join(" • ")} • Fursad: {settings.grace_minutes} daqiiqo
-        </p>
-      </div>
+      <h2 className="flex items-center gap-2 text-base font-bold text-section-attendance"><Clock className="h-5 w-5 shrink-0" aria-hidden="true" />Xaadiriska</h2>
 
-      {open.length > 0 && (
-        <ul className="space-y-2" data-testid="attendance-active">
-          {open.map((r) => (
-            <li key={r.id} className="space-y-2 rounded-lg border border-income bg-background p-3">
+      {readOnly && <p className="rounded-md bg-muted px-3 py-2 text-xs font-semibold text-muted-foreground">Aragti Keliya — akoonkan xaadiris ma qori karo.</p>}
+
+      {staffLoading ? null : staff.length === 0 ? (
+        <p className="rounded-lg bg-muted px-3 py-3 text-sm text-muted-foreground">Weli shaqaale laguma xilsaarin akoonkan. Admin-ka ha ku daro magacyada shaqaalaha.</p>
+      ) : !me ? (
+        <div className="space-y-2 rounded-lg border border-border bg-background p-3" role="group" aria-label="Dooro magacaaga">
+          <p className="text-sm font-bold text-foreground">Dooro magacaaga</p>
+          <div className="grid gap-2">
+            {staff.map((s) => (
+              <Button key={s.id} type="button" variant="outline" className="h-12 justify-start gap-2 text-left text-sm font-bold" onClick={() => choose(s.id)}>
+                <UserRound className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span className="min-w-0 truncate">{s.full_name}</span>
+                <span className="ml-auto shrink-0 text-[11px] font-medium text-muted-foreground">{shiftKeyLabel(s.shift)}</span>
+              </Button>
+            ))}
+          </div>
+        </div>
+      ) : (
+        <>
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-lg border border-border bg-background px-3 py-2">
+            <p className="flex min-w-0 items-center gap-2 text-sm font-bold text-foreground" data-testid="attendance-name">
+              <UserRound className="h-4 w-4 shrink-0 text-section-attendance" aria-hidden="true" />
+              <span className="min-w-0 break-words">{me.full_name}</span>
+            </p>
+            {staff.length > 1 && <Button type="button" size="sm" variant="ghost" className="shrink-0 text-xs" disabled={busy} onClick={() => setChoosing(true)}>Beddel magaca</Button>}
+          </div>
+
+          {active ? (
+            <div className="space-y-2 rounded-lg border border-income bg-background p-3" data-testid="attendance-active">
               <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
                 <div className="min-w-0 space-y-0.5">
-                  <p className="break-words text-sm font-bold text-foreground">🟢 {staffName(r.staff_id)}</p>
-                  <p className="break-words text-xs text-muted-foreground">{shiftKeyLabel(r.shift_key ?? r.shift)} • Bilaabay {formatClock(r.clock_in_at)}</p>
-                  <p className="break-words text-xs font-semibold text-foreground">Akoonnada: {covered(r) || "—"}</p>
-                  <p className="text-xs">{lateBadge(r)}</p>
+                  <p className="break-words text-sm font-bold text-foreground">🟢 Shaqada waad ku jirtaa</p>
+                  <p className="break-words text-xs text-muted-foreground">{shiftKeyLabel(active.shift_key ?? active.shift)} • Bilaabay {formatClock(active.clock_in_at)}</p>
+                  <p className="break-words text-xs font-semibold text-foreground">Akoonnada: {covered(active) || "—"}</p>
+                  <p className="text-xs">{lateBadge(active)}</p>
                 </div>
                 <div className="text-right">
                   <p className="flex items-center justify-end gap-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground"><Timer className="h-3.5 w-3.5" aria-hidden="true" />Saacadda Shaqada</p>
-                  <p data-testid="shift-timer" className="text-xl font-extrabold tabular-nums text-income">{formatElapsed(now - new Date(r.clock_in_at).getTime())}</p>
+                  <p data-testid="shift-timer" className="text-xl font-extrabold tabular-nums text-income">{formatElapsed(now - new Date(active.clock_in_at).getTime())}</p>
                 </div>
               </div>
-              <Button type="button" variant="outline" className="h-11 w-full gap-2 border-expense font-bold text-expense" disabled={busy || readOnly} onClick={() => void clockOut(r)}>
+              <Button type="button" variant="outline" className="h-11 w-full gap-2 border-expense font-bold text-expense" disabled={busy || readOnly} onClick={() => void clockOut(active)}>
                 <LogOut className="h-4 w-4" aria-hidden="true" />Dhamee Shaqada (Clock-Out)
               </Button>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      <fieldset disabled={busy || readOnly} className="space-y-4 rounded-lg border border-border bg-background p-3">
-        <legend className="px-1 text-sm font-bold text-foreground">Bilow Shaqada (Clock-In)</legend>
-        {readOnly && <p className="rounded-md bg-muted px-3 py-2 text-xs font-semibold text-muted-foreground">Aragti Keliya — akoonkan xaadiris ma qori karo.</p>}
-        {staff.length === 0 ? (
-          <p className="rounded-lg bg-muted px-3 py-3 text-sm text-muted-foreground">Weli shaqaale laguma xilsaarin akoonkan. Admin-ka ha ku daro magacyada shaqaalaha.</p>
-        ) : (
-          <>
-            <div className="space-y-1.5">
-              <Label htmlFor="attendance-staff">Magacaaga</Label>
-              <select id="attendance-staff" className={selectClass} value={staffId} onChange={(e) => setStaffId(e.target.value)}>
-                <option value="">— Dooro magac —</option>
-                {staff.map((s) => <option key={s.id} value={s.id}>{s.full_name}</option>)}
-              </select>
             </div>
-            <div className="space-y-1.5" role="radiogroup" aria-label="Galinka">
-              <p className="text-sm font-medium text-foreground">Galinka</p>
-              <div className="grid grid-cols-3 gap-1.5">
-                {SHIFT_KEYS.map((key) => (
-                  <button key={key} type="button" role="radio" aria-checked={chosenShift === key} onClick={() => setShift(key)}
-                    className={`min-h-12 rounded-md border px-1 py-1.5 text-xs font-bold leading-tight ${chosenShift === key ? "border-section-attendance bg-section-attendance text-section-on-color" : "border-input bg-background text-foreground"}`}>
-                    {SHIFT_KEY_LABEL[key]}
-                    <span className="block text-[10px] font-medium tabular-nums opacity-80">{shiftWindow(settings, key).start}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-            {member && (
-              <div className="space-y-1.5">
-                <p className="text-sm font-medium text-foreground">Akoonnada aad qabanayso galinkan</p>
-                <div className="grid gap-1.5 sm:grid-cols-2">
-                  {member.accounts.map((a) => (
-                    <label key={a.id} className="flex min-h-11 items-center gap-2.5 rounded-md border border-input bg-background px-3 text-sm font-semibold text-foreground">
-                      <input type="checkbox" className="h-5 w-5 accent-[var(--section-attendance)]" checked={accounts.includes(a.id)}
-                        onChange={(e) => setAccounts((prev) => (e.target.checked ? [...prev, a.id] : prev.filter((id) => id !== a.id)))} />
+          ) : detected && (
+            <fieldset disabled={busy || readOnly} className="space-y-3 rounded-lg border border-border bg-background p-3">
+              <p className="text-sm font-bold text-foreground" data-testid="attendance-shift">
+                {SHIFT_KEY_LABEL[detected.key]} <span className="font-medium tabular-nums text-muted-foreground">• {shiftWindow(settings, detected.key).start}–{shiftWindow(settings, detected.key).end}</span>
+              </p>
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Akoonnada aad qabanayso galinkan">
+                {me.accounts.map((a) => {
+                  const on = !skipped.includes(a.id);
+                  return (
+                    <label key={a.id} className={`inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-md border px-2.5 text-xs font-semibold ${on ? "border-section-attendance bg-section-attendance/10 text-foreground" : "border-border text-muted-foreground"}`}>
+                      <input type="checkbox" className="h-4 w-4 accent-[var(--section-attendance)]" checked={on}
+                        onChange={(e) => setSkipped((prev) => (e.target.checked ? prev.filter((id) => id !== a.id) : [...prev, a.id]))} />
                       <span className="min-w-0 break-words">{a.name}</span>
                     </label>
-                  ))}
-                </div>
+                  );
+                })}
               </div>
-            )}
-            <Button type="button" size="lg" data-theme="attendance" className="dashboard-action h-14 w-full gap-2 text-base font-bold" disabled={!member || accounts.length === 0} onClick={() => void clockIn()}>
-              <Play className="h-5 w-5" aria-hidden="true" />
-              {busy ? "Waa la qorayaa..." : "Bilow Shaqada (Clock-In)"}
-            </Button>
-          </>
-        )}
-      </fieldset>
+              <Button type="button" size="lg" className="h-16 w-full gap-2 bg-income text-lg font-extrabold text-primary-foreground hover:bg-income/90" disabled={accounts.length === 0} onClick={() => void clockIn()}>
+                <Play className="h-6 w-6" aria-hidden="true" />
+                {busy ? "Waa la qorayaa..." : "Bilow Shaqada"}
+              </Button>
+            </fieldset>
+          )}
 
-      {finished.length > 0 && (
-        <ul className="space-y-1.5" data-testid="attendance-today">
-          {finished.map((r) => (
-            <li key={r.id} className="rounded-lg border border-border bg-background p-2.5 text-xs text-muted-foreground">
-              <span className="font-semibold text-foreground">{staffName(r.staff_id)}</span> • {shiftKeyLabel(r.shift_key ?? r.shift)} • {formatClock(r.clock_in_at)} → {formatClock(r.clock_out_at)} • {covered(r) || "—"} {lateBadge(r)}
-            </li>
-          ))}
-        </ul>
+          {history.length > 0 && (
+            <div className="space-y-1.5">
+              <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Taariikhdayda Xaadiriska</p>
+              <ul className="space-y-1.5" data-testid="attendance-history">
+                {history.map((r) => (
+                  <li key={r.id} className="rounded-lg border border-border bg-background p-2.5 text-xs text-muted-foreground">
+                    <span className="font-semibold tabular-nums text-foreground">{shortDate(r.work_date)}</span> • {shiftKeyLabel(r.shift_key ?? r.shift)} • {formatClock(r.clock_in_at)} → {r.clock_out_at ? formatClock(r.clock_out_at) : "lama xidhin"} • {covered(r) || "—"} {lateBadge(r)}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </>
       )}
     </section>
   );

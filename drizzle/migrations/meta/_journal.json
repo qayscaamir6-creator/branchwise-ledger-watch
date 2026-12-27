@@ -344,6 +344,13 @@
       "when": 1798337080231,
       "tag": "0048_cash_refresh_review_privacy",
       "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1798411849745,
+      "tag": "0049_attendance_one_tap_auto_close_admin_close",
+      "breakpoints": true
     }
   ]
 }

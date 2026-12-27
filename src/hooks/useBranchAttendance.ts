@@ -37,6 +37,25 @@ export function useBranchAttendance(branchId: string) {
   });
 }
 
+/** One employee's own shifts, newest first: the only attendance history the employee screen shows. */
+export function useMyAttendance(staffId: string | null) {
+  return useQuery({
+    queryKey: ["attendance", "mine", staffId],
+    enabled: staffId !== null,
+    queryFn: async (): Promise<AttendanceRow[]> => {
+      if (!staffId) return [];
+      const { data, error } = await supabase
+        .from("attendance_records")
+        .select(ATTENDANCE_COLUMNS)
+        .eq("staff_id", staffId)
+        .order("clock_in_at", { ascending: false })
+        .limit(30);
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+}
+
 export type ShiftStaff = { id: string; branch_id: string; full_name: string; shift: ShiftKey; accounts: { id: string; name: string }[] };
 
 function parseAccounts(value: unknown): { id: string; name: string }[] {

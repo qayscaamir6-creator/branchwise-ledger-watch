@@ -205,6 +205,16 @@ export function AdminAttendanceTab({ ctx, readOnly = false }: { ctx: UserContext
     await refreshAttendance();
   };
 
+  /** Force clock-out: closes every shift this person left open, at the current server time. */
+  const closeShifts = async (member: { id: string; full_name: string }) => {
+    setBusy(`close-${member.id}`);
+    const { data, error } = await supabase.rpc("admin_close_staff_shifts", { _staff_id: member.id });
+    setBusy(null);
+    if (error) { toast.error(error.message); return; }
+    toast.success(data ? `Shaqada ${member.full_name} waa la xidhay ✅` : `${member.full_name} shaqo furan ma laha.`);
+    await Promise.all([refreshAttendance(), queryClient.invalidateQueries({ queryKey: ["audit-log"] })]);
+  };
+
   const saveCorrection = async () => {
     if (!correction) return;
     const clockIn = fromZoneInput(correction.clockIn);
@@ -407,8 +417,14 @@ export function AdminAttendanceTab({ ctx, readOnly = false }: { ctx: UserContext
                       {s.full_name}
                       {!s.active && <span className="ml-1.5 text-[11px] font-medium text-muted-foreground">(La joojiyay)</span>}
                     </p>
-                    <Button type="button" size="sm" variant="ghost" disabled={locked} onClick={() => updateStaff(s.id, { active: !s.active })}>{s.active ? "Jooji" : "Soo celi"}</Button>
+                    <div className="flex shrink-0 items-center gap-1">
+                      {openRows.some((r) => r.staff_id === s.id) && (
+                        <Button type="button" size="sm" variant="outline" className="border-expense font-bold text-expense" disabled={locked || busy === `close-${s.id}`} onClick={() => void closeShifts(s)}>Xidh Shaqada</Button>
+                      )}
+                      <Button type="button" size="sm" variant="ghost" disabled={locked} onClick={() => updateStaff(s.id, { active: !s.active })}>{s.active ? "Jooji" : "Soo celi"}</Button>
+                    </div>
                   </div>
+                  {openRows.some((r) => r.staff_id === s.id) && <p className="text-xs font-semibold text-income">🟢 Shaqada ku jira — weli lama xidhin</p>}
                   <div className="grid grid-cols-2 gap-2">
                     <select className={selectClass} aria-label={`Meheradda ${s.full_name}`} value={s.branch_id} disabled={locked} onChange={(e) => updateStaff(s.id, { branch_id: e.target.value })}>
                       {ctx.branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}

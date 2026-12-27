@@ -1669,6 +1669,7 @@ export type Database = {
         Args: { _mobcash_id?: string; _name: string; _target?: number }
         Returns: string
       }
+      admin_close_staff_shifts: { Args: { _staff_id: string }; Returns: number }
       admin_label: { Args: { _user_id: string }; Returns: string }
       apply_cash_refresh: {
         Args: {
@@ -2074,6 +2075,17 @@ export type Database = {
           starts_at: string
           work_date: string
         }[]
+      }
+      smart_clock_in_shift: {
+        Args: {
+          _afternoon: string
+          _at: string
+          _day: string
+          _night: string
+          _preferred: string
+          _requested: string
+        }
+        Returns: string
       }
       staff_check_in: {
         Args: { _shift: string; _staff_id: string }
