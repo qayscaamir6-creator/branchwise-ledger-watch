@@ -30,10 +30,11 @@ interface BranchEntryRowProps {
   branchName?: string;
   /** Admin only: the database refuses deletion for branch accounts. */
   onDelete?: () => void;
+  readOnly?: boolean;
 }
 
 /** A transaction with an inline form to correct it: a branch's own, or any branch's for an Admin. */
-export function BranchEntryRow({ entry, currencyCode, branchName, onDelete }: BranchEntryRowProps) {
+export function BranchEntryRow({ entry, currencyCode, branchName, onDelete, readOnly = false }: BranchEntryRowProps) {
   const queryClient = useQueryClient();
   const updateFn = useServerFn(updateAccountingEntry);
   const [editing, setEditing] = useState(false);
@@ -101,6 +102,7 @@ export function BranchEntryRow({ entry, currencyCode, branchName, onDelete }: Br
               size="icon"
               className="h-7 w-7 text-muted-foreground"
               onClick={startEditing}
+              disabled={readOnly}
               aria-label="Sax xisaabta"
             >
               <Pencil className="h-3.5 w-3.5" />
@@ -113,6 +115,7 @@ export function BranchEntryRow({ entry, currencyCode, branchName, onDelete }: Br
               size="icon"
               className="h-7 w-7 text-muted-foreground hover:text-destructive"
               onClick={onDelete}
+              disabled={readOnly}
               aria-label="Tirtir xisaabta"
             >
               <Trash2 className="h-3.5 w-3.5" />

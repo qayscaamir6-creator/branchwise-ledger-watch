@@ -128,10 +128,11 @@ export const getMyContext = createServerFn({ method: "GET" })
         ? { data: [] }
         : await supabase
             .from("branches")
-            .select("id, branch_number, name, target_amount, shift_start_time, night_shift_start_time")
+            .select("id, branch_number, name, target_amount, shift_start_time, night_shift_start_time, hidden")
             .order("branch_number");
 
-    const list: BranchDto[] = (branches ?? []).map((b) => ({
+    // A shop Admin Guud hid leaves the Admin lists; its own account still sees its row.
+    const list: BranchDto[] = (branches ?? []).filter((b) => role !== "admin" || !b.hidden).map((b) => ({
       id: b.id,
       branch_number: b.branch_number,
       name: b.name,
@@ -324,6 +325,30 @@ export const adminRenameBranch = createServerFn({ method: "POST" })
 
     if (error) throw new Error(error.message);
     return { ok: true };
+  });
+
+export const adminAddBranch = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) =>
+    z
+      .object({
+        name: z.string().trim().min(MIN_BRANCH_NAME_LENGTH).max(MAX_BRANCH_NAME_LENGTH),
+        targetAmount: z.number().finite().min(0).max(999_999_999),
+        mobcashId: z.string().trim().max(30).regex(/^[A-Za-z0-9 -]*$/),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data, context }) => {
+    const actor = await readAdminActor(context);
+    if (!actor.isMainAdmin) throw new Error("Admin Guud oo keliya ayaa meherad ku dari kara.");
+    // The name doubles as the shop's login username, so it must stay unique and never be "admin".
+    const { data: others, error: readError } = await context.supabase.from("branches").select("name");
+    if (readError) throw new Error("Meheradaha lama akhrin karin. Mar kale isku day.");
+    const usernameCheck = validateBranchUsername(data.name, (others ?? []).map((b) => b.name));
+    if (!usernameCheck.ok) throw new Error(usernameCheck.error);
+    const { data: id, error } = await context.supabase.rpc("add_branch", { _name: data.name, _target: data.targetAmount, _mobcash_id: data.mobcashId });
+    if (error) throw new Error(error.message);
+    return { ok: true, id };
   });
 
 export const adminCreateBranchAccount = createServerFn({ method: "POST" })

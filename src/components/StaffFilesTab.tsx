@@ -250,7 +250,21 @@ export function StaffFilesTab({ ctx, actions }: { ctx: UserContextDto; actions?:
   });
   const review = useMutation({
     mutationFn: async (input: { member: StaffFile; approve: boolean; note: string }) => {
-      const { error } = await supabase.rpc("review_staff_documents", { _staff_id: input.member.id, _approve: input.approve, _note: input.note });
+      // Approval copies every submitted file into the official private folder, then the database merges the details into the official file.
+      const documents: Record<string, string> = {};
+      if (input.approve) {
+        for (const doc of submittedDocs(input.member.submission)) {
+          const official = STAFF_DOCS.find((item) => item.kind === doc.kind);
+          if (!official) continue;
+          const source = await supabase.storage.from(SUBMISSIONS_BUCKET).download(doc.path);
+          if (source.error || !source.data) throw new Error(`${doc.label}: faylka lama koobiyayn karin. Mar kale isku day.`);
+          const target = documentPath(input.member.id, official.kind, doc.path, crypto.randomUUID());
+          const copied = await supabase.storage.from(STAFF_DOCS_BUCKET).upload(target, source.data, { contentType: source.data.type || "application/octet-stream", upsert: false });
+          if (copied.error) throw new Error(`${doc.label}: faylka lama koobiyayn karin. Mar kale isku day.`);
+          documents[doc.kind] = target;
+        }
+      }
+      const { error } = await supabase.rpc("review_staff_documents", { _staff_id: input.member.id, _approve: input.approve, _note: input.note, _documents: documents });
       if (error) throw error;
       return input;
     },
@@ -258,7 +272,7 @@ export function StaffFilesTab({ ctx, actions }: { ctx: UserContextDto; actions?:
       setRejecting(null);
       setViewing(null);
       await refresh();
-      toast.success(input.approve ? `${input.member.full_name}: Shuruudaha Waa Buuxiyay ✅` : `${input.member.full_name}: dib ayaa loogu celiyay si uu u saxo.`);
+      toast.success(input.approve ? `${input.member.full_name}: Shuruudaha Waa Buuxiyay ✅ — xogta iyo faylasha waxaa lagu daray faylka rasmiga ah.` : `${input.member.full_name}: dib ayaa loogu celiyay si uu u saxo.`);
     },
     onError: (error) => toast.error(error.message),
   });

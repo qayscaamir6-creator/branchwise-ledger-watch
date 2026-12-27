@@ -302,6 +302,13 @@
       "when": 1798328395118,
       "tag": "0042_custom_business_modules",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1798332475945,
+      "tag": "0043_cash_requests_cashier_balances_shops",
+      "breakpoints": true
     }
   ]
 }

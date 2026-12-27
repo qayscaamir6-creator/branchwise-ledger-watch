@@ -38,6 +38,8 @@ interface ReconciliationSheetProps {
   ctx: UserContextDto;
   /** Opens this day's sheet, e.g. the report a missed deadline still requires. */
   focusDate?: string | null;
+  /** Aragti Keliya: the sheet can be read, sending and saving are greyed out. */
+  readOnly?: boolean;
 }
 
 type SaveRow = { branch_id: string; closing_date: string; submitted_amount: number; deducted_amount?: number; notes: string };
@@ -71,7 +73,7 @@ function DifferenceCell({ difference }: { difference: number | null }) {
 }
 
 /** The daily reconciliation table: target capital, today's closing balance and the difference for every branch. */
-export function ReconciliationSheet({ ctx, focusDate }: ReconciliationSheetProps) {
+export function ReconciliationSheet({ ctx, focusDate, readOnly = false }: ReconciliationSheetProps) {
   const queryClient = useQueryClient();
   const isAdmin = ctx.role === "admin" && ctx.isMainAdmin;
   const ownBranchId = ctx.branch?.id ?? null;
@@ -214,7 +216,7 @@ export function ReconciliationSheet({ ctx, focusDate }: ReconciliationSheetProps
     },
   });
   const canEdit = (branchId: string) => !loadingClosings && !closingsError && canWriteClosing(isAdmin, ownBranchId, branchId, savedForDate.some((row) => row.branch_id === branchId));
-  const canSubmit = isAdmin || (ownBranchId !== null && canEdit(ownBranchId));
+  const canSubmit = !readOnly && (isAdmin || (ownBranchId !== null && canEdit(ownBranchId)));
   const savedSignature = savedForDate.map((row) => `${row.branch_id}:${row.submitted_amount}:${row.deducted_amount}:${row.notes}`).sort().join("|");
 
   // Saved figures for the chosen date fill the sheet, so a correction starts from what was sent.

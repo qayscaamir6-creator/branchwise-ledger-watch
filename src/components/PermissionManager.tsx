@@ -14,6 +14,7 @@ import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { Textarea } from "./ui/textarea";
 import { Switch } from "./ui/switch";
+import { ShopsManager } from "./ShopsManager";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "./ui/dialog";
 
 const selectClass = "h-10 w-full rounded-md border border-input bg-background px-2 text-sm text-foreground";
@@ -174,6 +175,8 @@ export function PermissionManager({ ctx }: { ctx: UserContextDto }) {
           </ul>
         )}
       </div>
+
+      <ShopsManager currencyCode={ctx.currencyCode} />
 
       <div className="space-y-2">
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">

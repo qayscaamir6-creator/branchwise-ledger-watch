@@ -18,10 +18,12 @@ interface DailyLedgerProps {
   isLoading: boolean;
   /** Admin only. */
   onDeleteEntry?: (id: string) => void;
+  /** Aragti Keliya: the correct and delete buttons stay visible but greyed out. */
+  readOnly?: boolean;
 }
 
 /** Every day's submitted figures with the daily summary footer underneath. */
-export function DailyLedger({ ctx, branchId, entries, isLoading, onDeleteEntry }: DailyLedgerProps) {
+export function DailyLedger({ ctx, branchId, entries, isLoading, onDeleteEntry, readOnly = false }: DailyLedgerProps) {
   const { data: closings = [], isLoading: closingsLoading } = useQuery({
     // Shares the "daily-closings" prefix so the realtime channel refreshes it.
     queryKey: ["daily-closings", "history", branchId ?? "all"],
@@ -95,6 +97,7 @@ export function DailyLedger({ ctx, branchId, entries, isLoading, onDeleteEntry }
                       key={entry.id}
                       entry={entry}
                       currencyCode={ctx.currencyCode}
+                      readOnly={readOnly}
                       {...(showBranch ? { branchName: branch?.name ?? "Meherad" } : {})}
                       {...(onDeleteEntry ? { onDelete: () => onDeleteEntry(entry.id) } : {})}
                     />

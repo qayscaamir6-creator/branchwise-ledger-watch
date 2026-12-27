@@ -14,7 +14,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 const PAGE_SIZE = 20;
 type Rule = { id: string; title: string; body: string; updated_at: string };
 
-export function CompanyRulesTab({ ctx }: { ctx: UserContextDto }) {
+export function CompanyRulesTab({ ctx, readOnly = false }: { ctx: UserContextDto; readOnly?: boolean }) {
   const queryClient = useQueryClient();
   const canManage = canManageCompanyRules(ctx.role);
   const [page, setPage] = useState(0);
@@ -62,7 +62,7 @@ export function CompanyRulesTab({ ctx }: { ctx: UserContextDto }) {
       <div className="space-y-3 rounded-2xl border border-border bg-card p-5 shadow-sm">
         <div className="flex items-center gap-3"><span className="rounded-xl bg-income-soft p-3 text-income"><ScrollText className="h-6 w-6" aria-hidden="true" /></span><h2 className="text-xl font-bold text-foreground">Xeerarka Shirkadda</h2></div>
         <p className="text-sm leading-relaxed text-muted-foreground">Shuruudaha &amp; xeerarka shirkadda. Halkan ka akhri siyaasadaha shaqada wakhti kasta.</p>
-        {canManage && <Button className="dashboard-action gap-2" onClick={() => setEditing({ id: null, draft: { title: "", body: "" } })}><Plus className="h-4 w-4" aria-hidden="true" />Ku dar Xeer Cusub</Button>}
+        {canManage && <Button className="dashboard-action gap-2" disabled={readOnly} onClick={() => setEditing({ id: null, draft: { title: "", body: "" } })}><Plus className="h-4 w-4" aria-hidden="true" />Ku dar Xeer Cusub</Button>}
       </div>
       {rules.isPending && <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />Xeerarka waa la soo dejinayaa…</p>}
       {rules.isError && <div role="alert" className="space-y-2 rounded-xl border border-destructive p-4 text-destructive"><p>Xeerarka lama soo dejin karin.</p><Button variant="outline" onClick={() => void rules.refetch()}>Mar kale isku day</Button></div>}
@@ -72,7 +72,7 @@ export function CompanyRulesTab({ ctx }: { ctx: UserContextDto }) {
           <h3 className="rule-title break-words text-lg font-bold">{rule.title}</h3>
           {rule.body && <p className="whitespace-pre-wrap break-words text-sm leading-7 text-foreground">{rule.body}</p>}
           <p className="flex items-start gap-1.5 border-t border-border pt-3 text-xs text-muted-foreground"><Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /><span>La cusboonaysiiyay <time dateTime={rule.updated_at}>{formatRuleTime(rule.updated_at)}</time> (UTC+3)</span></p>
-          {canManage && <div className="flex flex-wrap gap-2"><Button variant="outline" size="sm" className="gap-1.5" onClick={() => setEditing({ id: rule.id, draft: { title: rule.title, body: rule.body } })}><Pencil className="h-4 w-4" aria-hidden="true" />Wax ka beddel</Button><Button variant="outline" size="sm" className="gap-1.5 text-destructive" onClick={() => setDeleting(rule)}><Trash2 className="h-4 w-4" aria-hidden="true" />Tirtir</Button></div>}
+          {canManage && <div className="flex flex-wrap gap-2"><Button variant="outline" size="sm" className="gap-1.5" disabled={readOnly} onClick={() => setEditing({ id: rule.id, draft: { title: rule.title, body: rule.body } })}><Pencil className="h-4 w-4" aria-hidden="true" />Wax ka beddel</Button><Button variant="outline" size="sm" className="gap-1.5 text-destructive" disabled={readOnly} onClick={() => setDeleting(rule)}><Trash2 className="h-4 w-4" aria-hidden="true" />Tirtir</Button></div>}
         </article>)}
       </div>
       {(rules.data?.total ?? 0) > PAGE_SIZE && <div className="flex items-center justify-between gap-2"><Button variant="outline" disabled={page === 0} onClick={() => setPage((value) => value - 1)}>Hore</Button><p className="text-sm text-muted-foreground">Bogga {page + 1}</p><Button variant="outline" disabled={(page + 1) * PAGE_SIZE >= (rules.data?.total ?? 0)} onClick={() => setPage((value) => value + 1)}>Xiga</Button></div>}

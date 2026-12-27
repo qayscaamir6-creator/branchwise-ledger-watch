@@ -42,6 +42,8 @@ interface MessagesPanelProps {
   messaging: Messaging;
   /** Set when a tapped phone notification asks for one conversation. */
   openThread?: { key: string; nonce: number } | null;
+  /** Aragti Keliya: messages can be read, the composer is greyed out. */
+  readOnly?: boolean;
 }
 
 type ThreadItem = { key: string; title: string; hint: string; readOnly: boolean; branchNumber: number | null };
@@ -58,7 +60,7 @@ export function UnreadBadge({ count }: { count: number }) {
   );
 }
 
-export function MessagesPanel({ messaging, openThread }: MessagesPanelProps) {
+export function MessagesPanel({ messaging, openThread, readOnly = false }: MessagesPanelProps) {
   const { isAdmin, viewerBranchId, branches, messages, isLoading, unreadByThread, markThreadRead } = messaging;
   const [selected, setSelected] = useState<string | null>(null);
 
@@ -118,7 +120,7 @@ export function MessagesPanel({ messaging, openThread }: MessagesPanelProps) {
 
   if (active) {
     return (
-      <ThreadView
+      <ThreadView viewOnly={readOnly}
         thread={active}
         messages={byThread.get(active.key) ?? []}
         messaging={messaging}
@@ -182,7 +184,9 @@ function ThreadView({
   messages,
   messaging,
   onBack,
+  viewOnly,
 }: {
+  viewOnly: boolean;
   thread: ThreadItem;
   messages: MessageRow[];
   messaging: Messaging;
@@ -336,7 +340,7 @@ function ThreadView({
           messages.map((message) => {
             const incoming = thread.readOnly || isIncoming(message, viewerBranchId);
             const isSystem = isSystemAlert(message);
-            const isTransaction = message.kind === "transaction" || message.kind === "attendance_late" || isSystem;
+            const isTransaction = message.kind === "transaction" || message.kind === "attendance_late" || message.kind === "cash_request" || isSystem;
             const isPerson = tracksReadReceipts(message);
             // What the Admin wrote is always navy, on every screen.
             const navy = isPerson && message.sender_branch_id === null;
@@ -406,7 +410,8 @@ function ThreadView({
       </div>
 
       {!thread.readOnly && (
-        <form onSubmit={handleSend} className="space-y-2 border-t border-border p-3">
+        <form onSubmit={handleSend} className={`border-t border-border p-3 ${viewOnly ? "view-only" : ""}`}>
+          <fieldset disabled={viewOnly} className="min-w-0 space-y-2">
           {file && (
             <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-lg bg-accent px-2.5 py-1.5 text-xs text-accent-foreground">
               <span className="flex min-w-0 items-center gap-1.5">
@@ -457,6 +462,7 @@ function ThreadView({
               {sending ? "Waa la dirayaa..." : "Dir Fariinta"}
             </Button>
           </div>
+          </fieldset>
         </form>
       )}
     </section>

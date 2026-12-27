@@ -7,6 +7,7 @@ import type { UserContextDto } from "@/lib/accounting.functions";
 import { playMessageChime } from "@/lib/chime";
 import { BALANCE_LOW_KIND, countUnread, isSystemAlert, messagePreview, shouldAlertViewer, threadKeyFor, type MessageReadRow, type MessageRow } from "@/lib/messages";
 import { PUSH_KINDS, TRANSACTION_KIND } from "@/lib/push";
+import { CASH_KIND } from "@/lib/cash";
 import { dispatchPushes } from "@/lib/push.functions";
 import { playSirenBurst } from "@/lib/siren";
 
@@ -102,6 +103,9 @@ export function useMessaging(ctx: UserContextDto) {
       void queryClient.invalidateQueries({ queryKey: ["features"] });
       void queryClient.invalidateQueries({ queryKey: ["my-file"] });
     };
+    const refreshCash = () => {
+      void queryClient.invalidateQueries({ queryKey: ["cash"] });
+    };
     let presenceTimer: ReturnType<typeof setTimeout> | undefined;
     const refreshPresence = () => {
       if (!ctx.isMainAdmin || presenceTimer) return;
@@ -121,6 +125,7 @@ export function useMessaging(ctx: UserContextDto) {
           refreshAudit();
           // Alerts written by database triggers have no server function behind them, so a live device asks for their phone notifications; the server sends each once.
           if (PUSH_KINDS.includes(row.kind)) void dispatchRef.current().catch(() => undefined);
+          if (row.kind === CASH_KIND) void queryClient.invalidateQueries({ queryKey: ["cash"] });
           if (row.kind === "transaction") {
             refreshLedgers();
             void queryClient.invalidateQueries({ queryKey: ["daily-closings"] });
@@ -142,7 +147,7 @@ export function useMessaging(ctx: UserContextDto) {
             // A figure an Admin entered for a branch is announced under the branch it belongs to.
             const sender = isTransaction ? nameOfRef.current(row.sender_branch_id) : (row.sender_label ?? nameOfRef.current(row.sender_branch_id));
             const text = messagePreview(row) || "Fariin cusub";
-            toast(isTransaction ? `💰 ${sender} • Xisaab cusub` : `💬 ${sender}${row.is_broadcast ? " • Madasha Guud" : ""}`, {
+            toast(isTransaction ? `💰 ${sender} • Xisaab cusub` : row.kind === CASH_KIND ? `📩 ${sender} • Dalabka Hadhaaga` : `💬 ${sender}${row.is_broadcast ? " • Madasha Guud" : ""}`, {
               description: text.slice(0, 140),
               duration: 7000,
               className: "incoming-toast",
@@ -188,8 +193,14 @@ export function useMessaging(ctx: UserContextDto) {
       .on("postgres_changes", { event: "*", schema: "public", table: "staff_document_submissions" }, () => {
         void queryClient.invalidateQueries({ queryKey: ["staff-files"] });
       })
-      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "branches" }, () => {
+      // Live cashier balances, top-up requests and recorded deposits (also re-runs the duplicate Reference ID check).
+      .on("postgres_changes", { event: "*", schema: "public", table: "cash_requests" }, refreshCash)
+      .on("postgres_changes", { event: "*", schema: "public", table: "cashier_balances" }, refreshCash)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "cashier_transactions" }, refreshCash)
+      .on("postgres_changes", { event: "*", schema: "public", table: "branches" }, () => {
         void queryClient.invalidateQueries({ queryKey: ["my-context"] });
+        void queryClient.invalidateQueries({ queryKey: ["shops"] });
+        refreshCash();
         refreshAudit();
       });
     if (ctx.isMainAdmin) {

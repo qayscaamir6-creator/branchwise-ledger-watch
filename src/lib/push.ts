@@ -1,9 +1,10 @@
 /** Browser-safe rules for phone (push) notifications, shared by the server dispatcher and the UI. */
+import { CASH_KIND } from "./cash";
 import { BALANCE_LOW_KIND, messagePreview, shouldAlertViewer, threadKeyFor, type MessageRow } from "./messages";
 
 export const TRANSACTION_KIND = "transaction";
-/** Chat messages, new transactions and the low-balance alarm reach the phone's notification tray. */
-export const PUSH_KINDS: readonly string[] = ["message", TRANSACTION_KIND, BALANCE_LOW_KIND];
+/** Chat messages, new transactions, cash top-up notices and the low-balance alarm reach the phone's notification tray. */
+export const PUSH_KINDS: readonly string[] = ["message", TRANSACTION_KIND, BALANCE_LOW_KIND, CASH_KIND];
 /** Phone vibration for an ordinary notification; the alarm uses its own longer pattern in the worker. */
 export const PUSH_VIBRATION: readonly number[] = [300, 100, 300];
 export const PUSH_OPEN_PARAM = "open";
@@ -100,7 +101,7 @@ export function pushPayloadFor(
     ? (branchName(message.sender_branch_id) ?? "Meherad")
     : message.sender_label?.trim() || "Maamulka (Admin)";
   return {
-    title: message.is_broadcast ? `📢 ${sender} • Madasha Guud` : `💬 ${sender}`,
+    title: message.kind === CASH_KIND ? `📩 ${sender} • Dalabka Hadhaaga` : message.is_broadcast ? `📢 ${sender} • Madasha Guud` : `💬 ${sender}`,
     body: (messagePreview(message) || "Fariin cusub").slice(0, MAX_PUSH_BODY),
     url,
     tag,

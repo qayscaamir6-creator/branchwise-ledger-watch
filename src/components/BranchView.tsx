@@ -24,6 +24,7 @@ import { CompanyRulesTab } from "./CompanyRulesTab";
 import { useFeatures } from "@/hooks/useFeatures";
 import { BusinessModules } from "./BusinessModules";
 import { MyFileCard } from "./MyFileCard";
+import { CashierCard } from "./CashierCard";
 
 const TAB_COLUMNS: Record<number, string> = { 1: "grid-cols-1", 2: "grid-cols-2", 3: "grid-cols-3" };
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "./ui/dialog";
@@ -148,7 +149,8 @@ function AssignedBranchView({ ctx, branch, onSignOut }: BranchViewProps & { bran
 
 
         {show.ledger && lv("ledger") === "view" && <p className="rounded-xl border border-border bg-muted px-3 py-2 text-sm font-semibold text-muted-foreground">Aragti Keliya — xisaabta waad arki kartaa, waxna ma diri kartid.</p>}
-        {show.ledger && <ReconciliationSheet ctx={ctx} focusDate={reportLocked ? reportLockDate : null} />}
+        {show.ledger && <div className={lv("ledger") === "view" ? "view-only" : ""}><ReconciliationSheet ctx={ctx} focusDate={reportLocked ? reportLockDate : null} readOnly={lv("ledger") !== "full"} /></div>}
+        {!reportLocked && lv("cash") !== "off" && <CashierCard ctx={ctx} readOnly={lv("cash") !== "full"} />}
 
         <div ref={tabsRef} className="scroll-mt-28">
         <Tabs value={activeTab} onValueChange={(next) => { if (!reportLocked || next === "ledger") setTab(next); }} className="space-y-5">
@@ -162,26 +164,26 @@ function AssignedBranchView({ ctx, branch, onSignOut }: BranchViewProps & { bran
             </TabsTrigger>}
           </TabsList>
 
-          <TabsContent value="attendance">
+          <TabsContent value="attendance" className={lv("attendance") === "view" ? "view-only" : ""}>
             <AttendanceCard branchId={branch.id} userId={ctx.userId} currencyCode={ctx.currencyCode} readOnly={lv("attendance") !== "full"} />
           </TabsContent>
 
           <TabsContent value="messages" className="space-y-4">
             {lv("messages") === "view" && <p className="rounded-xl border border-border bg-muted px-3 py-2 text-sm font-semibold text-muted-foreground">Aragti Keliya — fariimaha waad akhrin kartaa, waxna ma diri kartid.</p>}
-            <MessagesPanel messaging={messaging} openThread={openThread} />
+            <MessagesPanel messaging={messaging} openThread={openThread} readOnly={lv("messages") !== "full"} />
           </TabsContent>
 
           <TabsContent value="ledger" className="space-y-6">
             {!reportLocked && (
               <section className="space-y-3">
                 <h2 className="text-base font-semibold text-foreground">Diiwaanka Xisaabaadka • {branch.name}</h2>
-                <DailyLedger ctx={ctx} branchId={branch.id} entries={entries} isLoading={isLoading} />
+                <DailyLedger ctx={ctx} branchId={branch.id} entries={entries} isLoading={isLoading} readOnly={lv("ledger") !== "full"} />
               </section>
             )}
           </TabsContent>
         </Tabs>
         </div>
-        {!reportLocked && lv("slsh") !== "off" && <SlshWithdrawalTab ctx={ctx} />}
+        {!reportLocked && lv("slsh") !== "off" && <div className={lv("slsh") === "view" ? "view-only" : ""}><SlshWithdrawalTab ctx={ctx} readOnly={lv("slsh") !== "full"} /></div>}
       </main>
     </div>
   );

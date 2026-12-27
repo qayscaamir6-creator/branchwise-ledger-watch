@@ -38,7 +38,7 @@ async function imageToDataUrl(file: File): Promise<string> {
   return canvas.toDataURL("image/jpeg", 0.88);
 }
 
-export function SlshWithdrawalTab({ ctx }: { ctx: UserContextDto }) {
+export function SlshWithdrawalTab({ ctx, readOnly = false }: { ctx: UserContextDto; readOnly?: boolean }) {
   const queryClient = useQueryClient();
   const account = useWithdrawalAccount(ctx.userId);
   const readScreenshot = useServerFn(readWithdrawalScreenshot);
@@ -177,7 +177,7 @@ export function SlshWithdrawalTab({ ctx }: { ctx: UserContextDto }) {
             <Button
               type="button"
               size="lg"
-              disabled={reading || saving || !account.data || account.isError}
+              disabled={readOnly || reading || saving || !account.data || account.isError}
               onClick={() => fileRef.current?.click()}
               data-theme="cash"
               className="dashboard-action mt-4 h-auto min-h-14 w-full gap-2 whitespace-normal py-3 text-base font-bold"

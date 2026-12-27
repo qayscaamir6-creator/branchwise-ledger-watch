@@ -83,18 +83,18 @@ function ModuleItems({ module, canWrite }: { module: RegistryRow; canWrite: bool
           <li key={item.id} className="space-y-1.5 rounded-xl border border-border bg-card p-3">
             <h3 className="break-words text-sm font-bold text-foreground">{item.title}</h3>
             {item.body && <p className="whitespace-pre-wrap break-words text-sm text-foreground">{item.body}</p>}
-            {canWrite && <div className="flex gap-2"><Button size="sm" variant="outline" className="gap-1.5" onClick={() => setDraft({ id: item.id, title: item.title, body: item.body })}><Pencil className="h-3.5 w-3.5" aria-hidden="true" />Wax ka beddel</Button><Button size="sm" variant="ghost" className="gap-1.5 text-destructive" disabled={remove.isPending} onClick={() => remove.mutate(item.id)}><Trash2 className="h-3.5 w-3.5" aria-hidden="true" />Tirtir</Button></div>}
+            {<div className="flex gap-2"><Button size="sm" variant="outline" className="gap-1.5" disabled={!canWrite} onClick={() => setDraft({ id: item.id, title: item.title, body: item.body })}><Pencil className="h-3.5 w-3.5" aria-hidden="true" />Wax ka beddel</Button><Button size="sm" variant="ghost" className="gap-1.5 text-destructive" disabled={!canWrite || remove.isPending} onClick={() => remove.mutate(item.id)}><Trash2 className="h-3.5 w-3.5" aria-hidden="true" />Tirtir</Button></div>}
           </li>
         ))}
       </ul>
-      {canWrite && (draft ? (
+      {(canWrite && draft ? (
         <fieldset disabled={save.isPending} className="space-y-2 rounded-xl border border-border p-3">
           <label className="block space-y-1 text-sm font-semibold"><span>Cinwaanka</span><Input maxLength={MODULE_ITEM_TITLE_MAX} value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} /></label>
           <label className="block space-y-1 text-sm font-semibold"><span>Faahfaahinta</span><Textarea rows={4} maxLength={MODULE_ITEM_BODY_MAX} value={draft.body} onChange={(e) => setDraft({ ...draft, body: e.target.value })} /></label>
           <div className="flex gap-2"><Button className="gap-2" onClick={() => save.mutate(draft)}><Save className="h-4 w-4" aria-hidden="true" />Kaydi</Button><Button variant="outline" onClick={() => setDraft(null)}>Jooji</Button></div>
         </fieldset>
       ) : (
-        <Button className="gap-2" onClick={() => setDraft({ id: null, title: "", body: "" })}><Plus className="h-4 w-4" aria-hidden="true" />Ku dar Xog Cusub</Button>
+        <Button className="gap-2" disabled={!canWrite} onClick={() => setDraft({ id: null, title: "", body: "" })}><Plus className="h-4 w-4" aria-hidden="true" />Ku dar Xog Cusub</Button>
       ))}
     </div>
   );

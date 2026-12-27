@@ -291,7 +291,9 @@ export type Database = {
           balance_state: string | null
           branch_number: number
           created_at: string
+          hidden: boolean
           id: string
+          mobcash_id: string
           name: string
           night_shift_start_time: string
           shift_start_time: string | null
@@ -302,7 +304,9 @@ export type Database = {
           balance_state?: string | null
           branch_number: number
           created_at?: string
+          hidden?: boolean
           id?: string
+          mobcash_id?: string
           name: string
           night_shift_start_time?: string
           shift_start_time?: string | null
@@ -312,13 +316,175 @@ export type Database = {
           balance_state?: string | null
           branch_number?: number
           created_at?: string
+          hidden?: boolean
           id?: string
+          mobcash_id?: string
           name?: string
           night_shift_start_time?: string
           shift_start_time?: string | null
           target_amount?: number
         }
         Relationships: []
+      }
+      cash_requests: {
+        Row: {
+          amount: number
+          branch_id: string
+          created_at: string
+          id: string
+          notify_branch_id: string | null
+          received_at: string | null
+          received_by: string | null
+          received_staff_name: string
+          requested_by: string
+          sent_at: string | null
+          sent_by: string | null
+          staff_name: string
+          status: string
+          synced_balance: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          branch_id: string
+          created_at?: string
+          id?: string
+          notify_branch_id?: string | null
+          received_at?: string | null
+          received_by?: string | null
+          received_staff_name?: string
+          requested_by: string
+          sent_at?: string | null
+          sent_by?: string | null
+          staff_name?: string
+          status?: string
+          synced_balance?: number | null
+        }
+        Update: {
+          amount?: number
+          branch_id?: string
+          created_at?: string
+          id?: string
+          notify_branch_id?: string | null
+          received_at?: string | null
+          received_by?: string | null
+          received_staff_name?: string
+          requested_by?: string
+          sent_at?: string | null
+          sent_by?: string | null
+          staff_name?: string
+          status?: string
+          synced_balance?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cash_requests_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cash_requests_notify_branch_id_fkey"
+            columns: ["notify_branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      cashier_balances: {
+        Row: {
+          branch_id: string
+          edahab: number
+          mobcash: number
+          updated_at: string
+          zaad: number
+        }
+        ComputedFields: never
+        Insert: {
+          branch_id: string
+          edahab?: number
+          mobcash?: number
+          updated_at?: string
+          zaad?: number
+        }
+        Update: {
+          branch_id?: string
+          edahab?: number
+          mobcash?: number
+          updated_at?: string
+          zaad?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cashier_balances_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: true
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      cashier_transactions: {
+        Row: {
+          amount: number
+          branch_id: string
+          created_at: string
+          created_by: string
+          edahab_after: number
+          id: string
+          kind: string
+          message: string
+          mobcash_after: number
+          reference_id: string | null
+          reference_key: string | null
+          staff_name: string
+          wallet: string | null
+          zaad_after: number
+        }
+        ComputedFields: never
+        Insert: {
+          amount?: number
+          branch_id: string
+          created_at?: string
+          created_by: string
+          edahab_after: number
+          id?: string
+          kind: string
+          message?: string
+          mobcash_after: number
+          reference_id?: string | null
+          reference_key?: string | null
+          staff_name?: string
+          wallet?: string | null
+          zaad_after: number
+        }
+        Update: {
+          amount?: number
+          branch_id?: string
+          created_at?: string
+          created_by?: string
+          edahab_after?: number
+          id?: string
+          kind?: string
+          message?: string
+          mobcash_after?: number
+          reference_id?: string | null
+          reference_key?: string | null
+          staff_name?: string
+          wallet?: string | null
+          zaad_after?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cashier_transactions_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       company_records: {
         Row: {
@@ -1316,6 +1482,10 @@ export type Database = {
         Args: { _at: string; _branch_id: string }
         Returns: string
       }
+      add_branch: {
+        Args: { _mobcash_id?: string; _name: string; _target?: number }
+        Returns: string
+      }
       admin_label: { Args: { _user_id: string }; Returns: string }
       assign_staff_accounts: {
         Args: { _accounts: string[]; _shift: string; _staff_id: string }
@@ -1361,6 +1531,35 @@ export type Database = {
       can_submit_staff_documents: {
         Args: { _staff_id: string }
         Returns: boolean
+      }
+      cancel_cash_request: { Args: { _request_id: string }; Returns: undefined }
+      cash_actor_name: { Args: { _staff_id: string }; Returns: string }
+      cash_can_write: { Args: { _branch_id: string }; Returns: boolean }
+      cash_money: { Args: { _amount: number }; Returns: string }
+      cash_reference_key: { Args: { _reference: string }; Returns: string }
+      cashier_overview: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          branch_id: string
+          branch_number: number
+          edahab: number
+          mobcash: number
+          mobcash_id: string
+          name: string
+          updated_at: string
+          zaad: number
+        }[]
+      }
+      check_transaction_reference: {
+        Args: { _reference: string }
+        Returns: {
+          amount: number
+          branch_name: string
+          created_at: string
+          mobcash_id: string
+          staff_name: string
+          wallet: string
+        }[]
       }
       claim_pending_push_messages: {
         Args: Record<PropertyKey, never>
@@ -1432,6 +1631,14 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: boolean
       }
+      confirm_cash_received: {
+        Args: {
+          _exact_balance?: number
+          _request_id: string
+          _staff_id?: string
+        }
+        Returns: undefined
+      }
       correct_attendance: {
         Args: {
           _accounts: string[]
@@ -1449,6 +1656,7 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: string
       }
+      delete_branch: { Args: { _branch_id: string }; Returns: undefined }
       feature_access: {
         Args: { _key: string; _write?: boolean }
         Returns: boolean
@@ -1498,8 +1706,10 @@ export type Database = {
         Args: { _action: string; _actor: string; _details: string }
         Returns: undefined
       }
+      mark_cash_sent: { Args: { _request_id: string }; Returns: undefined }
       mark_messages_read: { Args: { _message_ids: string[] }; Returns: number }
       mark_voice_played: { Args: { _message_id: string }; Returns: boolean }
+      my_cashier_ids: { Args: Record<PropertyKey, never>; Returns: string[] }
       my_feature_levels: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -1524,12 +1734,32 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: string
       }
+      record_cashier_deposit: {
+        Args: {
+          _amount: number
+          _branch_id: string
+          _message?: string
+          _reference: string
+          _staff_id?: string
+          _wallet: string
+        }
+        Returns: string
+      }
       refresh_branch_balance_state: {
         Args: { _branch_id: string }
         Returns: undefined
       }
+      request_cash_topup: {
+        Args: { _amount: number; _branch_id: string; _staff_id?: string }
+        Returns: string
+      }
       review_staff_documents: {
-        Args: { _approve: boolean; _note?: string; _staff_id: string }
+        Args: {
+          _approve: boolean
+          _documents?: Json
+          _note?: string
+          _staff_id: string
+        }
         Returns: undefined
       }
       save_reconciliation_rows: { Args: { _rows: Json }; Returns: undefined }
@@ -1550,6 +1780,14 @@ export type Database = {
       set_attendance_excused: {
         Args: { _excused: boolean; _record_id: string }
         Returns: boolean
+      }
+      set_branch_hidden: {
+        Args: { _branch_id: string; _hidden: boolean }
+        Returns: undefined
+      }
+      set_branch_mobcash_id: {
+        Args: { _branch_id: string; _mobcash_id: string }
+        Returns: undefined
       }
       set_branch_shift_times: {
         Args: { _branch_id: string; _day: string; _night: string }
@@ -1669,6 +1907,16 @@ export type Database = {
           _info: Json
           _rules_accepted: boolean
           _staff_id: string
+        }
+        Returns: undefined
+      }
+      sync_cashier_balances: {
+        Args: {
+          _branch_id: string
+          _edahab?: number
+          _mobcash?: number
+          _staff_id?: string
+          _zaad?: number
         }
         Returns: undefined
       }
