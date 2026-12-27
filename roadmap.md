@@ -109,3 +109,9 @@
 - [x] Dalbo Hadhaa, 'Lacagtii Waa Soo Dhacday', three live balances, deposits: checked as a temporary shop account on a hidden test shop at 360px; test shop and rows removed.
 - [x] Duplicate Reference ID blocker with red warning and 'Koobiyeey Jawaabta': checked with the owner's real ZAAD message.
 - [ ] Owner to enter each shop's Mobcash ID and opening balances (pencil on each card in Muuqaalka Tooska ah), and to share a real eDahab message so its ID format can be confirmed.
+
+## Akoonka Dhexe shared pool + MacroDroid auto-transfer (requested 27 Dec 2026)
+- [x] Dejinta: 'MacroDroid Auto-USSD Webhooks', one address per shop, Admin Guud only (checked at 360px; an address from another site is refused).
+- [x] Employee confirm triggers the shop's webhook; Admin 'Ka soo wada jar N-da Meheradood' collects every owed shop; owed balances and the shared pool total (collect button and the missing-webhook result checked as Admin Guud with a temporary hidden test shop; claim-once rule checked in the database).
+- [ ] Owner to paste each shop's real MacroDroid Webhook URL in Dejinta and try one small real transfer — no real phone was called during the checks.
+

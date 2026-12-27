@@ -194,6 +194,9 @@ export function useMessaging(ctx: UserContextDto) {
         void queryClient.invalidateQueries({ queryKey: ["staff-files"] });
       })
       // Live cashier balances, top-up requests and recorded deposits (also re-runs the duplicate Reference ID check).
+      .on("postgres_changes", { event: "*", schema: "public", table: "slsh_transfers" }, () => {
+        void queryClient.invalidateQueries({ queryKey: ["slsh-ledger"] });
+      })
       .on("postgres_changes", { event: "*", schema: "public", table: "cash_requests" }, refreshCash)
       .on("postgres_changes", { event: "*", schema: "public", table: "cashier_balances" }, refreshCash)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "cashier_transactions" }, refreshCash)

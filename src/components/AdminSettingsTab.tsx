@@ -13,6 +13,8 @@ import { canAccessMerchantCredentials } from "@/lib/merchant-credentials";
 import { MerchantApiKeysCard } from "@/components/MerchantApiKeysCard";
 import { WelcomeMessageCard } from "@/components/WelcomeMessageCard";
 import { PermissionManager } from "@/components/PermissionManager";
+import { BranchWebhooksCard } from "@/components/BranchWebhooksCard";
+import { canManageBranchWebhooks } from "@/lib/slsh";
 
 export function AdminSettingsTab({ ctx }: { ctx: UserContextDto }) {
   const canEdit = canEditWithdrawalAccount(ctx.role === "admin", ctx.isMainAdmin);
@@ -52,6 +54,7 @@ export function AdminSettingsTab({ ctx }: { ctx: UserContextDto }) {
         Kaydi Lambarka Akoonka Dhexe
       </Button> : <p className="text-sm text-muted-foreground">Admin Guud oo keliya ayaa beddeli kara lambarkan.</p>}
     </section>
+    {canManageBranchWebhooks(ctx.isMainAdmin) && <BranchWebhooksCard ctx={ctx} />}
     {ctx.isMainAdmin && <PermissionManager ctx={ctx} />}
     {ctx.isMainAdmin && <WelcomeMessageCard />}
     {canAccessMerchantCredentials(ctx.isMainAdmin) && <MerchantApiKeysCard userId={ctx.userId} />}

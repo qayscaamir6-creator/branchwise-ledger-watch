@@ -286,6 +286,36 @@ export type Database = {
         }
         Relationships: []
       }
+      branch_webhooks: {
+        Row: {
+          branch_id: string
+          updated_at: string
+          updated_by: string | null
+          url: string
+        }
+        ComputedFields: never
+        Insert: {
+          branch_id: string
+          updated_at?: string
+          updated_by?: string | null
+          url: string
+        }
+        Update: {
+          branch_id?: string
+          updated_at?: string
+          updated_by?: string | null
+          url?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "branch_webhooks_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: true
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       branches: {
         Row: {
           balance_state: string | null
@@ -1070,6 +1100,64 @@ export type Database = {
           },
         ]
       }
+      slsh_transfers: {
+        Row: {
+          amount: number
+          attempts: number
+          batch_id: string
+          branch_id: string
+          claimed_at: string | null
+          created_at: string
+          id: string
+          last_error: string
+          manual: boolean
+          sent_at: string | null
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          attempts?: number
+          batch_id: string
+          branch_id: string
+          claimed_at?: string | null
+          created_at?: string
+          id?: string
+          last_error?: string
+          manual?: boolean
+          sent_at?: string | null
+          status?: string
+        }
+        Update: {
+          amount?: number
+          attempts?: number
+          batch_id?: string
+          branch_id?: string
+          claimed_at?: string | null
+          created_at?: string
+          id?: string
+          last_error?: string
+          manual?: boolean
+          sent_at?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "slsh_transfers_batch_id_fkey"
+            columns: ["batch_id"]
+            isOneToOne: false
+            referencedRelation: "slsh_withdrawal_batches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "slsh_transfers_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       slsh_withdrawal_batches: {
         Row: {
           batch_date: string
@@ -1588,6 +1676,13 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      claim_slsh_transfers: {
+        Args: { _branch_id: string }
+        Returns: {
+          amount: number
+          ids: string[]
+        }[]
+      }
       clock_in_accounts: {
         Args: { _accounts: string[]; _shift: string; _staff_id: string }
         Returns: {
@@ -1662,6 +1757,10 @@ export type Database = {
         Returns: boolean
       }
       feature_level: { Args: { _key: string }; Returns: string }
+      finish_slsh_transfers: {
+        Args: { _actor: string; _error?: string; _ids: string[]; _ok: boolean }
+        Returns: undefined
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -1806,6 +1905,10 @@ export type Database = {
         Args: { _number: string }
         Returns: string
       }
+      settle_slsh_transfers: {
+        Args: { _branch_id: string; _received: boolean }
+        Returns: undefined
+      }
       shift_for_time: {
         Args: { _at: string; _day: string; _night: string }
         Returns: string
@@ -1815,6 +1918,15 @@ export type Database = {
         Returns: {
           balance: number
           branch_id: string
+        }[]
+      }
+      slsh_owed_balances: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          branch_id: string
+          failed: boolean
+          owed: number
+          stuck: boolean
         }[]
       }
       smart_attendance_timing: {

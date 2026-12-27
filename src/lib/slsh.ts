@@ -105,3 +105,75 @@ export function canSaveSlshWithdrawal(isMainAdmin: boolean, assignedBranchId: st
 export function ownBranchWithdrawalRows<T extends { name: string }>(rows: readonly T[], branch: SlshBranch, aliases: readonly SlshAlias[] = []): T[] {
   return rows.filter((row) => matchBranch(row.name, [branch], aliases) === branch.id);
 }
+
+/** ---- MacroDroid auto-transfer to Akoonka Dhexe (the shared pool of every shop) ---- */
+
+/** Only MacroDroid's own trigger address is accepted, so the server can never be pointed at another site. */
+const MACRODROID_WEBHOOK = /^https:\/\/trigger\.macrodroid\.com\/[A-Za-z0-9-]{8,80}\/[A-Za-z0-9_.~-]{1,100}$/;
+export const WEBHOOK_URL_MAX = 300;
+
+/** A webhook address can order money out of a shop's phone, so only Admin Guud may see or change it. */
+export function canManageBranchWebhooks(isMainAdmin: boolean): boolean {
+  return isMainAdmin;
+}
+
+/** Empty = remove the shop's webhook. A pasted "?lambar=…&lacag=…" tail is dropped: the app adds those itself. */
+export function normalizeWebhookUrl(input: string): { ok: true; url: string | null } | { ok: false; error: string } {
+  const text = input.trim();
+  if (!text) return { ok: true, url: null };
+  const base = (text.split(/[?#]/)[0] ?? "").replace(/\/+$/, "");
+  if (text.length > WEBHOOK_URL_MAX || !MACRODROID_WEBHOOK.test(base)) {
+    return { ok: false, error: "Geli Webhook URL-ka MacroDroid oo sax ah (https://trigger.macrodroid.com/…/magaca)." };
+  }
+  return { ok: true, url: base };
+}
+
+/** +252672019612 → 0672019612, the form the USSD macro dials. Null when the saved number cannot be used. */
+export function localTransferNumber(internationalNumber: string): string | null {
+  const number = normalizeWithdrawalAccountNumber(internationalNumber);
+  if (!number) return null;
+  return number.startsWith("+252") ? `0${number.slice(4)}` : number.slice(1);
+}
+
+/** 2987.5 → "2987.5", 1833 → "1833": plain digits, no separators, never more than two decimals. */
+export function transferAmountParam(amount: number): string | null {
+  if (!Number.isFinite(amount) || amount <= 0) return null;
+  return String(round2(amount));
+}
+
+/** The address the server calls: <webhook>?lambar=<Akoonka Dhexe>&lacag=<shop's owed SLSH>. */
+export function buildTransferUrl(webhookUrl: string, centralNumber: string, amount: number): string | null {
+  const checked = normalizeWebhookUrl(webhookUrl);
+  const lambar = localTransferNumber(centralNumber);
+  const lacag = transferAmountParam(amount);
+  if (!checked.ok || !checked.url || !lambar || !lacag) return null;
+  return `${checked.url}?lambar=${encodeURIComponent(lambar)}&lacag=${encodeURIComponent(lacag)}`;
+}
+
+export type OwedRow = { branchId: string; owed: number; stuck: boolean; failed: boolean };
+
+export function totalOwed(rows: readonly Pick<OwedRow, "owed">[]): number {
+  return round2(rows.reduce((sum, row) => sum + (row.owed > 0 ? row.owed : 0), 0));
+}
+
+/** The shared pool counts an amount only once its transfer was ordered: saved withdrawals minus what shops still owe. */
+export function pooledBalance(centralLedgerBalance: number, rows: readonly Pick<OwedRow, "owed">[]): number {
+  return round2(centralLedgerBalance - totalOwed(rows));
+}
+
+export type TransferStatus = "sent" | "failed" | "no_webhook";
+export type TransferOutcome = { branchId: string; amount: number; status: TransferStatus };
+
+/** One Somali line per result group, for the message shown after a collection. */
+export function transferSummary(outcomes: readonly TransferOutcome[], nameOf: (branchId: string) => string): { ok: boolean; text: string } {
+  if (outcomes.length === 0) return { ok: true, text: "Lacag la wareejiyo ma jirto: meheraduhu waxba lagama rabo." };
+  const list = (status: TransferStatus) => outcomes.filter((o) => o.status === status).map((o) => `${nameOf(o.branchId)} (${formatSlsh(o.amount)})`).join(", ");
+  const parts: string[] = [];
+  const sent = list("sent");
+  const failed = list("failed");
+  const missing = list("no_webhook");
+  if (sent) parts.push(`Amarka wareejinta waa la diray ✅ ${sent}`);
+  if (failed) parts.push(`Lama diri karin ❌ ${failed} — mar kale isku day`);
+  if (missing) parts.push(`Webhook lama dejin ⚠️ ${missing}`);
+  return { ok: !failed && !missing, text: parts.join(" • ") };
+}
