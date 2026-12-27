@@ -1698,6 +1698,15 @@ export type Database = {
           staff_id: string
         }[]
       }
+      attendance_previous_shift_ended: {
+        Args: {
+          _ended: string
+          _next_start: string
+          _now: string
+          _started: string
+        }
+        Returns: boolean
+      }
       attendance_shift_timing: {
         Args: { _deadline: string; _shift: string; _timestamp: string }
         Returns: {
