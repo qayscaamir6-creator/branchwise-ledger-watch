@@ -58,14 +58,24 @@ describe("calling the phone", () => {
   it("reports success only when MacroDroid accepts the trigger", async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response("ok", { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
-    expect(await sendTransferWebhook(`${HOOK}?lambar=0672019612&lacag=1833`)).toEqual({ ok: true, error: "" });
+    expect(await sendTransferWebhook(`${HOOK}?lambar=0672019612&lacag=1833`)).toEqual({ result: "sent", error: "" });
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock.mock.calls[0]?.[0]).toBe(`${HOOK}?lambar=0672019612&lacag=1833`);
   });
-  it("reports failure on an error status or an unreachable service, without throwing", async () => {
+  it("treats a clear refusal as not delivered, which may be retried", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("no", { status: 404 })));
-    expect((await sendTransferWebhook(HOOK)).ok).toBe(false);
-    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
-    expect(await sendTransferWebhook(HOOK)).toEqual({ ok: false, error: "MacroDroid lama gaadhin" });
+    expect((await sendTransferWebhook(HOOK)).result).toBe("not_delivered");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 302 })));
+    expect((await sendTransferWebhook(HOOK)).result).toBe("not_delivered");
+  });
+  it("treats a timeout, a dropped connection or a server error as unknown, never as failed, so the money is not ordered twice", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("timeout")));
+    expect((await sendTransferWebhook(HOOK)).result).toBe("unknown");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("oops", { status: 502 })));
+    expect((await sendTransferWebhook(HOOK)).result).toBe("unknown");
+    const summary = transferSummary([{ branchId: "a", amount: 57, status: "unknown" }], () => "WinWin");
+    expect(summary.ok).toBe(false);
+    expect(summary.text).toContain("Natiijada lama hubo ⚠️ WinWin (SLSH 57)");
+    expect(summary.text).not.toContain("mar kale isku day");
   });
 });

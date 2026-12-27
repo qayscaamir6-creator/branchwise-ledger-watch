@@ -161,12 +161,12 @@ export function pooledBalance(centralLedgerBalance: number, rows: readonly Pick<
   return round2(centralLedgerBalance - totalOwed(rows));
 }
 
-export type TransferStatus = "sent" | "failed" | "no_webhook";
+export type TransferStatus = "sent" | "failed" | "unknown" | "no_webhook";
 export type TransferOutcome = { branchId: string; amount: number; status: TransferStatus };
 
 /** One Somali line per result group, for the message shown after a collection. */
 export function transferSummary(outcomes: readonly TransferOutcome[], nameOf: (branchId: string) => string): { ok: boolean; text: string } {
-  if (outcomes.length === 0) return { ok: true, text: "Lacag la wareejiyo ma jirto: meheraduhu waxba lagama rabo." };
+  if (outcomes.length === 0) return { ok: true, text: "Lacag hadda la diri karo ma jirto. Haddii wareejin hore natiijadeeda la hubin, Admin Guud ayaa go'aaminaya." };
   const list = (status: TransferStatus) => outcomes.filter((o) => o.status === status).map((o) => `${nameOf(o.branchId)} (${formatSlsh(o.amount)})`).join(", ");
   const parts: string[] = [];
   const sent = list("sent");
@@ -174,6 +174,8 @@ export function transferSummary(outcomes: readonly TransferOutcome[], nameOf: (b
   const missing = list("no_webhook");
   if (sent) parts.push(`Amarka wareejinta waa la diray ✅ ${sent}`);
   if (failed) parts.push(`Lama diri karin ❌ ${failed} — mar kale isku day`);
+  const unknown = list("unknown");
+  if (unknown) parts.push(`Natiijada lama hubo ⚠️ ${unknown} — hubi taleefanka meheradda; mar kale ha dirin ilaa Admin Guud go'aamiyo`);
   if (missing) parts.push(`Webhook lama dejin ⚠️ ${missing}`);
-  return { ok: !failed && !missing, text: parts.join(" • ") };
+  return { ok: !failed && !missing && !unknown, text: parts.join(" • ") };
 }

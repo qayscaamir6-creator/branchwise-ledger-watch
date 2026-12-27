@@ -4,13 +4,21 @@ import { buildTransferUrl, type TransferOutcome } from "./slsh";
 
 const WEBHOOK_TIMEOUT_MS = 15_000;
 
-/** Calls one MacroDroid trigger. The address is a secret: it is never logged or returned. */
-export async function sendTransferWebhook(url: string): Promise<{ ok: boolean; error: string }> {
+export type WebhookResult = { result: "sent" | "not_delivered" | "unknown"; error: string };
+
+/**
+ * Calls one MacroDroid trigger. The address is a secret: it is never logged or returned.
+ * "not_delivered" is only a clear refusal (3xx/4xx), which is safe to retry. A timeout, a dropped connection or a 5xx
+ * is "unknown": the order may have reached the phone, so it must never be retried automatically.
+ */
+export async function sendTransferWebhook(url: string): Promise<WebhookResult> {
   try {
-    const response = await fetch(url, { method: "GET", redirect: "error", signal: AbortSignal.timeout(WEBHOOK_TIMEOUT_MS) });
-    return response.ok ? { ok: true, error: "" } : { ok: false, error: `MacroDroid: HTTP ${response.status}` };
+    const response = await fetch(url, { method: "GET", redirect: "manual", signal: AbortSignal.timeout(WEBHOOK_TIMEOUT_MS) });
+    if (response.ok) return { result: "sent", error: "" };
+    if (response.status >= 300 && response.status < 500) return { result: "not_delivered", error: `MacroDroid: HTTP ${response.status}` };
+    return { result: "unknown", error: `MacroDroid: HTTP ${response.status}` };
   } catch {
-    return { ok: false, error: "MacroDroid lama gaadhin" };
+    return { result: "unknown", error: "Jawaab lagama helin MacroDroid" };
   }
 }
 
@@ -51,11 +59,13 @@ export async function collectOwedTransfers(input: {
       if (claimError || !claimed || claimed.ids.length === 0) return null;
       const amount = Number(claimed.amount);
       const url = buildTransferUrl(hook, centralNumber, amount);
-      const sent = url ? await sendTransferWebhook(url) : { ok: false, error: "Webhook ama lambar aan sax ahayn" };
-      const { error: finishError } = await supabaseAdmin.rpc("finish_slsh_transfers", { _actor: input.actorId, _ids: claimed.ids, _ok: sent.ok, _error: sent.error });
-      // If the result could not be written the lines stay "sending": Admin Guud sees them as unknown and decides, rather than the app sending twice.
+      const sent: WebhookResult = url ? await sendTransferWebhook(url) : { result: "not_delivered", error: "Webhook ama lambar aan sax ahayn" };
+      // Unknown outcome: the lines stay "sending", which nothing re-claims. Only Admin Guud can reopen them or mark them received, after checking the phone.
+      if (sent.result === "unknown") return { branchId, amount, status: "unknown" };
+      const { error: finishError } = await supabaseAdmin.rpc("finish_slsh_transfers", { _actor: input.actorId, _ids: claimed.ids, _ok: sent.result === "sent", _error: sent.error });
+      // If the result could not be written the lines also stay "sending", rather than the app sending twice.
       if (finishError) console.error("SLSH transfer result was not recorded:", finishError.message);
-      return { branchId, amount, status: sent.ok ? "sent" : "failed" };
+      return { branchId, amount, status: sent.result === "sent" ? "sent" : "failed" };
     }),
   );
   return results.filter((row): row is TransferOutcome => row !== null);
