@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Eye, EyeOff, KeyRound, Pencil, Plus, Save, Trash2 } from "lucide-react";
+import { Eye, EyeOff, KeyRound, Pencil, Plus, Save, Store, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import type { UserContextDto } from "@/lib/accounting.functions";
@@ -14,7 +14,7 @@ import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { Textarea } from "./ui/textarea";
 import { Switch } from "./ui/switch";
-import { ShopsManager } from "./ShopsManager";
+import { ShopsManager, type SectionToShop } from "./ShopsManager";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "./ui/dialog";
 
 const selectClass = "h-10 w-full rounded-md border border-input bg-background px-2 text-sm text-foreground";
@@ -26,6 +26,7 @@ export function PermissionManager({ ctx }: { ctx: UserContextDto }) {
   const [account, setAccount] = useState("");
   const [moduleDraft, setModuleDraft] = useState<ModuleDraft | null>(null);
   const [removing, setRemoving] = useState<RegistryRow | null>(null);
+  const [toShop, setToShop] = useState<SectionToShop | null>(null);
   const registry = useQuery({
     queryKey: ["features", "registry"],
     queryFn: async (): Promise<RegistryRow[]> => {
@@ -176,13 +177,14 @@ export function PermissionManager({ ctx }: { ctx: UserContextDto }) {
         )}
       </div>
 
-      <ShopsManager currencyCode={ctx.currencyCode} />
+      <ShopsManager currencyCode={ctx.currencyCode} fromSection={toShop} />
 
       <div className="space-y-2">
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
-          <h3 className="text-sm font-bold text-foreground">Qaybaha Ganacsiga ee Gaarka ah</h3>
+          <h3 className="text-sm font-bold text-foreground">Qaybaha Xogta ee Gaarka ah (Qoraallo keliya)</h3>
           <Button size="sm" className="gap-1.5" onClick={() => setModuleDraft({ key: null, label: "", description: "" })}><Plus className="h-4 w-4" aria-hidden="true" />Ku dar Qayb Cusub</Button>
         </div>
+        <p className="text-xs text-muted-foreground">Qaybtani waa bog qoraallo oo keliya — ma aha Meherad, mana laha akoon, Cashier ama Clock-In. Meherad dhab ah ku dar "Ku dar Meherad Cusub" ee kore, ama qayb hore u jirtay ku beddel "Ka dhig Meherad".</p>
         {rows.filter((row) => row.is_custom).length === 0 && <p className="rounded-xl border border-dashed border-border p-4 text-center text-sm text-muted-foreground">Weli qayb gaar ah lama samayn. Qayb kasta oo aad ku darto si toos ah ayay ugu biirtaa liiska awoodaha ee kore.</p>}
         <ul className="space-y-2" data-testid="custom-modules">
           {rows.filter((row) => row.is_custom).map((row) => (
@@ -190,6 +192,7 @@ export function PermissionManager({ ctx }: { ctx: UserContextDto }) {
               <p className="break-words text-sm font-bold text-foreground">{row.label}{row.hidden ? " (La qariyay)" : ""}</p>
               {row.description && <p className="break-words text-xs text-muted-foreground">{row.description}</p>}
               <div className="flex flex-wrap gap-2">
+                <Button size="sm" className="gap-1.5" onClick={() => setToShop({ key: row.key, label: row.label })}><Store className="h-3.5 w-3.5" aria-hidden="true" />Ka dhig Meherad</Button>
                 <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setModuleDraft({ key: row.key, label: row.label, description: row.description })}><Pencil className="h-3.5 w-3.5" aria-hidden="true" />Wax ka beddel</Button>
                 <Button size="sm" variant="outline" className="gap-1.5" disabled={hideModule.isPending} onClick={() => hideModule.mutate(row)}>{row.hidden ? <Eye className="h-3.5 w-3.5" aria-hidden="true" /> : <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />}{row.hidden ? "Muuji" : "Qari"}</Button>
                 <Button size="sm" variant="ghost" className="gap-1.5 text-destructive" onClick={() => setRemoving(row)}><Trash2 className="h-3.5 w-3.5" aria-hidden="true" />Ka saar</Button>
@@ -201,7 +204,7 @@ export function PermissionManager({ ctx }: { ctx: UserContextDto }) {
 
       <Dialog open={moduleDraft !== null} onOpenChange={(open) => { if (!open && !saveModule.isPending) setModuleDraft(null); }}>
         <DialogContent className="w-[calc(100%-2rem)] rounded-lg">
-          <DialogHeader><DialogTitle>{moduleDraft?.key ? "Wax ka beddel Qaybta" : "Ku dar Qayb Cusub"}</DialogTitle><DialogDescription>Qaybtu waxay ka muuqanaysaa dashboard-yada, awooddeedana waxaad ka maamulaysaa liiska awoodaha.</DialogDescription></DialogHeader>
+          <DialogHeader><DialogTitle>{moduleDraft?.key ? "Wax ka beddel Qaybta" : "Ku dar Qayb Cusub"}</DialogTitle><DialogDescription>Qaybtu waa bog qoraallo oo ka muuqda dashboard-yada "Qaybaha Ganacsiga"; ma aha Meherad. Awooddeeda waxaad ka maamulaysaa liiska awoodaha.</DialogDescription></DialogHeader>
           {moduleDraft && <fieldset disabled={saveModule.isPending} className="space-y-3">
             <label className="block space-y-1 text-sm font-semibold"><span>Magaca Qaybta</span><Input maxLength={MODULE_LABEL_MAX} value={moduleDraft.label} onChange={(e) => setModuleDraft({ ...moduleDraft, label: e.target.value })} /></label>
             <label className="block space-y-1 text-sm font-semibold"><span>Sharaxaad (ikhtiyaari)</span><Textarea rows={3} maxLength={MODULE_DESCRIPTION_MAX} value={moduleDraft.description} onChange={(e) => setModuleDraft({ ...moduleDraft, description: e.target.value })} /></label>

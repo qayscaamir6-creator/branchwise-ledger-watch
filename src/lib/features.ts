@@ -73,3 +73,8 @@ export function validateModuleDraft(label: string, description: string): { ok: t
   if (text.length > MODULE_DESCRIPTION_MAX) return { ok: false, error: "Sharaxaaddu aad bay u dheer tahay." };
   return { ok: true, label: name, description: text };
 }
+
+/** Shop name suggested when a custom section is turned into a real shop: emoji and symbols go, since the name is also the login username. */
+export function shopNameFromSection(label: string): string {
+  return label.replace(/[^\p{L}\p{N} .&'-]/gu, " ").replace(/\s+/g, " ").trim().slice(0, 60);
+}
