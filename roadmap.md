@@ -103,10 +103,9 @@
 - [ ] Owner to confirm on real phones: a real clock-in/clock-out, a real document submission and its approval, and the print/PDF export.
 
 ## Super-Admin check, polish and cash monitor (requested 27 Dec 2026)
-- [ ] Verify as Admin Guud on a phone size: compact header, Meheradaha add/hide/remove, live monitor and 'Waan Diray' — needs an Admin Guud sign-in (the preview is signed in as a shop account).
+- [x] Admin Guud checked at 360px: compact header (57px banner, shortcuts end at 207px), Meheradaha add/edit/hide/show/remove (a shop with history is refused), live monitor and 'Waan Diray 💸'. A brand-new shop no longer rings the low-balance alarm.
 - [x] Aragti Keliya: Add/Edit/Delete/Send buttons greyed out and disabled (not exercised with a real view-only account).
 - [x] Ansixi copies the approved details and files into the employee's official file (sits behind the owner's secret; not exercised).
-- [x] Compact Admin header on phones (built; see first item for the check).
-- [x] Dalbo Hadhaa, 'Lacagtii Waa Soo Dhacday', three live balances, deposits: checked as a temporary shop account on a hidden test shop at 360px.
+- [x] Dalbo Hadhaa, 'Lacagtii Waa Soo Dhacday', three live balances, deposits: checked as a temporary shop account on a hidden test shop at 360px; test shop and rows removed.
 - [x] Duplicate Reference ID blocker with red warning and 'Koobiyeey Jawaabta': checked with the owner's real ZAAD message.
-- [ ] Remove the hidden test shop TIJAABO-TEST (id 7eee585b-43c8-4965-87bb-6748a4f42d47) and its test rows after the Admin check.
+- [ ] Owner to enter each shop's Mobcash ID and opening balances (pencil on each card in Muuqaalka Tooska ah), and to share a real eDahab message so its ID format can be confirmed.

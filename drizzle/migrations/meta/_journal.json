@@ -309,6 +309,13 @@
       "when": 1798332475945,
       "tag": "0043_cash_requests_cashier_balances_shops",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1798333489590,
+      "tag": "0044_new_shop_no_alarm_and_delete_rule",
+      "breakpoints": true
     }
   ]
 }
