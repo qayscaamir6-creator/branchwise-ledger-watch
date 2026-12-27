@@ -351,6 +351,13 @@
       "when": 1798411849745,
       "tag": "0049_attendance_one_tap_auto_close_admin_close",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1798412187831,
+      "tag": "0050_attendance_auto_close_only_earlier_shifts",
+      "breakpoints": true
     }
   ]
 }
