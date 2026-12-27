@@ -1,7 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
-import { Calculator, Camera, Copy, Loader2, Save, Send } from "lucide-react";
+import { Calculator, Copy, Loader2, Save, Send } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import type { UserContextDto } from "@/lib/accounting.functions";
@@ -11,8 +10,7 @@ import {
   CASH_STATUS_LABEL, REFERENCE_KEY_MIN, WALLET_LABEL, amountInMessage, awaitsRefresh, duplicateReply, extractReference, formatCashTime, isOpenRequest,
   mobcashTag, parseMoneyInput, referenceKey, requestAmountError, walletInMessage, type DuplicateInfo, type Wallet,
 } from "@/lib/cash";
-import { submitCashRefresh } from "@/lib/cash.functions";
-import { imageToDataUrl } from "@/lib/image-upload";
+import { CashRefreshReview, CashRefreshHistory } from "./CashRefreshReview";
 import { formatMoney } from "@/lib/format";
 import { CashProofButton } from "./CashProofButton";
 import { Button } from "./ui/button";
@@ -48,9 +46,6 @@ export function CashierCard({ ctx, readOnly }: { ctx: UserContextDto; readOnly: 
   const money = (n: number) => formatMoney(n, ctx.currencyCode);
   const [staffId, setStaffId] = useState("");
   const [requesting, setRequesting] = useState<{ cashier: Cashier; amount: string } | null>(null);
-  const refreshFn = useServerFn(submitCashRefresh);
-  const fileRef = useRef<HTMLInputElement>(null);
-  const [uploadFor, setUploadFor] = useState<CashRequest | null>(null);
   const [depositCashier, setDepositCashier] = useState("");
   const [text, setText] = useState("");
   const [wallet, setWallet] = useState<Wallet | "">("");
@@ -99,24 +94,6 @@ export function CashierCard({ ctx, readOnly }: { ctx: UserContextDto; readOnly: 
     onSuccess: async () => { setRequesting(null); await refresh(); toast.success("Dalabka waa loo diray Admin Guud — Wuxuu Sugayaa Lacag ⏳"); },
     onError: fail,
   });
-  const confirm = useMutation({
-    mutationFn: async (input: { row: CashRequest; file: File }) => {
-      let imageDataUrl: string;
-      try {
-        imageDataUrl = await imageToDataUrl(input.file);
-      } catch {
-        throw new Error("Sawirka lama diyaarin karin. Mar kale isku day.");
-      }
-      return refreshFn({ data: actor ? { requestId: input.row.id, staffId: actor, imageDataUrl } : { requestId: input.row.id, imageDataUrl } });
-    },
-    onSuccess: async (result) => { await refresh(); toast.success(`✅ Lacagtii Way Soo Dhacday! Hadhaagii Hore: ${money(result.oldBalance)} • Hadhaaga Cusub: ${money(result.newBalance)}`); },
-    onError: fail,
-  });
-  const onRefreshFile = (file: File | undefined) => {
-    if (fileRef.current) fileRef.current.value = "";
-    if (file && uploadFor) confirm.mutate({ row: uploadFor, file });
-    setUploadFor(null);
-  };
   const cancel = useMutation({
     mutationFn: async (row: CashRequest) => {
       const { error } = await supabase.rpc("cancel_cash_request", { _request_id: row.id });
@@ -175,7 +152,7 @@ export function CashierCard({ ctx, readOnly }: { ctx: UserContextDto; readOnly: 
         </label>
       )}
 
-      <input ref={fileRef} type="file" accept="image/*" className="hidden" data-testid="cash-refresh-file" onChange={(e) => onRefreshFile(e.target.files?.[0])} />
+      <CashRefreshReview userId={ctx.userId} currencyCode={ctx.currencyCode} disabled={locked} {...(actor ? { staffId: actor } : {})} />
       <ul className="space-y-3">
         {list.map((cashier) => {
           const open = openRequest(cashier.id);
@@ -183,6 +160,7 @@ export function CashierCard({ ctx, readOnly }: { ctx: UserContextDto; readOnly: 
             <li key={cashier.id} className="space-y-2.5 rounded-xl border border-border bg-background p-3" data-cashier={cashier.name}>
               <p className="break-words text-sm font-extrabold text-foreground">{cashier.name} <span className="font-semibold text-muted-foreground">{mobcashTag(cashier.mobcashId)}</span></p>
               <BalanceTiles cashier={cashier} currencyCode={ctx.currencyCode} />
+              <CashRefreshHistory userId={ctx.userId} branchId={cashier.id} currencyCode={ctx.currencyCode} />
               {!open && <Button type="button" className="h-12 w-full gap-2 text-base font-bold" disabled={locked} onClick={() => setRequesting({ cashier, amount: "" })}>Dalbo Hadhaa 📩</Button>}
               {open && !awaitsRefresh(open.status) && (
                 <div className="space-y-2 rounded-lg border-2 border-gold bg-gold-soft px-3 py-2.5 text-gold-foreground" data-testid="cash-pending">
@@ -196,9 +174,7 @@ export function CashierCard({ ctx, readOnly }: { ctx: UserContextDto; readOnly: 
                   <p className="text-sm font-extrabold text-income">{CASH_STATUS_LABEL.sent}</p>
                   <p className="break-words text-xs font-semibold text-foreground">{money(open.amount)} • Marka Masteragent-ku Cashier-ka ku shubo, REFRESH ku samee managment.io, sawir ka qaad, kadibna halkan soo geli. AI-gu wuxuu akhrinayaa Mobcash ID-ga iyo Balance-ka cusub.</p>
                   {open.hasSentReceipt && <CashProofButton requestId={open.id} which="sent" label="Eeg rasiidka Admin Guud" />}
-                  <Button type="button" className="h-auto min-h-14 w-full gap-2 whitespace-normal bg-income py-3 text-base font-extrabold text-income-foreground hover:bg-income/90" disabled={locked || confirm.isPending} onClick={() => { setUploadFor(open); fileRef.current?.click(); }}>
-                    {confirm.isPending ? <Loader2 className="h-5 w-5 shrink-0 animate-spin" aria-hidden="true" /> : <Camera className="h-5 w-5 shrink-0" aria-hidden="true" />}{confirm.isPending ? "AI-gu wuu akhrinayaa sawirka…" : "Soo Geli Sawirka Refresh-ka 📸"}
-                  </Button>
+
                 </div>
               )}
             </li>

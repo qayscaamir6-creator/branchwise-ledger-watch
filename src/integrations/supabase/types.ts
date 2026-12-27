@@ -356,6 +356,86 @@ export type Database = {
         }
         Relationships: []
       }
+      cash_refresh_history: {
+        Row: {
+          balance_after: number
+          balance_before: number
+          branch_id: string
+          created_at: string
+          created_by: string
+          id: string
+          mobcash_id: string
+          review_id: string
+          staff_name: string
+        }
+        ComputedFields: never
+        Insert: {
+          balance_after: number
+          balance_before: number
+          branch_id: string
+          created_at?: string
+          created_by: string
+          id?: string
+          mobcash_id: string
+          review_id: string
+          staff_name: string
+        }
+        Update: {
+          balance_after?: number
+          balance_before?: number
+          branch_id?: string
+          created_at?: string
+          created_by?: string
+          id?: string
+          mobcash_id?: string
+          review_id?: string
+          staff_name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cash_refresh_history_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cash_refresh_history_review_id_fkey"
+            columns: ["review_id"]
+            isOneToOne: false
+            referencedRelation: "cash_refresh_reviews"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      cash_refresh_reviews: {
+        Row: {
+          actor: string
+          confirmed_at: string | null
+          created_at: string
+          id: string
+          rows: NonNullable<Json>
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor: string
+          confirmed_at?: string | null
+          created_at?: string
+          id?: string
+          rows: NonNullable<Json>
+          user_id: string
+        }
+        Update: {
+          actor?: string
+          confirmed_at?: string | null
+          created_at?: string
+          id?: string
+          rows?: NonNullable<Json>
+          user_id?: string
+        }
+        Relationships: []
+      }
       cash_requests: {
         Row: {
           amount: number
@@ -1771,6 +1851,10 @@ export type Database = {
           _staff_id?: string
         }
         Returns: undefined
+      }
+      confirm_cash_refresh_review: {
+        Args: { _review_id: string }
+        Returns: number
       }
       correct_attendance: {
         Args: {

@@ -15,6 +15,7 @@ Rules:
 /** Reads branch names and SLSH amounts from a screenshot. Throws a Somali message the Admin can act on. */
 export async function extractWithdrawalRows(imageDataUrl: string): Promise<ExtractedRow[]> {
   let text = "";
+  let completed = false;
   try {
     const stream = await streamResponse({
       model: "openai/gpt-6-astra",
@@ -54,6 +55,8 @@ export async function extractWithdrawalRows(imageDataUrl: string): Promise<Extra
     });
     for await (const event of stream) {
       if (event.type === "response.output_text.delta") text += event.delta;
+      if (event.type === "response.completed") completed = true;
+      if (event.type === "response.refusal.delta") throw new Error("Sawirka lama akhrin karin.");
     }
   } catch (err) {
     if (err instanceof GatewayError) {
@@ -65,6 +68,7 @@ export async function extractWithdrawalRows(imageDataUrl: string): Promise<Extra
     throw err;
   }
 
+  if (!completed) throw new Error("Sawirka lama akhrin karin. Mar kale isku day ama gacanta ku geli.");
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);

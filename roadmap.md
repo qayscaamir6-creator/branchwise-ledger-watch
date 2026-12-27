@@ -116,4 +116,9 @@
 - [ ] Owner to paste each shop's real MacroDroid Webhook URL in Dejinta and try one small real transfer — no real phone was called during the checks.
 
 
-- [x] Deji Cashier-ka locked to Admin Guud, managment.io refresh screenshot proof (AI-read balance), low-balance status on the Admin grid (27 Dec 2026). Open: a real managment.io sample from the owner to confirm the reading.
+- [x] Deji Cashier-ka locked to Admin Guud, managment.io refresh screenshot proof (AI-read balance), low-balance status on the Admin grid (27 Dec 2026). Real multi-cashier sample read correctly on 27 Dec 2026; live saving awaits configured IDs.
+
+## Uniform multi-cashier refresh review (27 Dec 2026)
+- [x] Extract all non-Masteragent cashier IDs and balances; match only accessible saved branches.
+- [x] Review before saving, protected confirmation, and increase/decrease history for parented and standalone cashiers.
+- [x] Test matching and confirmation without altering real balances (real AI sample and browser unmatched review; matched confirmation and cancellation tested with mocks).

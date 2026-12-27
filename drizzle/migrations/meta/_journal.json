@@ -330,6 +330,20 @@
       "when": 1798335878151,
       "tag": "0046_cashier_admin_lock_refresh_proof_threshold",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1798336974018,
+      "tag": "0047_cashier_refresh_review_history",
+      "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1798337080231,
+      "tag": "0048_cash_refresh_review_privacy",
+      "breakpoints": true
     }
   ]
 }

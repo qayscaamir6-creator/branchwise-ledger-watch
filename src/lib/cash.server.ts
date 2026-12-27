@@ -1,21 +1,18 @@
 import { GatewayError, streamResponse } from "@lovable.dev/ai-gateway";
-import type { RefreshReading } from "./cash";
+import { z } from "zod";
+import type { CashScreenshotRow } from "./cash";
 
 const UNREADABLE = "Sawirka lama akhrin karin. Mar kale soo geli sawir cad oo managment.io ah.";
 
-const INSTRUCTIONS = `You read a screenshot of the managment.io cashier page (a Mobcash cashier account) taken right after the user pressed REFRESH.
-Find two things:
-- The cashier's Mobcash ID: the account or cashier number, often written after "#" or next to "ID".
-- The cashier's current total Balance in US dollars, exactly as displayed.
-Rules:
-- Copy the ID exactly as written, without "#". Read it one character at a time from left to right and keep every digit, including digits that repeat ("7777777" has seven 7s); never shorten, round or correct it.
-- Copy the balance exactly. A comma is a thousands separator ("1,250.50" is 1250.5). Never estimate, add, subtract or convert.
-- If several amounts are shown, take the cashier's main current balance, not a transaction amount, limit or total of operations.
-- If the image is not such a page, or the ID or the balance is not clearly readable, set found to false, mobcash_id to "" and balance to 0.`;
+const INSTRUCTIONS = `Read every cashier row in a refreshed managment.io page, including standalone cashiers and cashiers nested under a Masteragent.
+Return each row's exact name, Mobcash #ID and its own USD Balance. Mark rows explicitly labelled Masteragent as is_masteragent=true; never use a parent balance for a child.
+Preserve all ID digits, including repeated digits. Join wrapped lines belonging to the same row. Yellow annotations do not change the underlying ID or balance.
+A comma separates thousands. Never calculate, convert, guess obscured numbers or combine balances. Skip unreadable rows, transaction amounts, totals and limits. Return an empty rows array for unrelated images.`;
 
 /** Reads the Mobcash ID and the exact balance from a managment.io refresh screenshot. Throws a Somali message the employee can act on. */
-export async function readRefreshScreenshot(imageDataUrl: string): Promise<RefreshReading> {
+export async function readRefreshScreenshot(imageDataUrl: string): Promise<CashScreenshotRow[]> {
   let text = "";
+  let completed = false;
   try {
     const stream = await streamResponse({
       model: "openai/gpt-6-astra",
@@ -24,7 +21,7 @@ export async function readRefreshScreenshot(imageDataUrl: string): Promise<Refre
         {
           role: "user",
           content: [
-            { type: "input_text", text: "Read the Mobcash ID and the current balance from this screenshot." },
+            { type: "input_text", text: "Return JSON containing every cashier row with its own ID and balance, marking parent Masteragent rows." },
             { type: "input_image", image_url: imageDataUrl, detail: "high" },
           ],
         },
@@ -37,14 +34,18 @@ export async function readRefreshScreenshot(imageDataUrl: string): Promise<Refre
           schema: {
             type: "object",
             additionalProperties: false,
-            required: ["found", "mobcash_id", "balance"],
-            properties: { found: { type: "boolean" }, mobcash_id: { type: "string" }, balance: { type: "number" } },
+            required: ["rows"],
+            properties: { rows: { type: "array", items: { type: "object", additionalProperties: false,
+              required: ["name", "mobcash_id", "balance", "is_masteragent"],
+              properties: { name: { type: "string" }, mobcash_id: { type: "string" }, balance: { type: "number" }, is_masteragent: { type: "boolean" } } } } },
           },
         },
       },
     });
     for await (const event of stream) {
       if (event.type === "response.output_text.delta") text += event.delta;
+      if (event.type === "response.completed") completed = true;
+      if (event.type === "response.refusal.delta") throw new Error(UNREADABLE);
     }
   } catch (err) {
     if (err instanceof GatewayError) {
@@ -61,12 +62,10 @@ export async function readRefreshScreenshot(imageDataUrl: string): Promise<Refre
   } catch {
     throw new Error(UNREADABLE);
   }
-  const value = parsed as { found?: unknown; mobcash_id?: unknown; balance?: unknown } | null;
-  return {
-    found: value?.found === true,
-    mobcashId: typeof value?.mobcash_id === "string" ? value.mobcash_id.trim().slice(0, 40) : "",
-    balance: typeof value?.balance === "number" ? value.balance : Number.NaN,
-  };
+  if (!completed) throw new Error(UNREADABLE);
+  const value = z.object({ rows: z.array(z.object({ name: z.string().max(200), mobcash_id: z.string().max(40), balance: z.number().finite().min(0).max(10_000_000), is_masteragent: z.boolean() })).max(100) }).safeParse(parsed);
+  if (!value.success) throw new Error(UNREADABLE);
+  return value.data.rows.map(row => ({ name: row.name, mobcashId: row.mobcash_id, balance: row.balance, isMasteragent: row.is_masteragent }));
 }
 
 /** Bytes of a "data:image/jpeg;base64,…" URL. */

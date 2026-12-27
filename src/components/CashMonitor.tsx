@@ -13,6 +13,7 @@ import { formatMoney } from "@/lib/format";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "./ui/dialog";
+import { CashRefreshReview, CashRefreshHistory } from "./CashRefreshReview";
 import { CashProofButton } from "./CashProofButton";
 
 type Draft = { cashier: Cashier; mobcashId: string; mobcash: string; zaad: string; edahab: string; threshold: string };
@@ -97,6 +98,7 @@ export function CashMonitor({ ctx }: { ctx: UserContextDto }) {
       )}
       {cashiers.isPending && <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />Waa la soo dejinayaa…</p>}
       {(cashiers.isError || requests.isError) && <p role="alert" className="text-sm font-semibold text-destructive">Hadhaaga lama soo dejin karin. Mar kale fur qaybtan.</p>}
+      {mayEdit && <CashRefreshReview userId={ctx.userId} currencyCode={ctx.currencyCode} disabled={false} />}
       <ul className="grid grid-cols-2 gap-2 lg:grid-cols-4">
         {list.map((cashier) => {
           const request = open(cashier.id);
@@ -123,6 +125,7 @@ export function CashMonitor({ ctx }: { ctx: UserContextDto }) {
                   {mayEdit && <Button type="button" size="sm" variant="outline" className="h-8 w-full px-2 text-xs" disabled={cancel.isPending} onClick={() => cancel.mutate(request)}>Jooji dalabka</Button>}
                 </div>
               ) : <p className="text-[11px] font-medium text-muted-foreground">Dalab furan ma jiro</p>}
+              <CashRefreshHistory userId={ctx.userId} branchId={cashier.id} currencyCode={ctx.currencyCode} />
               {!request && proof && (
                 <div className="space-y-1 text-[11px] font-semibold leading-tight text-muted-foreground">
                   <p className="break-words tabular-nums">Refresh-kii u dambeeyay: {proof.balanceBefore === null ? "—" : money(proof.balanceBefore)} → {proof.balanceAfter === null ? "—" : money(proof.balanceAfter)}</p>

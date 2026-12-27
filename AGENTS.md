@@ -61,3 +61,5 @@ use the editor.
 - Scope premium Admin surface tokens and personal chat-bubble styling to `.admin-dashboard` so employee colors and financial alert identities remain unchanged.
 - ThemeProvider owns the root dark class and localStorage preference; both headers use ThemeToggle so portal dialogs and navigation share one theme.
 - Render the employee daily reconciliation as a scoped dark summary using the existing sheet rows and maths; retain the Admin table so presentation changes do not change accounting or editing permissions.
+
+- Cash refresh confirms immutable reviews atomically: exact IDs, no Masteragents, employee scope, explained pending exclusions and stale-balance rejection prevent wrong updates.

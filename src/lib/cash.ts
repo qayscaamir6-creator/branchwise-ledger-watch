@@ -164,3 +164,25 @@ export type DuplicateInfo = { staffName: string; createdAt: string; amount: numb
 export function duplicateReply(info: DuplicateInfo, money: (n: number) => string): string {
   return `Macmiil sharaf leh, waan ka xunnahay. Fariintan lacagta ah hore ayaa loo isticmaalay: ${money(info.amount)} waxaa lagu shubay ${formatCashTime(info.createdAt)}. Mar labaad laguma shubi karo isla fariintaas. Haddii aad lacag cusub dirtay, fadlan noo soo dir fariinta cusub ee lacagtaas. Mahadsanid.`;
 }
+
+export type CashScreenshotRow = { name: string; mobcashId: string; balance: number; isMasteragent: boolean };
+export type CashRefreshMatch = { branchId: string; branchName: string; mobcashId: string; oldBalance: number; balance: number };
+export type CashRefreshReview = { reviewId: string | null; rows: CashRefreshMatch[]; blocked?: CashRefreshMatch[]; unmatched: { mobcashId: string; balance: number }[] };
+/** Exact ID matches only; never guess by names, parentage or order. Duplicate IDs on either side are ambiguous. */
+export function matchCashScreenshot(rows: CashScreenshotRow[], branches: { id: string; name: string; mobcashId: string; mobcash: number }[]): { rows: CashRefreshMatch[]; unmatched: { mobcashId: string; balance: number }[] } {
+  const candidates = rows.filter(row => !row.isMasteragent && !/master\s*agent/i.test(row.name) && mobcashIdKey(row.mobcashId) !== "" && Number.isFinite(row.balance) && row.balance >= 0 && row.balance <= 10_000_000);
+  const matches: CashRefreshMatch[] = [];
+  const unmatched: { mobcashId: string; balance: number }[] = [];
+  for (const row of candidates) {
+    const key = mobcashIdKey(row.mobcashId);
+    const exact = branches.filter(branch => mobcashIdKey(branch.mobcashId) === key);
+    const branch = exact[0];
+    if (exact.length === 1 && branch && candidates.filter(other => mobcashIdKey(other.mobcashId) === key).length === 1) {
+      matches.push({ branchId: branch.id, branchName: branch.name, mobcashId: key, oldBalance: branch.mobcash, balance: Math.round(row.balance * 100) / 100 });
+    } else unmatched.push({ mobcashId: key, balance: row.balance });
+  }
+  return { rows: matches, unmatched };
+}
+export function cashBalanceChange(before: number, after: number): { symbol: string; amount: number } {
+  return { symbol: after > before ? "▲" : after < before ? "▼" : "—", amount: Math.abs(Math.round((after - before) * 100) / 100) };
+}
