@@ -115,3 +115,5 @@
 - [x] Employee confirm triggers the shop's webhook; Admin 'Ka soo wada jar N-da Meheradood' collects every owed shop; owed balances and the shared pool total (collect button and the missing-webhook result checked as Admin Guud with a temporary hidden test shop; claim-once rule checked in the database).
 - [ ] Owner to paste each shop's real MacroDroid Webhook URL in Dejinta and try one small real transfer — no real phone was called during the checks.
 
+
+- [x] Deji Cashier-ka locked to Admin Guud, managment.io refresh screenshot proof (AI-read balance), low-balance status on the Admin grid (27 Dec 2026). Open: a real managment.io sample from the owner to confirm the reading.

@@ -1,23 +1,26 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Calculator, CheckCircle2, Copy, Loader2, Pencil, Save, Send } from "lucide-react";
+import { useServerFn } from "@tanstack/react-start";
+import { Calculator, Camera, Copy, Loader2, Save, Send } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import type { UserContextDto } from "@/lib/accounting.functions";
 import { useCash, type Cashier, type CashRequest } from "@/hooks/useCash";
 import { useShiftStaff } from "@/hooks/useBranchAttendance";
 import {
-  CASH_STATUS_LABEL, REFERENCE_KEY_MIN, WALLET_LABEL, amountInMessage, canConfirmReceipt, duplicateReply, extractReference, formatCashTime, isOpenRequest,
+  CASH_STATUS_LABEL, REFERENCE_KEY_MIN, WALLET_LABEL, amountInMessage, awaitsRefresh, duplicateReply, extractReference, formatCashTime, isOpenRequest,
   mobcashTag, parseMoneyInput, referenceKey, requestAmountError, walletInMessage, type DuplicateInfo, type Wallet,
 } from "@/lib/cash";
+import { submitCashRefresh } from "@/lib/cash.functions";
+import { imageToDataUrl } from "@/lib/image-upload";
 import { formatMoney } from "@/lib/format";
+import { CashProofButton } from "./CashProofButton";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { Textarea } from "./ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "./ui/dialog";
 
 const selectClass = "h-11 w-full rounded-md border border-input bg-background px-3 text-base text-foreground";
-type SyncDraft = { cashier: Cashier; mobcash: string; zaad: string; edahab: string };
 
 export function BalanceTiles({ cashier, currencyCode }: { cashier: Cashier; currencyCode: string }) {
   const tiles = [
@@ -37,7 +40,7 @@ export function BalanceTiles({ cashier, currencyCode }: { cashier: Cashier; curr
   );
 }
 
-/** Employee side of Dalabka Hadhaaga: the three live balances, top-up requests, "Lacagtii Waa Soo Dhacday" and customer deposits with the duplicate Reference ID check. */
+/** Employee side of Dalabka Hadhaaga: the three live balances (never typed here), top-up requests, the managment.io refresh screenshot and customer deposits with the duplicate Reference ID check. */
 export function CashierCard({ ctx, readOnly }: { ctx: UserContextDto; readOnly: boolean }) {
   const queryClient = useQueryClient();
   const { cashiers, requests } = useCash(ctx.userId, true);
@@ -45,8 +48,9 @@ export function CashierCard({ ctx, readOnly }: { ctx: UserContextDto; readOnly: 
   const money = (n: number) => formatMoney(n, ctx.currencyCode);
   const [staffId, setStaffId] = useState("");
   const [requesting, setRequesting] = useState<{ cashier: Cashier; amount: string } | null>(null);
-  const [exact, setExact] = useState<Record<string, string>>({});
-  const [syncing, setSyncing] = useState<SyncDraft | null>(null);
+  const refreshFn = useServerFn(submitCashRefresh);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [uploadFor, setUploadFor] = useState<CashRequest | null>(null);
   const [depositCashier, setDepositCashier] = useState("");
   const [text, setText] = useState("");
   const [wallet, setWallet] = useState<Wallet | "">("");
@@ -96,33 +100,29 @@ export function CashierCard({ ctx, readOnly }: { ctx: UserContextDto; readOnly: 
     onError: fail,
   });
   const confirm = useMutation({
-    mutationFn: async (row: CashRequest) => {
-      const typed = (exact[row.id] ?? "").trim();
-      const balance = typed === "" ? null : parseMoneyInput(typed);
-      if (typed !== "" && (balance === null || balance < 0)) throw new Error("Hadhaaga saxda ah ee aad gelisay sax ma aha.");
-      const { error } = await supabase.rpc("confirm_cash_received", withActor(balance === null ? { _request_id: row.id } : { _request_id: row.id, _exact_balance: balance }));
-      if (error) throw error;
+    mutationFn: async (input: { row: CashRequest; file: File }) => {
+      let imageDataUrl: string;
+      try {
+        imageDataUrl = await imageToDataUrl(input.file);
+      } catch {
+        throw new Error("Sawirka lama diyaarin karin. Mar kale isku day.");
+      }
+      return refreshFn({ data: actor ? { requestId: input.row.id, staffId: actor, imageDataUrl } : { requestId: input.row.id, imageDataUrl } });
     },
-    onSuccess: async () => { setExact({}); await refresh(); toast.success("Lacagtii Waa Soo Dhacday ✅ — Admin Guud waa la ogeysiiyay."); },
+    onSuccess: async (result) => { await refresh(); toast.success(`✅ Lacagtii Way Soo Dhacday! Hadhaagii Hore: ${money(result.oldBalance)} • Hadhaaga Cusub: ${money(result.newBalance)}`); },
     onError: fail,
   });
+  const onRefreshFile = (file: File | undefined) => {
+    if (fileRef.current) fileRef.current.value = "";
+    if (file && uploadFor) confirm.mutate({ row: uploadFor, file });
+    setUploadFor(null);
+  };
   const cancel = useMutation({
     mutationFn: async (row: CashRequest) => {
       const { error } = await supabase.rpc("cancel_cash_request", { _request_id: row.id });
       if (error) throw error;
     },
     onSuccess: async () => { await refresh(); toast.success("Dalabka waa la joojiyay."); },
-    onError: fail,
-  });
-  const sync = useMutation({
-    mutationFn: async (draft: SyncDraft) => {
-      const values = [draft.mobcash, draft.zaad, draft.edahab].map((value) => parseMoneyInput(value));
-      const [mobcash, zaad, edahab] = values;
-      if (mobcash === null || mobcash === undefined || zaad === null || zaad === undefined || edahab === null || edahab === undefined) throw new Error("Geli saddexda hadhaa oo sax ah.");
-      const { error } = await supabase.rpc("sync_cashier_balances", withActor({ _branch_id: draft.cashier.id, _mobcash: mobcash, _zaad: zaad, _edahab: edahab }));
-      if (error) throw error;
-    },
-    onSuccess: async () => { setSyncing(null); await refresh(); toast.success("Hadhaaga waa la saxay ✅"); },
     onError: fail,
   });
   const deposit = useMutation({
@@ -162,7 +162,7 @@ export function CashierCard({ ctx, readOnly }: { ctx: UserContextDto; readOnly: 
     <section className={`space-y-4 rounded-2xl border border-border bg-card p-4 shadow-sm ${readOnly ? "view-only" : ""}`} data-testid="cashier-card">
       <div>
         <h2 className="flex items-center gap-2 text-lg font-bold text-foreground"><Calculator className="h-5 w-5 text-income" aria-hidden="true" />Xisaabiyaha Meheradda</h2>
-        <p className="mt-1 text-xs text-muted-foreground">Hadhaaga tooska ah ee Mobcash, ZAAD iyo eDahab. Admin Guud isla markiiba wuu arkaa.</p>
+        <p className="mt-1 text-xs text-muted-foreground">Hadhaaga tooska ah ee Mobcash, ZAAD iyo eDahab. Si otomaatig ah ayuu isu beddelaa; gacanta laguma qori karo. Admin Guud isla markiiba wuu arkaa.</p>
       </div>
       {readOnly && <p className="rounded-md bg-muted px-3 py-2 text-xs font-semibold text-muted-foreground">Aragti Keliya — akoonkan hadhaa ma dalban karo, waxna ma diiwaangelin karo.</p>}
       {staffList.length > 0 && (
@@ -175,32 +175,29 @@ export function CashierCard({ ctx, readOnly }: { ctx: UserContextDto; readOnly: 
         </label>
       )}
 
+      <input ref={fileRef} type="file" accept="image/*" className="hidden" data-testid="cash-refresh-file" onChange={(e) => onRefreshFile(e.target.files?.[0])} />
       <ul className="space-y-3">
         {list.map((cashier) => {
           const open = openRequest(cashier.id);
           return (
             <li key={cashier.id} className="space-y-2.5 rounded-xl border border-border bg-background p-3" data-cashier={cashier.name}>
-              <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
-                <p className="break-words text-sm font-extrabold text-foreground">{cashier.name} <span className="font-semibold text-muted-foreground">{mobcashTag(cashier.mobcashId)}</span></p>
-                <Button type="button" variant="ghost" size="sm" className="gap-1 text-xs" disabled={locked} onClick={() => setSyncing({ cashier, mobcash: String(cashier.mobcash), zaad: String(cashier.zaad), edahab: String(cashier.edahab) })}><Pencil className="h-3.5 w-3.5" aria-hidden="true" />Sax Hadhaaga</Button>
-              </div>
+              <p className="break-words text-sm font-extrabold text-foreground">{cashier.name} <span className="font-semibold text-muted-foreground">{mobcashTag(cashier.mobcashId)}</span></p>
               <BalanceTiles cashier={cashier} currencyCode={ctx.currencyCode} />
               {!open && <Button type="button" className="h-12 w-full gap-2 text-base font-bold" disabled={locked} onClick={() => setRequesting({ cashier, amount: "" })}>Dalbo Hadhaa 📩</Button>}
-              {open && !canConfirmReceipt(open.status) && (
+              {open && !awaitsRefresh(open.status) && (
                 <div className="space-y-2 rounded-lg border-2 border-gold bg-gold-soft px-3 py-2.5 text-gold-foreground" data-testid="cash-pending">
                   <p className="text-sm font-extrabold">{CASH_STATUS_LABEL.pending}</p>
                   <p className="break-words text-xs font-semibold">{money(open.amount)} • {open.staffName} • {formatCashTime(open.createdAt)}</p>
                   <Button type="button" variant="outline" size="sm" disabled={locked || cancel.isPending} onClick={() => cancel.mutate(open)}>Jooji dalabka</Button>
                 </div>
               )}
-              {open && canConfirmReceipt(open.status) && (
+              {open && awaitsRefresh(open.status) && (
                 <div className="space-y-2 rounded-lg border-2 border-income bg-income-soft px-3 py-3" data-testid="cash-sent">
-                  <p className="text-sm font-bold text-income">{CASH_STATUS_LABEL.sent} — fur Cashier-ka, refresh garee, kadibna xaqiiji.</p>
-                  <label className="block space-y-1 text-xs font-semibold text-foreground"><span>Hadhaaga saxda ah ee Cashier-ka hadda (ikhtiyaari)</span>
-                    <Input inputMode="decimal" placeholder={`Tusaale ${money(cashier.mobcash + open.amount)}`} value={exact[open.id] ?? ""} disabled={locked || confirm.isPending} onChange={(e) => setExact((prev) => ({ ...prev, [open.id]: e.target.value }))} />
-                  </label>
-                  <Button type="button" className="h-auto min-h-14 w-full gap-2 whitespace-normal bg-income py-3 text-base font-extrabold text-income-foreground hover:bg-income/90" disabled={locked || confirm.isPending} onClick={() => confirm.mutate(open)}>
-                    {confirm.isPending ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" /> : <CheckCircle2 className="h-5 w-5 shrink-0" aria-hidden="true" />}Lacagtii Waa Soo Dhacday (+{money(open.amount)}) ✅
+                  <p className="text-sm font-extrabold text-income">{CASH_STATUS_LABEL.sent}</p>
+                  <p className="break-words text-xs font-semibold text-foreground">{money(open.amount)} • Marka Masteragent-ku Cashier-ka ku shubo, REFRESH ku samee managment.io, sawir ka qaad, kadibna halkan soo geli. AI-gu wuxuu akhrinayaa Mobcash ID-ga iyo Balance-ka cusub.</p>
+                  {open.hasSentReceipt && <CashProofButton requestId={open.id} which="sent" label="Eeg rasiidka Admin Guud" />}
+                  <Button type="button" className="h-auto min-h-14 w-full gap-2 whitespace-normal bg-income py-3 text-base font-extrabold text-income-foreground hover:bg-income/90" disabled={locked || confirm.isPending} onClick={() => { setUploadFor(open); fileRef.current?.click(); }}>
+                    {confirm.isPending ? <Loader2 className="h-5 w-5 shrink-0 animate-spin" aria-hidden="true" /> : <Camera className="h-5 w-5 shrink-0" aria-hidden="true" />}{confirm.isPending ? "AI-gu wuu akhrinayaa sawirka…" : "Soo Geli Sawirka Refresh-ka 📸"}
                   </Button>
                 </div>
               )}
@@ -269,17 +266,6 @@ export function CashierCard({ ctx, readOnly }: { ctx: UserContextDto; readOnly: 
             <Input inputMode="decimal" autoFocus placeholder="200" value={requesting.amount} disabled={request.isPending} onChange={(e) => setRequesting({ ...requesting, amount: e.target.value })} />
           </label>}
           <DialogFooter className="gap-2"><Button variant="outline" disabled={request.isPending} onClick={() => setRequesting(null)}>Jooji</Button><Button className="gap-2" disabled={request.isPending} onClick={() => { if (requesting) request.mutate(requesting); }}>{request.isPending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Send className="h-4 w-4" aria-hidden="true" />}U dir Admin Guud</Button></DialogFooter>
-        </DialogContent>
-      </Dialog>
-      <Dialog open={syncing !== null} onOpenChange={(next) => { if (!next && !sync.isPending) setSyncing(null); }}>
-        <DialogContent className="w-[calc(100%-2rem)] rounded-lg">
-          <DialogHeader><DialogTitle>Sax Hadhaaga • {syncing?.cashier.name}</DialogTitle><DialogDescription>Qor hadhaaga saxda ah ee hadda ka muuqda Cashier-ka iyo taleefannada. Admin Guud waa la ogeysiinayaa.</DialogDescription></DialogHeader>
-          {syncing && <fieldset disabled={sync.isPending} className="space-y-3">
-            <label className="block space-y-1 text-sm font-semibold"><span>Hadhaaga Mobcash ({mobcashTag(syncing.cashier.mobcashId)})</span><Input inputMode="decimal" value={syncing.mobcash} onChange={(e) => setSyncing({ ...syncing, mobcash: e.target.value })} /></label>
-            <label className="block space-y-1 text-sm font-semibold"><span>Hadhaaga ZAAD</span><Input inputMode="decimal" value={syncing.zaad} onChange={(e) => setSyncing({ ...syncing, zaad: e.target.value })} /></label>
-            <label className="block space-y-1 text-sm font-semibold"><span>Hadhaaga eDahab</span><Input inputMode="decimal" value={syncing.edahab} onChange={(e) => setSyncing({ ...syncing, edahab: e.target.value })} /></label>
-          </fieldset>}
-          <DialogFooter className="gap-2"><Button variant="outline" disabled={sync.isPending} onClick={() => setSyncing(null)}>Jooji</Button><Button className="gap-2" disabled={sync.isPending} onClick={() => { if (syncing) sync.mutate(syncing); }}><Save className="h-4 w-4" aria-hidden="true" />Kaydi Hadhaaga</Button></DialogFooter>
         </DialogContent>
       </Dialog>
     </section>

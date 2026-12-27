@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { amountInMessage, applyDeposit, canConfirmReceipt, duplicateReply, extractReference, isOpenRequest, mobcashAfterTopup, parseMoneyInput, referenceKey, requestAmountError, walletInMessage } from "@/lib/cash";
+import { amountInMessage, applyDeposit, awaitsRefresh, canSetupCashier, cashHealth, checkRefreshReading, duplicateReply, extractReference, isOpenRequest, sortByNeed, thresholdError, parseMoneyInput, referenceKey, requestAmountError, walletInMessage } from "@/lib/cash";
 
 describe("top-up requests", () => {
   it("accepts a $200 request and rejects zero, text and huge amounts", () => {
@@ -10,16 +10,45 @@ describe("top-up requests", () => {
     expect(requestAmountError("2000000")).not.toBeNull();
     expect(parseMoneyInput("1,250.50")).toBe(1250.5);
   });
-  it("lets the employee confirm only after Admin Guud marked the money as sent", () => {
-    expect(canConfirmReceipt("pending")).toBe(false);
-    expect(canConfirmReceipt("sent")).toBe(true);
-    expect(canConfirmReceipt("received")).toBe(false);
+  it("asks for the refresh screenshot only after Admin Guud marked the money as sent", () => {
+    expect(awaitsRefresh("pending")).toBe(false);
+    expect(awaitsRefresh("sent")).toBe(true);
+    expect(awaitsRefresh("received")).toBe(false);
     expect(isOpenRequest("pending")).toBe(true);
     expect(isOpenRequest("cancelled")).toBe(false);
   });
-  it("adds the confirmed amount to Mobcash, or takes the exact balance typed", () => {
-    expect(mobcashAfterTopup(35.5, 200, null)).toBe(235.5);
-    expect(mobcashAfterTopup(35.5, 200, 240)).toBe(240);
+  it("lets only Admin Guud open Deji Cashier-ka", () => {
+    expect(canSetupCashier(true)).toBe(true);
+    expect(canSetupCashier(false)).toBe(false);
+    expect(thresholdError("100")).toBeNull();
+    expect(thresholdError("-5")).not.toBeNull();
+  });
+});
+
+describe("managment.io refresh screenshot", () => {
+  it("takes the exact new balance when the screenshot shows this cashier's Mobcash ID", () => {
+    expect(checkRefreshReading("1234567", { found: true, mobcashId: "#1234567", balance: 412.456 })).toEqual({ ok: true, balance: 412.46 });
+  });
+  it("refuses another cashier's screenshot, an unreadable one and a cashier without a saved ID", () => {
+    expect(checkRefreshReading("1234567", { found: true, mobcashId: "7654321", balance: 400 }).ok).toBe(false);
+    expect(checkRefreshReading("1234567", { found: false, mobcashId: "", balance: 0 }).ok).toBe(false);
+    expect(checkRefreshReading("1234567", { found: true, mobcashId: "1234567", balance: -1 }).ok).toBe(false);
+    expect(checkRefreshReading("", { found: true, mobcashId: "1234567", balance: 400 }).ok).toBe(false);
+  });
+});
+
+describe("low-balance status", () => {
+  const at = (mobcash: number, mobcashId = "1") => ({ mobcash, threshold: 100, mobcashId });
+  it("is critical at or below the $100 threshold, low when nearing it, otherwise healthy", () => {
+    expect(cashHealth(at(100))).toBe("critical");
+    expect(cashHealth(at(40))).toBe("critical");
+    expect(cashHealth(at(120))).toBe("low");
+    expect(cashHealth(at(150))).toBe("low");
+    expect(cashHealth(at(150.01))).toBe("ok");
+    expect(cashHealth(at(0, ""))).toBe("unset");
+  });
+  it("pins critical cashiers at the top, then the ones getting low", () => {
+    expect(sortByNeed([at(900, "a"), at(120, "b"), at(10, "c"), at(130, "d")]).map((row) => row.mobcashId)).toEqual(["c", "b", "d", "a"]);
   });
 });
 

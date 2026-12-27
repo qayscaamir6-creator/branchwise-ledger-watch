@@ -359,6 +359,8 @@ export type Database = {
       cash_requests: {
         Row: {
           amount: number
+          balance_after: number | null
+          balance_before: number | null
           branch_id: string
           created_at: string
           id: string
@@ -366,9 +368,11 @@ export type Database = {
           received_at: string | null
           received_by: string | null
           received_staff_name: string
+          refresh_path: string | null
           requested_by: string
           sent_at: string | null
           sent_by: string | null
+          sent_receipt_path: string | null
           staff_name: string
           status: string
           synced_balance: number | null
@@ -376,6 +380,8 @@ export type Database = {
         ComputedFields: never
         Insert: {
           amount: number
+          balance_after?: number | null
+          balance_before?: number | null
           branch_id: string
           created_at?: string
           id?: string
@@ -383,15 +389,19 @@ export type Database = {
           received_at?: string | null
           received_by?: string | null
           received_staff_name?: string
+          refresh_path?: string | null
           requested_by: string
           sent_at?: string | null
           sent_by?: string | null
+          sent_receipt_path?: string | null
           staff_name?: string
           status?: string
           synced_balance?: number | null
         }
         Update: {
           amount?: number
+          balance_after?: number | null
+          balance_before?: number | null
           branch_id?: string
           created_at?: string
           id?: string
@@ -399,9 +409,11 @@ export type Database = {
           received_at?: string | null
           received_by?: string | null
           received_staff_name?: string
+          refresh_path?: string | null
           requested_by?: string
           sent_at?: string | null
           sent_by?: string | null
+          sent_receipt_path?: string | null
           staff_name?: string
           status?: string
           synced_balance?: number | null
@@ -428,6 +440,7 @@ export type Database = {
           branch_id: string
           edahab: number
           mobcash: number
+          threshold: number
           updated_at: string
           zaad: number
         }
@@ -436,6 +449,7 @@ export type Database = {
           branch_id: string
           edahab?: number
           mobcash?: number
+          threshold?: number
           updated_at?: string
           zaad?: number
         }
@@ -443,6 +457,7 @@ export type Database = {
           branch_id?: string
           edahab?: number
           mobcash?: number
+          threshold?: number
           updated_at?: string
           zaad?: number
         }
@@ -1575,6 +1590,19 @@ export type Database = {
         Returns: string
       }
       admin_label: { Args: { _user_id: string }; Returns: string }
+      apply_cash_refresh: {
+        Args: {
+          _actor: string
+          _balance: number
+          _path: string
+          _request_id: string
+          _user_id: string
+        }
+        Returns: {
+          new_balance: number
+          old_balance: number
+        }[]
+      }
       assign_staff_accounts: {
         Args: { _accounts: string[]; _shift: string; _staff_id: string }
         Returns: undefined
@@ -1625,6 +1653,15 @@ export type Database = {
       cash_can_write: { Args: { _branch_id: string }; Returns: boolean }
       cash_money: { Args: { _amount: number }; Returns: string }
       cash_reference_key: { Args: { _reference: string }; Returns: string }
+      cash_refresh_precheck: {
+        Args: { _request_id: string; _staff_id?: string }
+        Returns: {
+          actor: string
+          branch_id: string
+          branch_name: string
+          mobcash_id: string
+        }[]
+      }
       cashier_overview: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -1634,6 +1671,7 @@ export type Database = {
           mobcash: number
           mobcash_id: string
           name: string
+          threshold: number
           updated_at: string
           zaad: number
         }[]
@@ -1805,7 +1843,10 @@ export type Database = {
         Args: { _action: string; _actor: string; _details: string }
         Returns: undefined
       }
-      mark_cash_sent: { Args: { _request_id: string }; Returns: undefined }
+      mark_cash_sent: {
+        Args: { _receipt_path?: string; _request_id: string }
+        Returns: undefined
+      }
       mark_messages_read: { Args: { _message_ids: string[] }; Returns: number }
       mark_voice_played: { Args: { _message_id: string }; Returns: boolean }
       my_cashier_ids: { Args: Record<PropertyKey, never>; Returns: string[] }
@@ -1891,6 +1932,17 @@ export type Database = {
       set_branch_shift_times: {
         Args: { _branch_id: string; _day: string; _night: string }
         Returns: boolean
+      }
+      set_cashier_setup: {
+        Args: {
+          _branch_id: string
+          _edahab: number
+          _mobcash: number
+          _mobcash_id: string
+          _threshold: number
+          _zaad: number
+        }
+        Returns: undefined
       }
       set_company_records_pin: {
         Args: { _current_pin?: string; _new_pin: string }
