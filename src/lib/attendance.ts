@@ -231,3 +231,26 @@ export function fromZoneInput(value: string): string | null {
 export function recordPenalty(row: Pick<AttendanceRow, "is_late" | "excused" | "penalty_amount">): number {
   return row.is_late && !row.excused ? Number(row.penalty_amount) : 0;
 }
+
+/** Work date of the shift running now: a shift that crosses midnight keeps the date it started on. */
+export function activeShiftWorkDate(settings: AttendanceSettings, now: Date = new Date()): string {
+  const { start, end } = shiftWindow(settings, activeShiftKey(settings, now));
+  const at = minutesOf(formatClock(now.toISOString()));
+  const today = todayInZone(now);
+  return minutesOf(end) <= minutesOf(start) && at < minutesOf(end) ? previousDay(today) : today;
+}
+
+/**
+ * Shift-start lock on the shop phone: everyone whose shift is running now must clock in first (the owner chose the whole team).
+ * It reads the same shift times as the clock-in itself, so a person the lock waits for can always clock in.
+ */
+export function shiftTeamLock(
+  key: ShiftKey,
+  workDate: string,
+  staff: ReadonlyArray<Pick<StaffRow, "id" | "shift" | "active" | "preferred_shift">>,
+  records: ReadonlyArray<Pick<AttendanceRow, "staff_id" | "shift" | "shift_key" | "work_date">>,
+): { locked: boolean; waitingIds: string[] } {
+  const present = new Set(records.filter((row) => row.work_date === workDate && toShiftKey(row.shift_key ?? row.shift) === key).map((row) => row.staff_id));
+  const waitingIds = staff.filter((member) => member.active && toShiftKey(member.preferred_shift ?? member.shift) === key && !present.has(member.id)).map((member) => member.id);
+  return { locked: waitingIds.length > 0, waitingIds };
+}

@@ -52,14 +52,14 @@ const changePassword = adminUpdateUserPassword as unknown as (input: { data: { t
 const createCoAdmin = adminCreateCoAdmin as unknown as (input: { data: { username: string; fullName: string; password: string }; context: typeof context }) => Promise<{ username: string }>;
 /** A Second Admin: has the admin role but not main_admin. */
 const asSecondAdmin = () =>
-  mocks.rpc.mockImplementation((_fn: string, args: { _role: string }) => Promise.resolve({ data: args._role === "admin", error: null }));
+  mocks.rpc.mockImplementation((fn: string, args: { _role: string }) => Promise.resolve({ data: fn === "feature_level" ? "full" : args._role === "admin", error: null }));
 
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.adminRpc.mockResolvedValue({ error: null });
   mocks.adminUpsert.mockResolvedValue({ error: null });
   mocks.createUser.mockResolvedValue({ data: { user: { id: "00000000-0000-4000-8000-000000000009" } }, error: null });
-  mocks.rpc.mockResolvedValue({ data: true, error: null });
+  mocks.rpc.mockImplementation((fn: string) => Promise.resolve({ data: fn === "feature_level" ? "full" : true, error: null }));
   mocks.roleRead.mockResolvedValue({ data: [{ role: "branch" }], error: null });
   mocks.deleteUser.mockResolvedValue({ error: null });
   mocks.updateUser.mockResolvedValue({ error: null });
@@ -69,6 +69,11 @@ describe("Privileged Admin account actions", () => {
   it("rejects password changes by a non-admin", async () => {
     mocks.rpc.mockResolvedValue({ data: false });
     await expect(changePassword({ context, data: { targetUserId: employeeId, newPassword: "new-password" } })).rejects.toThrow();
+    expect(mocks.updateUser).not.toHaveBeenCalled();
+  });
+  it("rejects password changes when Akoonnada is view-only for this admin", async () => {
+    mocks.rpc.mockImplementation((fn: string) => Promise.resolve({ data: fn === "feature_level" ? "view" : true, error: null }));
+    await expect(changePassword({ context, data: { targetUserId: employeeId, newPassword: "new-password" } })).rejects.toThrow("Akoonnada");
     expect(mocks.updateUser).not.toHaveBeenCalled();
   });
   it("changes a password only after validating the admin role", async () => {
@@ -104,7 +109,7 @@ describe("Privileged Admin account actions", () => {
     asSecondAdmin();
     await expect(deleteAccount({ context, data: { targetUserId: employeeId } })).rejects.toThrow();
     expect(mocks.deleteUser).not.toHaveBeenCalled();
-    mocks.rpc.mockResolvedValue({ data: true, error: null });
+    mocks.rpc.mockImplementation((fn: string) => Promise.resolve({ data: fn === "feature_level" ? "full" : true, error: null }));
     await deleteAccount({ context, data: { targetUserId: employeeId } });
     expect(mocks.deleteUser).toHaveBeenCalledWith(employeeId);
   });
@@ -117,7 +122,7 @@ describe("Privileged Admin account actions", () => {
     asSecondAdmin();
     await expect(createCoAdmin({ context, data: { username: "admin2", fullName: "Axmed", password: "secret1" } })).rejects.toThrow();
     expect(mocks.createUser).not.toHaveBeenCalled();
-    mocks.rpc.mockResolvedValue({ data: true, error: null });
+    mocks.rpc.mockImplementation((fn: string) => Promise.resolve({ data: fn === "feature_level" ? "full" : true, error: null }));
     const created = await createCoAdmin({ context, data: { username: "Admin2", fullName: "Axmed", password: "secret1" } });
     expect(created.username).toBe("admin2");
     expect(mocks.createUser).toHaveBeenCalledWith(expect.objectContaining({ email: "admin2@suldaan.local", email_confirm: true }));

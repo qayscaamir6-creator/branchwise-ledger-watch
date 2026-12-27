@@ -91,12 +91,13 @@
 
 ## Rules visibility, ordering and private staff lock
 - [x] Show employee rules prominently below app updates; verify read-only opening on phone and desktop with sample role data.
-- [ ] Order rules first-created first and give each rule its own distinct color.
-- [ ] Restrict staff files to Admin Guud with a private password/PIN lock, setup and change controls.
-- [ ] Verify rule order/colors and staff lock permissions and behaviour.
+- [x] Order rules first-created first and give each rule its own distinct color.
+- [x] Restrict staff files to Admin Guud with a private password/PIN lock, setup and change controls (the owner has since set a secret).
+- [ ] Verify the staff lock's wrong-secret message and that Maamulaha Shaqada cannot open the files — needs the owner's secret or a Manager sign-in.
 
 ## Smart attendance, HR verification and dynamic permissions
-- [ ] A: Three shifts, editable grace/penalty, one-step multi-platform clock-in, active timer, correction/waive and payroll deductions.
-- [ ] B: Four-section HR editor, private employee document submissions, locked review/approval/return and print/PDF.
-- [ ] C: Central feature registry, Main Admin permission matrix, role/account overrides and enforced live access.
-- [ ] Confirm identity for individual employee permissions — account override in use while answer is pending.
+- [x] A: Three shifts, editable grace/penalty, one-step multi-account clock-in, active timer, correction/waive, live on-shift list and monthly penalty deductions. Admin screens checked as Admin Guud; employee clock-in card checked with a temporary shop sign-in (no real clock-in made).
+- [x] B: Four-section HR editor, employee document submission with pending lock, approve/return with note, full view and print/PDF. Employee banner and form checked; the Admin file screens sit behind the owner's secret and were not opened.
+- [x] C: Database-backed section registry, Admin Guud permission matrix, per-account overrides, custom business sections (add/edit/hide/remove), live updates; Akoonnada level enforced on the server.
+- [x] Individual permissions follow the shop account (owner answered "Akoonka meheradda").
+- [ ] Owner to confirm on real phones: a real clock-in/clock-out, a real document submission and its approval, and the print/PDF export.

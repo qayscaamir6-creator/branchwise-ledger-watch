@@ -21,6 +21,11 @@ import { SlshWithdrawalTab } from "./SlshWithdrawalTab";
 import { ThemeToggle } from "./ThemeToggle";
 import { ShiftEnforcement } from "./ShiftEnforcement";
 import { CompanyRulesTab } from "./CompanyRulesTab";
+import { useFeatures } from "@/hooks/useFeatures";
+import { BusinessModules } from "./BusinessModules";
+import { MyFileCard } from "./MyFileCard";
+
+const TAB_COLUMNS: Record<number, string> = { 1: "grid-cols-1", 2: "grid-cols-2", 3: "grid-cols-3" };
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "./ui/dialog";
 
 interface BranchViewProps {
@@ -39,8 +44,13 @@ function AssignedBranchView({ ctx, branch, onSignOut }: BranchViewProps & { bran
   const { tab, setTab, openThread, tabsRef } = useMessagesDeepLink("ledger");
   /** A missed report deadline leaves only the daily sheet usable until that report is sent. */
   const [reportLockDate, setReportLockDate] = useState<string | null>(null);
-  const reportLocked = reportLockDate !== null;
-  const activeTab = reportLocked ? "ledger" : tab;
+  const features = useFeatures(ctx);
+  const lv = features.level;
+  const show = { ledger: lv("ledger") !== "off", attendance: lv("attendance") !== "off", messages: lv("messages") !== "off" };
+  const openTabs = (["ledger", "attendance", "messages"] as const).filter((key) => show[key]);
+  // The report deadline lock only applies while this account may use both attendance and the daily sheet.
+  const reportLocked = reportLockDate !== null && show.ledger && show.attendance;
+  const activeTab = reportLocked ? "ledger" : (openTabs as ReadonlyArray<string>).includes(tab) ? tab : (openTabs[0] ?? "");
 
   const { data: entries = [], isLoading } = useQuery({
     queryKey: ["branch-entries", branch.id],
@@ -90,7 +100,7 @@ function AssignedBranchView({ ctx, branch, onSignOut }: BranchViewProps & { bran
         <div className="mx-auto flex max-w-5xl justify-end px-4 pb-2">
           <AppUpdateButton />
         </div>
-        <div className="mx-auto max-w-5xl px-4 pb-3">
+        {lv("rules") !== "off" && <div className="mx-auto max-w-5xl px-4 pb-3">
           <Dialog>
             <DialogTrigger asChild>
               <Button data-theme="rules" className="dashboard-action h-auto w-full justify-start gap-3 px-4 py-3">
@@ -109,12 +119,16 @@ function AssignedBranchView({ ctx, branch, onSignOut }: BranchViewProps & { bran
               <CompanyRulesTab ctx={ctx} />
             </DialogContent>
           </Dialog>
-        </div>
+        </div>}
       </header>
 
       <main className="mx-auto max-w-5xl space-y-6 px-4 pt-5">
         <PushBanner />
-        <ShiftEnforcement branch={branch} currencyCode={ctx.currencyCode} onReportLock={setReportLockDate} onOpenReport={() => setTab("ledger")} onSignOut={onSignOut} />
+        {!features.ready && !features.failed && <p className="text-sm text-muted-foreground">Qaybaha waa la soo dejinayaa…</p>}
+        {features.failed && <p role="alert" className="rounded-xl border border-destructive px-3 py-3 text-sm font-semibold text-destructive">Awoodaha akoonkan lama soo dejin karin. Fadlan dib u fur app-ka.</p>}
+        {lv("my-file") !== "off" && <MyFileCard userId={ctx.userId} readOnly={lv("my-file") !== "full"} />}
+        <BusinessModules features={features} />
+        {show.attendance && <ShiftEnforcement branch={branch} currencyCode={ctx.currencyCode} lockEnabled={lv("attendance") === "full"} onReportLock={setReportLockDate} onOpenReport={() => setTab("ledger")} onSignOut={onSignOut} />}
 
 
         {status === "below" && (
@@ -133,25 +147,27 @@ function AssignedBranchView({ ctx, branch, onSignOut }: BranchViewProps & { bran
         )}
 
 
-        <ReconciliationSheet ctx={ctx} focusDate={reportLockDate} />
+        {show.ledger && lv("ledger") === "view" && <p className="rounded-xl border border-border bg-muted px-3 py-2 text-sm font-semibold text-muted-foreground">Aragti Keliya — xisaabta waad arki kartaa, waxna ma diri kartid.</p>}
+        {show.ledger && <ReconciliationSheet ctx={ctx} focusDate={reportLocked ? reportLockDate : null} />}
 
         <div ref={tabsRef} className="scroll-mt-28">
         <Tabs value={activeTab} onValueChange={(next) => { if (!reportLocked || next === "ledger") setTab(next); }} className="space-y-5">
-          <TabsList aria-label="Qaybaha meheradda" className="employee-tabs grid h-auto w-full grid-cols-3 gap-1.5 bg-transparent p-0">
-            <TabsTrigger value="ledger" data-theme="accounting" className="dashboard-tab"><Calculator aria-hidden="true" />Xisaabta</TabsTrigger>
-            <TabsTrigger value="attendance" disabled={reportLocked} data-theme="attendance" className="dashboard-tab"><Clock aria-hidden="true" />Xaadiriska</TabsTrigger>
-            <TabsTrigger value="messages" disabled={reportLocked} data-theme="messages" className="dashboard-tab">
+          <TabsList aria-label="Qaybaha meheradda" className={`employee-tabs grid h-auto w-full gap-1.5 bg-transparent p-0 ${TAB_COLUMNS[openTabs.length] ?? "grid-cols-3"}`}>
+            {show.ledger && <TabsTrigger value="ledger" data-theme="accounting" className="dashboard-tab"><Calculator aria-hidden="true" />Xisaabta</TabsTrigger>}
+            {show.attendance && <TabsTrigger value="attendance" disabled={reportLocked} data-theme="attendance" className="dashboard-tab"><Clock aria-hidden="true" />Xaadiriska</TabsTrigger>}
+            {show.messages && <TabsTrigger value="messages" disabled={reportLocked} data-theme="messages" className="dashboard-tab">
               <MessageSquare aria-hidden="true" />
               Fariimaha
               <UnreadBadge count={messaging.unreadTotal} />
-            </TabsTrigger>
+            </TabsTrigger>}
           </TabsList>
 
           <TabsContent value="attendance">
-            <AttendanceCard branchId={branch.id} dayDeadline={branch.shift_start_time} nightDeadline={branch.night_shift_start_time} />
+            <AttendanceCard branchId={branch.id} userId={ctx.userId} currencyCode={ctx.currencyCode} readOnly={lv("attendance") !== "full"} />
           </TabsContent>
 
-          <TabsContent value="messages">
+          <TabsContent value="messages" className="space-y-4">
+            {lv("messages") === "view" && <p className="rounded-xl border border-border bg-muted px-3 py-2 text-sm font-semibold text-muted-foreground">Aragti Keliya — fariimaha waad akhrin kartaa, waxna ma diri kartid.</p>}
             <MessagesPanel messaging={messaging} openThread={openThread} />
           </TabsContent>
 
@@ -165,7 +181,7 @@ function AssignedBranchView({ ctx, branch, onSignOut }: BranchViewProps & { bran
           </TabsContent>
         </Tabs>
         </div>
-        {!reportLocked && <SlshWithdrawalTab ctx={ctx} />}
+        {!reportLocked && lv("slsh") !== "off" && <SlshWithdrawalTab ctx={ctx} />}
       </main>
     </div>
   );

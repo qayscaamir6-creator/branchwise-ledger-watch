@@ -91,6 +91,12 @@ async function logAdminAction(actorUserId: string, action: string, details: stri
   }
 }
 
+/** Maamulka Awoodaha: the Akoonnada switch is checked as the caller, so a restricted Maamulaha Shaqada cannot manage accounts by calling the server directly. Admin Guud always passes. */
+async function requireAccountsLevel(context: AuthedContext, write: boolean): Promise<void> {
+  const { data, error } = await context.supabase.rpc("feature_level", { _key: "accounts" });
+  if (error || !(data === "full" || (!write && data === "view"))) throw new Error("Ma lihid awoodda qaybta Akoonnada.");
+}
+
 export const getMyContext = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<UserContextDto> => {
@@ -297,6 +303,7 @@ export const adminRenameBranch = createServerFn({ method: "POST" })
       _role: "admin",
     });
     if (!isAdmin) throw new Error("Kaliya Admin ayaa magaca meheradda beddeli kara.");
+    await requireAccountsLevel(context, true);
 
     // The name doubles as the branch's login username, so it must stay unique and never be "admin".
     const { data: others } = await context.supabase.from("branches").select("name").neq("id", data.branchId);
@@ -336,6 +343,7 @@ export const adminCreateBranchAccount = createServerFn({ method: "POST" })
       _role: "admin",
     });
     if (!isAdmin) throw new Error("Kaliya Admin ayaa samayn kara akoon meherad.");
+    await requireAccountsLevel(context, true);
 
     // The branch's own name is its login username; no email is asked for.
     const { data: allBranches } = await context.supabase.from("branches").select("id, name");
@@ -391,6 +399,7 @@ export const adminListUsers = createServerFn({ method: "GET" })
       _role: "admin",
     });
     if (!isAdmin) throw new Error("Ogolaansho la'aan.");
+    await requireAccountsLevel(context, false);
 
     const [{ data: profiles }, { data: roles }] = await Promise.all([
       context.supabase.from("profiles").select("user_id, email, full_name, branch_id, created_at").order("created_at", { ascending: false }),
@@ -426,6 +435,7 @@ export const adminAssignBranch = createServerFn({ method: "POST" })
       _role: "admin",
     });
     if (!isAdmin) throw new Error("Kaliya Admin ayaa meherad u xiri kara akoon.");
+    await requireAccountsLevel(context, true);
 
     const targetRoles = await readTargetRoles(context, data.targetUserId);
     if (adminLabelForRoles(targetRoles) !== null) {
@@ -467,6 +477,7 @@ export const adminUpdateUserPassword = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const actor = await readAdminActor(context);
     if (!actor.isAdmin) throw new Error("Kaliya Admin ayaa beddeli kara erayga sirta ah.");
+    await requireAccountsLevel(context, true);
 
     const targetRoles = await readTargetRoles(context, data.targetUserId);
     const check = canEditAccount({
@@ -502,6 +513,7 @@ export const adminDeleteEmployeeAccount = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const actor = await readAdminActor(context);
     if (!actor.isAdmin) throw new Error("Kaliya Admin ayaa tirtiri kara akoonka shaqaalaha.");
+    await requireAccountsLevel(context, true);
 
     const targetRoles = await readTargetRoles(context, data.targetUserId);
     const check = canDeleteAccount({

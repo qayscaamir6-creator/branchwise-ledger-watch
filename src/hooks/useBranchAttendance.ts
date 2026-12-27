@@ -9,7 +9,7 @@ export function useBranchStaff(branchId: string) {
     queryFn: async (): Promise<StaffRow[]> => {
       const { data, error } = await supabase
         .from("staff_members")
-        .select("id, branch_id, full_name, shift, active")
+        .select("id, branch_id, full_name, shift, active, preferred_shift")
         .eq("branch_id", branchId)
         .eq("active", true)
         .order("full_name");

@@ -4,10 +4,9 @@ import { AlarmClock, Lock, LogOut, UserCheck } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import type { BranchDto } from "@/lib/accounting.functions";
-import { LATE_PENALTY_USD, formatClock } from "@/lib/attendance";
+import { DEFAULT_ATTENDANCE_SETTINGS, activeShiftKey, activeShiftWorkDate, formatClock, shiftKeyLabel, shiftTeamLock, shiftWindow } from "@/lib/attendance";
 import { formatEntryDate, formatMoney } from "@/lib/format";
 import {
-  attendanceLock,
   currentShiftWindow,
   formatCountdown,
   formatDeadlineClock,
@@ -15,7 +14,7 @@ import {
   reportDeadline,
   teamLabel,
 } from "@/lib/shift-enforcement";
-import { useBranchAttendance, useBranchStaff } from "@/hooks/useBranchAttendance";
+import { useAttendanceSettings, useBranchAttendance, useBranchStaff } from "@/hooks/useBranchAttendance";
 import { Button } from "@/components/ui/button";
 import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogTitle } from "@/components/ui/alert-dialog";
 
@@ -25,6 +24,8 @@ const selectClass =
 interface ShiftEnforcementProps {
   branch: BranchDto;
   currencyCode: string;
+  /** False for a view-only account: it cannot clock anyone in, so the check-in lock must not shut it out. */
+  lockEnabled: boolean;
   /** The date whose report must be sent before anything else, or null when nothing is locked. */
   onReportLock: (reportDate: string | null) => void;
   onOpenReport: () => void;
@@ -32,7 +33,7 @@ interface ShiftEnforcementProps {
 }
 
 /** Shift-start check-in lock, the last-hour report countdown and the missed-deadline notice for a branch phone. */
-export function ShiftEnforcement({ branch, currencyCode, onReportLock, onOpenReport, onSignOut }: ShiftEnforcementProps) {
+export function ShiftEnforcement({ branch, currencyCode, lockEnabled, onReportLock, onOpenReport, onSignOut }: ShiftEnforcementProps) {
   const queryClient = useQueryClient();
   const [now, setNow] = useState<number | null>(null);
   const [staffId, setStaffId] = useState("");
@@ -66,7 +67,10 @@ export function ShiftEnforcement({ branch, currencyCode, onReportLock, onOpenRep
   });
 
   // Nothing locks while data is loading or unreadable: a network fault must not shut staff out.
-  const lock = window_ && staff.data && attendance.data ? attendanceLock(window_, staff.data, attendance.data) : null;
+  // The lock follows Dejinta Xaadiriska, the same shift times the clock-in accepts; the report deadline keeps the branch times.
+  const settings = useAttendanceSettings().data ?? DEFAULT_ATTENDANCE_SETTINGS;
+  const activeKey = now === null ? null : activeShiftKey(settings, new Date(now));
+  const lock = lockEnabled && now !== null && activeKey && staff.data && attendance.data ? shiftTeamLock(activeKey, activeShiftWorkDate(settings, new Date(now)), staff.data, attendance.data) : null;
   const deadline = now !== null && reports.data ? reportDeadline(now, branch.shift_start_time, branch.night_shift_start_time, new Set(reports.data)) : null;
   const lockedReportDate = deadline?.state === "locked" ? deadline.reportDate : null;
 
@@ -76,12 +80,12 @@ export function ShiftEnforcement({ branch, currencyCode, onReportLock, onOpenRep
 
   const waiting = lock && staff.data ? staff.data.filter((member) => lock.waitingIds.includes(member.id)) : [];
   const chosen = waiting.some((member) => member.id === staffId) ? staffId : waiting.length === 1 ? (waiting[0]?.id ?? "") : "";
-  const penalty = formatMoney(LATE_PENALTY_USD, currencyCode);
+  const penalty = formatMoney(settings.late_penalty, currencyCode);
 
   const checkIn = async () => {
-    if (!window_ || !chosen) return;
+    if (!activeKey || !chosen) return;
     setBusy(true);
-    const { data, error } = await supabase.rpc("staff_check_in", { _staff_id: chosen, _shift: window_.shift });
+    const { data, error } = await supabase.rpc("clock_in_accounts", { _staff_id: chosen, _shift: activeKey, _accounts: [branch.id] });
     setBusy(false);
     if (error) {
       toast.error(error.message);
@@ -97,7 +101,7 @@ export function ShiftEnforcement({ branch, currencyCode, onReportLock, onOpenRep
     setStaffId("");
   };
 
-  const startTime = window_ ? formatShiftTime(window_.shift === "night" ? branch.night_shift_start_time : branch.shift_start_time, window_.shift) : "";
+  const startTime = activeKey ? shiftWindow(settings, activeKey).start : "";
 
   return (
     <>
@@ -139,7 +143,7 @@ export function ShiftEnforcement({ branch, currencyCode, onReportLock, onOpenRep
           <div className="rounded-3xl bg-section-attendance/15 p-5 text-section-attendance"><AlarmClock className="h-12 w-12" aria-hidden="true" /></div>
           <AlertDialogTitle className="max-w-md text-2xl font-extrabold text-foreground">Waqtigii shaqadu wuu bilaabmay!</AlertDialogTitle>
           <AlertDialogDescription className="max-w-md text-base leading-relaxed">
-            {window_ ? teamLabel(window_.shift, window_.shift === "night" ? branch.night_shift_start_time : branch.shift_start_time) : ""} • {branch.name}. Shaashaddu way xidhan tahay ilaa kooxda oo dhami iska xaadiriso. Xaadiris kasta oo ka dambeeya {startTime} waa Daahay ⏰, waxaana si toos ah looga jarayaa {penalty}.
+            {activeKey ? `${shiftKeyLabel(activeKey)} (${startTime})` : ""} • {branch.name}. Shaashaddu way xidhan tahay ilaa kooxda oo dhami iska xaadiriso. Xaadiris kasta oo ka dambeeya {startTime} waa Daahay ⏰, waxaana si toos ah looga jarayaa {penalty}.
           </AlertDialogDescription>
           <div className="w-full max-w-sm space-y-3 text-left">
             <label className="block space-y-1.5 text-sm font-semibold text-foreground">

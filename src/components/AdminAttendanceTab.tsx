@@ -438,8 +438,8 @@ export function AdminAttendanceTab({ ctx, readOnly = false }: { ctx: UserContext
 
       <section className="space-y-3">
         <div>
-          <h2 className="text-base font-semibold text-foreground">Saacadaha Qufulka Shaashadda (meherad kasta)</h2>
-          <p className="text-xs text-muted-foreground">Saacadahani waxay go'aamiyaan goorta shaashadda meheraddu is xidho ilaa kooxdu ka xaadirto. Daahitaanka iyo ganaaxa waxaa xukuma Dejinta Xaadiriska ee kore.</p>
+          <h2 className="text-base font-semibold text-foreground">Saacadaha Warbixinta Maalinlaha (meherad kasta)</h2>
+          <p className="text-xs text-muted-foreground">Saacadahani waxay go'aamiyaan xilliga warbixinta maalinlaha ah la sugayo iyo galinka lagu calaamadeeyo xisaabta. Xaadiriska, qufulka shaashadda, daahitaanka iyo ganaaxa waxaa xukuma Dejinta Xaadiriska ee kore.</p>
         </div>
         <fieldset disabled={readOnly} className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
           {ctx.branches.map((b) => {
