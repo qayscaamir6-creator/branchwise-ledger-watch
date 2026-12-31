@@ -122,3 +122,7 @@
 - [x] Extract all non-Masteragent cashier IDs and balances; match only accessible saved branches.
 - [x] Review before saving, protected confirmation, and increase/decrease history for parented and standalone cashiers.
 - [x] Test matching and confirmation without altering real balances (real AI sample and browser unmatched review; matched confirmation and cancellation tested with mocks).
+
+## Current requests
+- [ ] Finish and verify the protected sms-balance-sync endpoint, Dejinta copy links, and SLSH wallet display.
+- [ ] Remove Galinka Subaxda from attendance settings, employee check-in and schedule calculations; preserve attendance history.

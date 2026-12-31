@@ -286,6 +286,33 @@ export type Database = {
         }
         Relationships: []
       }
+      branch_sms_links: {
+        Row: {
+          branch_id: string
+          created_at: string
+          token: string
+        }
+        ComputedFields: never
+        Insert: {
+          branch_id: string
+          created_at?: string
+          token?: string
+        }
+        Update: {
+          branch_id?: string
+          created_at?: string
+          token?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "branch_sms_links_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: true
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       branch_webhooks: {
         Row: {
           branch_id: string
@@ -519,27 +546,45 @@ export type Database = {
         Row: {
           branch_id: string
           edahab: number
+          edahab_slsh: number | null
+          edahab_slsh_sms_at: string | null
+          edahab_sms_at: string | null
           mobcash: number
           threshold: number
           updated_at: string
           zaad: number
+          zaad_slsh: number | null
+          zaad_slsh_sms_at: string | null
+          zaad_sms_at: string | null
         }
         ComputedFields: never
         Insert: {
           branch_id: string
           edahab?: number
+          edahab_slsh?: number | null
+          edahab_slsh_sms_at?: string | null
+          edahab_sms_at?: string | null
           mobcash?: number
           threshold?: number
           updated_at?: string
           zaad?: number
+          zaad_slsh?: number | null
+          zaad_slsh_sms_at?: string | null
+          zaad_sms_at?: string | null
         }
         Update: {
           branch_id?: string
           edahab?: number
+          edahab_slsh?: number | null
+          edahab_slsh_sms_at?: string | null
+          edahab_sms_at?: string | null
           mobcash?: number
           threshold?: number
           updated_at?: string
           zaad?: number
+          zaad_slsh?: number | null
+          zaad_slsh_sms_at?: string | null
+          zaad_sms_at?: string | null
         }
         Relationships: [
           {
@@ -1287,6 +1332,45 @@ export type Database = {
         }
         Relationships: []
       }
+      sms_balance_events: {
+        Row: {
+          balance: number
+          branch_id: string
+          currency: string
+          event_at: string
+          event_key: string
+          received_at: string
+          wallet: string
+        }
+        ComputedFields: never
+        Insert: {
+          balance: number
+          branch_id: string
+          currency: string
+          event_at: string
+          event_key: string
+          received_at?: string
+          wallet: string
+        }
+        Update: {
+          balance?: number
+          branch_id?: string
+          currency?: string
+          event_at?: string
+          event_key?: string
+          received_at?: string
+          wallet?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sms_balance_events_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       staff_account_assignments: {
         Row: {
           branch_id: string
@@ -1684,6 +1768,18 @@ export type Database = {
           old_balance: number
         }[]
       }
+      apply_sms_balance_sync: {
+        Args: {
+          _balance: number
+          _currency: string
+          _event_at?: string
+          _event_key: string
+          _shop: string
+          _token: string
+          _wallet: string
+        }
+        Returns: string
+      }
       assign_staff_accounts: {
         Args: { _accounts: string[]; _shift: string; _staff_id: string }
         Returns: undefined
@@ -1884,6 +1980,7 @@ export type Database = {
         Returns: string
       }
       delete_branch: { Args: { _branch_id: string }; Returns: undefined }
+      ensure_branch_sms_link: { Args: { _branch_id: string }; Returns: string }
       feature_access: {
         Args: { _key: string; _write?: boolean }
         Returns: boolean

@@ -10,6 +10,7 @@ import { useCash, type Cashier, type CashRequest } from "@/hooks/useCash";
 import { CASH_HEALTH_LABEL, CASH_STATUS_LABEL, canSetupCashier, cashHealth, formatCashTime, isOpenRequest, mobcashTag, parseMoneyInput, sortByNeed, thresholdError, type CashHealth } from "@/lib/cash";
 import { imageToDataUrl } from "@/lib/image-upload";
 import { formatMoney } from "@/lib/format";
+import { formatSlsh } from "@/lib/slsh";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "./ui/dialog";
@@ -116,6 +117,8 @@ export function CashMonitor({ ctx }: { ctx: UserContextDto }) {
               <p className={`break-words text-[11px] font-extrabold leading-tight ${HEALTH_TEXT[health]}`} data-testid="cash-health">{CASH_HEALTH_LABEL[health]}</p>
               <p className={`break-words text-lg font-extrabold tabular-nums leading-tight ${health === "critical" || cashier.mobcash < 0 ? "text-expense" : "text-income"}`}>{money(cashier.mobcash)}</p>
               <p className="break-words text-[11px] font-semibold tabular-nums text-muted-foreground">Xadka {money(cashier.threshold)}<br />ZAAD {money(cashier.zaad)}<br />eDahab {money(cashier.edahab)}</p>
+              {cashier.zaadSlsh != null && <p className="break-words text-[11px] font-bold tabular-nums text-foreground">ZAAD {formatSlsh(cashier.zaadSlsh)}</p>}
+              {cashier.edahabSlsh != null && <p className="break-words text-[11px] font-bold tabular-nums text-foreground">eDahab {formatSlsh(cashier.edahabSlsh)}</p>}
               {request ? (
                 <div className="space-y-1.5 rounded-lg border border-gold bg-card px-2 py-1.5 text-foreground">
                   <p className="break-words text-[11px] font-extrabold leading-tight">{CASH_STATUS_LABEL[request.status]}</p>

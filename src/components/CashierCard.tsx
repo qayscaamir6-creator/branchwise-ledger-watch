@@ -12,6 +12,7 @@ import {
 } from "@/lib/cash";
 import { CashRefreshReview, CashRefreshHistory } from "./CashRefreshReview";
 import { formatMoney } from "@/lib/format";
+import { formatSlsh } from "@/lib/slsh";
 import { CashProofButton } from "./CashProofButton";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
@@ -22,9 +23,9 @@ const selectClass = "h-11 w-full rounded-md border border-input bg-background px
 
 export function BalanceTiles({ cashier, currencyCode }: { cashier: Cashier; currencyCode: string }) {
   const tiles = [
-    { label: `Hadhaaga Mobcash (${mobcashTag(cashier.mobcashId)})`, value: cashier.mobcash, strong: true },
-    { label: "Hadhaaga ZAAD", value: cashier.zaad, strong: false },
-    { label: "Hadhaaga eDahab", value: cashier.edahab, strong: false },
+    { label: `Hadhaaga Mobcash (${mobcashTag(cashier.mobcashId)})`, value: cashier.mobcash, strong: true, slsh: null },
+    { label: "Hadhaaga ZAAD", value: cashier.zaad, strong: false, slsh: cashier.zaadSlsh ?? null },
+    { label: "Hadhaaga eDahab", value: cashier.edahab, strong: false, slsh: cashier.edahabSlsh ?? null },
   ];
   return (
     <dl className="grid grid-cols-3 gap-1.5">
@@ -32,6 +33,7 @@ export function BalanceTiles({ cashier, currencyCode }: { cashier: Cashier; curr
         <div key={tile.label} className={`min-w-0 rounded-lg border px-2 py-2 ${tile.strong ? "border-income bg-income-soft" : "border-border bg-background"}`}>
           <dt className="break-words text-[10px] font-semibold leading-tight text-muted-foreground">{tile.label}</dt>
           <dd className={`mt-1 break-words text-sm font-extrabold tabular-nums ${tile.value < 0 ? "text-expense" : "text-foreground"}`}>{formatMoney(tile.value, currencyCode)}</dd>
+          {tile.slsh !== null && <dd className="mt-1 break-words text-xs font-extrabold tabular-nums text-foreground">{formatSlsh(tile.slsh)}</dd>}
         </div>
       ))}
     </dl>
