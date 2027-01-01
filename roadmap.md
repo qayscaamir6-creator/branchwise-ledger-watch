@@ -124,5 +124,5 @@
 - [x] Test matching and confirmation without altering real balances (real AI sample and browser unmatched review; matched confirmation and cancellation tested with mocks).
 
 ## Current requests
-- [ ] Finish and verify the protected sms-balance-sync endpoint, Dejinta copy links, and SLSH wallet display.
-- [ ] Remove Galinka Subaxda from attendance settings, employee check-in and schedule calculations; preserve attendance history.
+- [ ] Finish and verify the protected sms-balance-sync endpoint (secret, meherad, sender, message), the Dejinta card 'SMS Balance Sync (Toos u Aqriska ZAAD & eDahab)' with 'Koobi garee URL-ka', SLSH wallet display and the last-synced time on each Xisaabaadka card; leave MacroDroid Auto-USSD Webhooks unchanged.
+- [ ] Remove Galinka Subaxda from attendance settings, employee check-in and schedule calculations; preserve attendance history; move existing morning employees to Galinka Galabta (owner's answer).
