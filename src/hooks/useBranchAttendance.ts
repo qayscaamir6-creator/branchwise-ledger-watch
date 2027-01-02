@@ -87,7 +87,7 @@ export function useAttendanceSettings() {
   return useQuery({
     queryKey: ["attendance-settings"],
     queryFn: async (): Promise<AttendanceSettings> => {
-      const { data, error } = await supabase.from("attendance_settings").select("grace_minutes, late_penalty, day_start, afternoon_start, night_start").maybeSingle();
+      const { data, error } = await supabase.from("attendance_settings").select("grace_minutes, late_penalty, afternoon_start, night_start").maybeSingle();
       if (error) throw error;
       return data ? { ...data, late_penalty: Number(data.late_penalty) } : DEFAULT_ATTENDANCE_SETTINGS;
     },

@@ -125,4 +125,4 @@
 
 ## Current requests
 - [ ] Finish and verify the protected sms-balance-sync endpoint (secret, meherad, sender, message), the Dejinta card 'SMS Balance Sync (Toos u Aqriska ZAAD & eDahab)' with 'Koobi garee URL-ka', SLSH wallet display and the last-synced time on each Xisaabaadka card; leave MacroDroid Auto-USSD Webhooks unchanged.
-- [ ] Remove Galinka Subaxda from attendance settings, employee check-in and schedule calculations; preserve attendance history; move existing morning employees to Galinka Galabta (owner's answer).
+- [x] Remove Galinka Subaxda from attendance settings, employee check-in and schedule calculations; preserve attendance history; move existing morning employees to Galinka Galabta (owner's answer).

@@ -51,7 +51,7 @@ export function AdminAttendanceTab({ ctx, readOnly = false }: { ctx: UserContext
   const [busy, setBusy] = useState<string | null>(null);
   const [newName, setNewName] = useState("");
   const [newBranch, setNewBranch] = useState("");
-  const [newShift, setNewShift] = useState("day");
+  const [newShift, setNewShift] = useState("afternoon");
   const [correction, setCorrection] = useState<Correction | null>(null);
 
   const { data: staff = [] } = useQuery({

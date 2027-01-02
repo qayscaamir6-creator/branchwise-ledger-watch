@@ -20,7 +20,7 @@ export type StaffRow = {
   full_name: string;
   shift: string;
   active: boolean;
-  /** Three-way shift (day / afternoon / night); `shift` keeps the older day/night team. */
+  /** Two attendance shifts (afternoon / night); legacy day values map to afternoon. */
   preferred_shift?: string;
 };
 
@@ -137,26 +137,26 @@ export function shortTime(time: string | null | undefined): string {
   return time ? time.slice(0, 5) : "";
 }
 
-export type ShiftKey = "day" | "afternoon" | "night";
-export const SHIFT_KEYS: ReadonlyArray<ShiftKey> = ["day", "afternoon", "night"];
+export type ShiftKey = "afternoon" | "night";
+export const SHIFT_KEYS: ReadonlyArray<ShiftKey> = ["afternoon", "night"];
 export const SHIFT_KEY_LABEL: Record<ShiftKey, string> = {
-  day: "Galinka Subaxda",
   afternoon: "Galinka Galabta",
   night: "Galinka Habeenka",
 };
 
 export function toShiftKey(value: string | null | undefined): ShiftKey {
-  return value === "night" || value === "afternoon" ? value : "day";
+  return value === "night" ? "night" : "afternoon";
 }
 
 export function shiftKeyLabel(value: string | null | undefined): string {
+  // Old records keep their historical day label; new attendance only uses afternoon and night.
+  if (value === "day") return SHIFT_LABEL.day;
   return SHIFT_KEY_LABEL[toShiftKey(value)];
 }
 
 export type AttendanceSettings = {
   grace_minutes: number;
   late_penalty: number;
-  day_start: string;
   afternoon_start: string;
   night_start: string;
 };
@@ -164,19 +164,15 @@ export type AttendanceSettings = {
 export const DEFAULT_ATTENDANCE_SETTINGS: AttendanceSettings = {
   grace_minutes: 15,
   late_penalty: LATE_PENALTY_USD,
-  day_start: "11:00",
   afternoon_start: "17:00",
   night_start: "23:00",
 };
 
-/** Each shift ends when the next one starts, so the three always cover the whole day. */
+/** The two shifts cover the whole day: afternoon ends at night, and night ends at afternoon. */
 export function shiftWindow(settings: AttendanceSettings, key: ShiftKey): { start: string; end: string } {
-  const day = shortTime(settings.day_start);
   const afternoon = shortTime(settings.afternoon_start);
   const night = shortTime(settings.night_start);
-  if (key === "day") return { start: day, end: afternoon };
-  if (key === "afternoon") return { start: afternoon, end: night };
-  return { start: night, end: day };
+  return key === "afternoon" ? { start: afternoon, end: night } : { start: night, end: afternoon };
 }
 
 function minutesOf(time: string): number {
@@ -193,15 +189,13 @@ export function activeShiftKey(settings: AttendanceSettings, now: Date = new Dat
     const to = minutesOf(end);
     if (from < to ? at >= from && at < to : at >= from || at < to) return key;
   }
-  return "day";
+  return "afternoon";
 }
 
-/** Three contiguous shifts need three different start times in day → afternoon → night order around the clock. */
-export function shiftStartsError(day: string, afternoon: string, night: string): string | null {
-  if (![day, afternoon, night].every((t) => /^\d{2}:\d{2}$/.test(t))) return "Geli saddexda saacadood, tusaale 11:00, 17:00 iyo 23:00.";
-  const d = minutesOf(day);
-  const span = (to: string) => (minutesOf(to) - d + 1440) % 1440;
-  if (span(afternoon) === 0 || span(night) === 0 || span(afternoon) >= span(night)) return "Galinnadu waa inay isku xigaan: Subaxda, Galabta, kadibna Habeenka.";
+/** Two contiguous shifts need two different start times. */
+export function shiftStartsError(afternoon: string, night: string): string | null {
+  if (![afternoon, night].every((t) => /^\d{2}:\d{2}$/.test(t))) return "Geli labada saacadood, tusaale 13:30 iyo 23:00.";
+  if (afternoon === night) return "Galinka Galabta iyo Galinka Habeenka waa inay kala bilaabmaan.";
   return null;
 }
 

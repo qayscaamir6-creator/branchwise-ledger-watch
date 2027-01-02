@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { activeShiftKey, DEFAULT_ATTENDANCE_SETTINGS, formatElapsed, fromZoneInput, recordPenalty, SHIFT_KEY_LABEL, shiftStartsError, shiftWindow, summarizeAttendance, toZoneInput } from "@/lib/attendance";
+import { activeShiftKey, DEFAULT_ATTENDANCE_SETTINGS, formatElapsed, fromZoneInput, recordPenalty, SHIFT_KEY_LABEL, shiftKeyLabel, shiftStartsError, shiftWindow, summarizeAttendance, toShiftKey, toZoneInput } from "@/lib/attendance";
 import { accountOverride, featureAudiences, levelFor, roleLevel, validateModuleDraft, type PermissionRow, type RegistryRow } from "@/lib/features";
 import { canSubmitDocuments, EMPTY_SUBMISSION_INFO, netMonthlyPay, submissionError, submissionPath, validateStaffFileDraft } from "@/lib/staff-files";
 
 describe("smart attendance", () => {
-  it("names the three shifts as the owner asked", () => {
-    expect(SHIFT_KEY_LABEL).toEqual({ day: "Galinka Subaxda", afternoon: "Galinka Galabta", night: "Galinka Habeenka" });
+  it("offers only Galabta and Habeenka, while old day records keep a historical label", () => {
+    expect(SHIFT_KEY_LABEL).toEqual({ afternoon: "Galinka Galabta", night: "Galinka Habeenka" });
+    expect(toShiftKey("day")).toBe("afternoon");
+    expect(shiftKeyLabel("day")).toBe("Galinka Hore");
   });
 
   it("defaults to a 15 minute grace period and a $3.00 penalty", () => {
@@ -14,17 +16,17 @@ describe("smart attendance", () => {
   });
 
   it("ends each shift when the next begins and finds the shift for a moment in UTC+3", () => {
-    expect(shiftWindow(DEFAULT_ATTENDANCE_SETTINGS, "night")).toEqual({ start: "23:00", end: "11:00" });
-    expect(activeShiftKey(DEFAULT_ATTENDANCE_SETTINGS, new Date("2026-12-27T09:30:00Z"))).toBe("day"); // 12:30
+    expect(shiftWindow(DEFAULT_ATTENDANCE_SETTINGS, "night")).toEqual({ start: "23:00", end: "17:00" });
+    expect(activeShiftKey(DEFAULT_ATTENDANCE_SETTINGS, new Date("2026-12-27T09:30:00Z"))).toBe("night"); // 12:30
     expect(activeShiftKey(DEFAULT_ATTENDANCE_SETTINGS, new Date("2026-12-27T14:00:00Z"))).toBe("afternoon"); // 17:00
     expect(activeShiftKey(DEFAULT_ATTENDANCE_SETTINGS, new Date("2026-12-27T00:10:00Z"))).toBe("night"); // 03:10
   });
 
-  it("rejects shift times that do not follow each other", () => {
-    expect(shiftStartsError("11:00", "17:00", "23:00")).toBeNull();
-    expect(shiftStartsError("22:00", "06:00", "14:00")).toBeNull();
-    expect(shiftStartsError("11:00", "23:00", "17:00")).not.toBeNull();
-    expect(shiftStartsError("11:00", "11:00", "23:00")).not.toBeNull();
+  it("accepts two different shift starts and rejects missing or equal times", () => {
+    expect(shiftStartsError("17:00", "23:00")).toBeNull();
+    expect(shiftStartsError("22:00", "06:00")).toBeNull();
+    expect(shiftStartsError("11:00", "11:00")).not.toBeNull();
+    expect(shiftStartsError("", "23:00")).not.toBeNull();
   });
 
   it("sums each unwaived late record's own penalty and skips waived ones", () => {

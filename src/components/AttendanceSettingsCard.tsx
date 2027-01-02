@@ -8,8 +8,8 @@ import { DEFAULT_ATTENDANCE_SETTINGS, SHIFT_KEYS, SHIFT_KEY_LABEL, shiftStartsEr
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 
-type Draft = { day: string; afternoon: string; night: string; grace: string; penalty: string };
-const startOf: Record<ShiftKey, keyof Pick<Draft, "day" | "afternoon" | "night">> = { day: "day", afternoon: "afternoon", night: "night" };
+type Draft = { afternoon: string; night: string; grace: string; penalty: string };
+const startOf: Record<ShiftKey, keyof Pick<Draft, "afternoon" | "night">> = { afternoon: "afternoon", night: "night" };
 
 /** Dejinta Xaadiriska: Admin Guud sets shift times, the grace period and the late penalty; everyone else reads them. */
 export function AttendanceSettingsCard({ canEdit }: { canEdit: boolean }) {
@@ -18,20 +18,20 @@ export function AttendanceSettingsCard({ canEdit }: { canEdit: boolean }) {
   const current = saved.data ?? DEFAULT_ATTENDANCE_SETTINGS;
   const [edit, setEdit] = useState<Partial<Draft>>({});
   const draft: Draft = {
-    day: edit.day ?? shortTime(current.day_start), afternoon: edit.afternoon ?? shortTime(current.afternoon_start), night: edit.night ?? shortTime(current.night_start),
+    afternoon: edit.afternoon ?? shortTime(current.afternoon_start), night: edit.night ?? shortTime(current.night_start),
     grace: edit.grace ?? String(current.grace_minutes), penalty: edit.penalty ?? String(current.late_penalty),
   };
-  const preview: AttendanceSettings = { ...current, day_start: draft.day, afternoon_start: draft.afternoon, night_start: draft.night };
+  const preview: AttendanceSettings = { ...current, afternoon_start: draft.afternoon, night_start: draft.night };
   const save = useMutation({
     mutationFn: async () => {
-      const timeError = shiftStartsError(draft.day, draft.afternoon, draft.night);
+      const timeError = shiftStartsError(draft.afternoon, draft.night);
       if (timeError) throw new Error(timeError);
       const grace = Number(draft.grace);
       const penalty = Number(draft.penalty);
       if (!Number.isInteger(grace) || grace < 0 || grace > 240) throw new Error("Fursaddu waa inay ahaataa 0 ilaa 240 daqiiqo.");
       if (draft.penalty.trim() === "" || !Number.isFinite(penalty) || penalty < 0 || penalty > 999_999_999) throw new Error("Lacagta ganaaxa sax ma aha.");
       const { error } = await supabase.from("attendance_settings").update({
-        day_start: draft.day, day_end: draft.afternoon, afternoon_start: draft.afternoon, afternoon_end: draft.night, night_start: draft.night, night_end: draft.day,
+        afternoon_start: draft.afternoon, afternoon_end: draft.night, night_start: draft.night, night_end: draft.afternoon,
         grace_minutes: grace, late_penalty: Math.round(penalty * 100) / 100,
       }).eq("id", true);
       if (error) throw error;
@@ -50,7 +50,7 @@ export function AttendanceSettingsCard({ canEdit }: { canEdit: boolean }) {
         <p className="mt-1 text-xs text-muted-foreground">Galin kastaa wuxuu dhammaadaa marka kan xiga bilaabmo (waqtiga Hargeysa, UTC+3). Isbeddelku wuxuu khuseeyaa xaadirisyada cusub; kuwii hore ganaaxoodii way haystaan.</p>
       </div>
       <fieldset disabled={!canEdit || save.isPending} className="space-y-3">
-        <div className="grid gap-2 sm:grid-cols-3">
+        <div className="grid gap-2 sm:grid-cols-2">
           {SHIFT_KEYS.map((key) => (
             <label key={key} className="space-y-1 rounded-lg border border-border p-2.5 text-sm font-semibold text-foreground">
               <span>{SHIFT_KEY_LABEL[key]} — Bilowga</span>
